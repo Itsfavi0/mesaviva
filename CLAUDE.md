@@ -7,7 +7,8 @@ Plataforma web para un restaurante fino que solo atiende con reserva. El cliente
 1. `docs/Diseno final - MesaViva.md`: diseño aprobado (alcance, 17 tablas, rutas, stack, calendario, hosting).
 2. `docs/Plan de implementacion - MesaViva.md`: 24 tareas (T1 a T24) en 8 hitos, con firmas, pruebas y valores exactos.
 3. Tablero de Trello: https://trello.com/b/DmGZBoTR/mesaviva (una tarjeta por tarea; R1 a R4 son de Renzo).
-4. `docs/Plan completo restaurante con reservas 3D e IA.md`: plan original, **reemplazado**; no usarlo para decidir nada.
+4. `docs/guia-de-estudio.md`: guía para Favio y Renzo (qué hay, por qué y qué significa cada pieza). **Ampliarla al terminar cada tarea.**
+5. `docs/Plan completo restaurante con reservas 3D e IA.md`: plan original, **reemplazado**; no usarlo para decidir nada.
 
 Si el diseño y el plan se contradicen con algo que Favio pida, preguntar antes de cambiar el diseño.
 
