@@ -161,7 +161,7 @@ erDiagram
 | Alpine.js | 3.17.6 | Última en npm |
 | Three.js | 0.187.0 | Última en npm (el plan original decía 0.184.0) |
 | Chart.js | 4.6.2 | Última en npm |
-| Pest | 4.x (`^4.0`) | Pest 5 pide PHP 8.4 (fuente secundaria): no se usa |
+| Pest | 5.3.7 (`^5.3`) con PHPUnit 13 | Es lo que instala Breeze con Laravel 13 y PHP 8.4.28. Antes se había previsto Pest 4; Favio aprobó el cambio el 2026-12-01 |
 | MySQL | **8.0.46 (decisión: se mantiene para desarrollar)** | 8.0 llegó a fin de vida en abril de 2026 y la LTS vigente es 8.4 (Oracle), pero actualizar el MySQL del equipo exige permisos de administrador y copia de seguridad. Hay que comprobar que las migraciones de Laravel 13 corren sin error (no se verificó la versión mínima de MySQL que exige). Docker permite probar 8.4 sin tocar el MySQL local |
 
 ## 9. Mapa de reservas
