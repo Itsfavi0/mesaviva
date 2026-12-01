@@ -79,7 +79,7 @@ Estas cuatro tareas no dependen del código y alimentan los *seeders* y las pant
 
 **Archivos:** migraciones de `mesas`, `reservas`, `categorias`, `platos`, `plato_alergeno`, `pedidos`, `items_pedido`, `pagos`; añadir `rol_id` a `users`.
 
-**Produce:** `reservas(user_id, mesa_id, turno_id, fecha_reserva, personas, estado_id, notas, hora_llegada nullable, activa nullable)`; `mesas(zona_id, numero, capacidad, pos_x, pos_z, forma, activa)` con índice único `(mesa_id, fecha_reserva, turno_id, activa)`; `platos` con borrado lógico; claves foráneas en todas las relaciones.
+**Produce:** `reservas(user_id, mesa_id, turno_id, fecha_reserva, personas, estado_id, notas, hora_llegada nullable, activa nullable)`; `mesas(zona_id, numero, capacidad, pos_x, pos_z, forma, activa)` con índice único `(mesa_id, fecha_reserva, turno_id, activa)`; `platos` con borrado lógico; claves foráneas en todas las relaciones. Además, restricciones `CHECK` en MySQL: capacidad de la mesa y personas de 1 a 8, `activa` solo `NULL` o 1 (un 0 dejaría la mesa bloqueada), cantidad mayor o igual que 1 y precios no negativos. `users.rol_id` queda **nullable** hasta T6 (el registro de Breeze todavía no asigna rol) y se agrega `users.telefono` (opcional).
 
 - [ ] Prueba `tests/Feature/Database/ReservationUniquenessTest.php`: `it('rejects a second active reservation for the same table, date and shift')` espera `QueryException`; `it('allows a new reservation after the first one is cancelled')` (la primera con `activa = null`) espera éxito.
 - [ ] Ejecutarla y verificar que falla; crear migraciones; ejecutarla y verificar que pasa.
