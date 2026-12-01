@@ -1,0 +1,43 @@
+# MesaViva
+
+Plataforma web para un restaurante fino que solo atiende con reserva. El cliente reserva una mesa en un mapa 3D; hay pedidos por rondas, pantalla de cocina, ticket y reporte de ventas. Proyecto final de Programación Web 1 de Favio y Renzo (equipo de 2). Plazo: 2 semanas desde el 2026-12-01.
+
+## Leer primero
+
+1. `docs/Diseno final - MesaViva.md`: diseño aprobado (alcance, 17 tablas, rutas, stack, calendario, hosting).
+2. `docs/Plan de implementacion - MesaViva.md`: 24 tareas (T1 a T24) en 8 hitos, con firmas, pruebas y valores exactos.
+3. Tablero de Trello: https://trello.com/b/DmGZBoTR/mesaviva (una tarjeta por tarea; R1 a R4 son de Renzo).
+4. `docs/Plan completo restaurante con reservas 3D e IA.md`: plan original, **reemplazado**; no usarlo para decidir nada.
+
+Si el diseño y el plan se contradicen con algo que Favio pida, preguntar antes de cambiar el diseño.
+
+## Decisiones firmes
+
+- Laravel 13, PHP 8.4, MySQL 8.0.46 (el que ya tiene Favio), Breeze con Blade, Tailwind (el que instale Breeze), Alpine.js, Three.js, Chart.js, Pest 5.
+- Todo en `routes/web.php`, con sesión y CSRF. Sin `api.php`, sin Sanctum, sin Reverb: el mapa y la cocina consultan cada 10 segundos.
+- 3 roles: `cliente`, `personal`, `administrador`. Los permisos se verifican en el servidor.
+- Turnos fijos de 90 minutos. El choque de reservas lo impide un índice único `(dining_table_id, reservation_date, shift_id, is_active)`, con `is_active = 1` o `NULL` al cancelar.
+- Las mesas no guardan estado: el color del mapa se deriva de las reservas.
+- Todo pedido nace de una reserva. El precio se copia a `order_items.unit_price`.
+- Primero plano 2D en SVG, después mapa 3D (garantizado). Docker solo para el despliegue, no para desarrollar. Hosting gratis es un extra.
+- Fuera del alcance: Reverb, QR, clima, fidelidad, recomendador de platos, plato en 3D, varios restaurantes. El asistente de IA (T24) solo si sobra tiempo.
+- La raíz del repositorio es `mesaviva\mesaviva-app` (Laravel, este `CLAUDE.md` y `docs/`).
+
+## Cómo trabajar
+
+- Hablar en español.
+- Commits sin `Co-Authored-By` ni ninguna línea de atribución a Claude. El mensaje es solo el de la tarjeta.
+- Subagentes: Opus para revisión de código y preguntas; Haiku para lectura rápida o tareas pequeñas.
+- Una tarea a la vez, en el orden del plan: escribir la prueba y verla fallar, implementar, verla pasar y hacer un commit con el mensaje de la tarjeta. Las pruebas corren en MySQL (`mesaviva_testing`), no en SQLite.
+- Detenerse al final de cada hito y mostrar a Favio qué quedó hecho, cómo probarlo y el resultado de las pruebas.
+- Mover las tarjetas de Trello (En curso, En revisión) y marcar los pasos al avanzar. Favio pasa a "Hecho".
+- Si algo del plan no funciona (por ejemplo Breeze con Laravel 13), parar y proponer una alternativa antes de improvisar.
+- No instalar software, crear cuentas ni escribir contraseñas sin avisar a Favio. La contraseña de MySQL la pone él en el `.env`. El `.env` nunca se sube al repositorio.
+- No se puede probar en un celular real: eso lo hace Favio.
+
+## Estado (actualizar al avanzar)
+
+- 2026-12-01: diseño y plan aprobados. Bases `mesaviva` y `mesaviva_testing` creadas por Favio. T1 hecha (commit `2d3f264`, Laravel 13.45, Breeze 2.4 con Blade, Pest 5.3 / PHPUnit 13; 25 pruebas pasan en MySQL) y tarjeta en "En revisión". Siguiente: T3 (T2 es opcional).
+- Cambio aprobado por Favio: Pest 5 en vez de Pest 4 (Breeze lo instala así). Reglas de Favio: commits sin `Co-Authored-By` de Claude; Opus para revisión de código y preguntas, Haiku para lectura rápida o tareas pequeñas.
+- Pendiente de Favio: invitar a Renzo a Trello, preguntar al profesor por entregables extra, probar Wasmer (T2).
+- Pendiente de Renzo: R1 turnos, R2 menú ficticio, R3 fotos de platos, R4 plano del local.
