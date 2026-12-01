@@ -21,7 +21,7 @@ Si el diseño y el plan se contradicen con algo que Favio pida, preguntar antes 
 - Todo pedido nace de una reserva. El precio se copia a `order_items.unit_price`.
 - Primero plano 2D en SVG, después mapa 3D (garantizado). Docker solo para el despliegue, no para desarrollar. Hosting gratis es un extra.
 - Fuera del alcance: Reverb, QR, clima, fidelidad, recomendador de platos, plato en 3D, varios restaurantes. El asistente de IA (T24) solo si sobra tiempo.
-- La raíz del repositorio es `mesaviva\mesaviva-app` (Laravel, este `CLAUDE.md` y `docs/`).
+- La raíz del repositorio es `mesaviva\mesaviva-app` (Laravel, este `CLAUDE.md` y `docs/`). Remoto: https://github.com/Itsfavi0/mesaviva (privado, rama `main`).
 
 ## Cómo trabajar
 
