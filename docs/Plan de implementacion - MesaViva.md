@@ -15,17 +15,18 @@
 - Laravel `^13.0`, PHP 8.3 o superior (local: 8.4.28), Node 24.20.0, Composer 2.11.3.
 - MySQL 8.0.46 para desarrollar; las migraciones también deben correr en MySQL 8.4 (prueba con Docker).
 - 3 roles con estos códigos: `cliente`, `personal`, `administrador`. Sin Sanctum, sin `api.php`, sin Reverb: el mapa y la cocina consultan cada 10 segundos.
-- 17 tablas con los nombres exactos del diseño: `roles`, `users`, `zones`, `dining_tables`, `shifts`, `business_days`, `reservation_statuses`, `reservations`, `categories`, `menu_items`, `allergens`, `menu_item_allergen`, `order_statuses`, `orders`, `order_items`, `payment_methods`, `payments`.
-- Estados de reserva (código): `confirmed`, `seated`, `completed`, `cancelled`, `no_show`. Estados de pedido: `received`, `preparing`, `ready`, `delivered`.
-- Una reserva usa una sola mesa, de 1 a 8 personas; reserva hasta 30 días antes; cancelación hasta 2 horas antes del turno; el cliente solo pide cuando su reserva está `seated`.
-- Zona horaria `America/Lima`, idioma `es`, precios en soles (`decimal(8,2)`), precio del plato copiado en `order_items.unit_price`.
+- 17 tablas con los nombres exactos del diseño: `roles`, `users`, `zonas`, `mesas`, `turnos`, `dias_atencion`, `estados_reserva`, `reservas`, `categorias`, `platos`, `alergenos`, `plato_alergeno`, `estados_pedido`, `pedidos`, `items_pedido`, `metodos_pago`, `pagos`.
+- Estados de reserva (código): `confirmada`, `sentada`, `completada`, `cancelada`, `no_presentado`. Estados de pedido: `recibido`, `preparando`, `listo`, `entregado`.
+- Una reserva usa una sola mesa, de 1 a 8 personas; reserva hasta 30 días antes; cancelación hasta 2 horas antes del turno; el cliente solo pide cuando su reserva está `sentada`.
+- Zona horaria `America/Lima`, idioma `es`, precios en soles (`decimal(8,2)`), precio del plato copiado en `items_pedido.precio_unitario`.
 - Turnos provisionales (los define el equipo después): 3 turnos de 90 minutos. Fotos del menú dentro del repositorio.
 - Proyecto en `C:\Users\favio\Documents\PROYECTOS\mesaviva\mesaviva-app` (decisión de este plan); los dos documentos se copian a su carpeta `docs/`.
+- **Nombres en español (decisión de Favio, 2026-12-01):** tablas, columnas y modelos Eloquent van en español (`mesas`, `fecha_reserva`, `Reserva`, `Mesa`...). Se quedan en inglés: las tablas de Laravel y Breeze (`users`, `sessions`, `cache`, `jobs`, `password_reset_tokens`) con sus columnas (`name`, `email`, `password`), las marcas `created_at`, `updated_at` y `deleted_at`, y las clases de flujo (servicios, controladores de reservas, pedidos y cocina, excepciones y pruebas). Los códigos guardados también van en español (`confirmada`, `sentada`, `recibido`, `listo`...). Los modelos declaran su tabla con `protected $table`, porque el plural automático de Laravel solo funciona en inglés.
 
 ## Casos que el diseño no menciona y se prueban (Review Focus)
 
 1. Reservar un turno que ya empezó hoy, o una fecha pasada: se rechaza.
-2. Reservar un día en que el local está cerrado (`business_days.is_open = false`): se rechaza.
+2. Reservar un día en que el local está cerrado (`dias_atencion.abierto = false`): se rechaza.
 3. Grupo de 0 personas o mayor que la capacidad de la mesa: se rechaza.
 4. Cancelar la reserva de otra persona, o una ya sentada: se rechaza.
 5. Un plato retirado del menú (borrado lógico) que aparece en un pedido antiguo: el ticket sigue mostrándolo y sumando su precio original.
@@ -66,29 +67,29 @@ Estas cuatro tareas no dependen del código y alimentan los *seeders* y las pant
 
 ### Tarea 3: tablas de apoyo y *seeders*
 
-**Archivos:** migraciones y *seeders* de `roles`, `zones`, `shifts`, `business_days`, `reservation_statuses`, `order_statuses`, `allergens`, `payment_methods`; `database/seeders/DatabaseSeeder.php`.
+**Archivos:** migraciones y *seeders* de `roles`, `zonas`, `turnos`, `dias_atencion`, `estados_reserva`, `estados_pedido`, `alergenos`, `metodos_pago`; `database/seeders/DatabaseSeeder.php`.
 
-**Produce:** columnas `code` (única) y `label` en `roles`, `reservation_statuses`, `order_statuses`, `payment_methods`; `shifts(name, starts_at time, ends_at time, is_active)`; `business_days(weekday unique 0-6, is_open)`.
+**Produce:** columnas `codigo` (única) y `etiqueta` en `roles`, `estados_reserva`, `estados_pedido`, `metodos_pago`; `turnos(nombre, hora_inicio time, hora_fin time, activo)`; `dias_atencion(dia_semana unique 0-6, abierto)` (0 = domingo ... 6 = sábado); `zonas(nombre unique)`; `alergenos(nombre unique)`.
 
-- [ ] Prueba `tests/Feature/Database/SeedersTest.php`: `it('seeds the three roles')` espera `Role::pluck('code')` igual a `['cliente','personal','administrador']`; `it('seeds 3 provisional shifts of 90 minutes')`; `it('seeds 7 business days')`.
+- [ ] Prueba `tests/Feature/Database/SeedersTest.php`: `it('seeds the three roles')` espera los `codigo` de `roles` (con `Rol::pluck('codigo')`; en T3 se usa `DB::table('roles')` porque los modelos llegan en T5) iguales a `['cliente','personal','administrador']`; `it('seeds 3 provisional shifts of 90 minutes')`; `it('seeds 7 business days')`.
 - [ ] Ejecutarla y verificar que falla; crear migraciones y *seeders*; ejecutarla y verificar que pasa.
 - [ ] Commit: `feat: tablas de apoyo y seeders`.
 
 ### Tarea 4: tablas principales e índice único de reservas
 
-**Archivos:** migraciones de `dining_tables`, `reservations`, `categories`, `menu_items`, `menu_item_allergen`, `orders`, `order_items`, `payments`; añadir `role_id` a `users`.
+**Archivos:** migraciones de `mesas`, `reservas`, `categorias`, `platos`, `plato_alergeno`, `pedidos`, `items_pedido`, `pagos`; añadir `rol_id` a `users`.
 
-**Produce:** `reservations(user_id, dining_table_id, shift_id, reservation_date, party_size, reservation_status_id, notes, seated_at nullable, is_active nullable)` con índice único `(dining_table_id, reservation_date, shift_id, is_active)`; `menu_items` con borrado lógico; claves foráneas en todas las relaciones.
+**Produce:** `reservas(user_id, mesa_id, turno_id, fecha_reserva, personas, estado_id, notas, hora_llegada nullable, activa nullable)`; `mesas(zona_id, numero, capacidad, pos_x, pos_z, forma, activa)` con índice único `(mesa_id, fecha_reserva, turno_id, activa)`; `platos` con borrado lógico; claves foráneas en todas las relaciones.
 
-- [ ] Prueba `tests/Feature/Database/ReservationUniquenessTest.php`: `it('rejects a second active reservation for the same table, date and shift')` espera `QueryException`; `it('allows a new reservation after the first one is cancelled')` (la primera con `is_active = null`) espera éxito.
+- [ ] Prueba `tests/Feature/Database/ReservationUniquenessTest.php`: `it('rejects a second active reservation for the same table, date and shift')` espera `QueryException`; `it('allows a new reservation after the first one is cancelled')` (la primera con `activa = null`) espera éxito.
 - [ ] Ejecutarla y verificar que falla; crear migraciones; ejecutarla y verificar que pasa.
 - [ ] Commit: `feat: tablas principales e índice único de reservas`.
 
 ### Tarea 5: modelos, relaciones y *factories*
 
-**Archivos:** `app/Models/` (`Role`, `User`, `Zone`, `DiningTable`, `Shift`, `BusinessDay`, `ReservationStatus`, `Reservation`, `Category`, `MenuItem`, `Allergen`, `OrderStatus`, `Order`, `OrderItem`, `PaymentMethod`, `Payment`) y `database/factories/`.
+**Archivos:** `app/Models/` (`Rol`, `User`, `Zona`, `Mesa`, `Turno`, `DiaAtencion`, `EstadoReserva`, `Reserva`, `Categoria`, `Plato`, `Alergeno`, `EstadoPedido`, `Pedido`, `ItemPedido`, `MetodoPago`, `Pago`) y `database/factories/`.
 
-**Produce:** relaciones Eloquent (por ejemplo `Reservation::diningTable()`, `Reservation::orders()`, `Order::items()`, `MenuItem::allergens()`), y un *factory* por modelo de negocio.
+**Produce:** relaciones Eloquent (por ejemplo `Reserva::mesa()`, `Reserva::pedidos()`, `Pedido::items()`, `Plato::alergenos()`), y un *factory* por modelo de negocio.
 
 - [ ] Prueba `tests/Unit/RelationshipsTest.php`: `it('links a reservation to its table, shift and orders')` y `it('lists the allergens of a menu item')`.
 - [ ] Verificar que falla, implementar, verificar que pasa.
@@ -112,14 +113,14 @@ Estas cuatro tareas no dependen del código y alimentan los *seeders* y las pant
 
 **Produce:**
 ```php
-public function book(User $user, DiningTable $table, Shift $shift, CarbonImmutable $date, int $partySize): Reservation;
-public function cancel(Reservation $reservation, User $actor): Reservation;
-public function seat(Reservation $reservation): Reservation;
-public function markNoShow(Reservation $reservation): Reservation;
+public function book(User $user, Mesa $mesa, Turno $turno, CarbonImmutable $date, int $personas): Reserva;
+public function cancel(Reserva $reserva, User $actor): Reserva;
+public function seat(Reserva $reserva): Reserva;
+public function markNoShow(Reserva $reserva): Reserva;
 ```
-`book` crea la reserva en estado `confirmed` con `is_active = 1` y captura el error del índice único para lanzar `TableAlreadyBooked`. `cancel` y `markNoShow` ponen `is_active = null`.
+`book` crea la reserva en estado `confirmada` con `activa = 1` y captura el error del índice único para lanzar `TableAlreadyBooked`. `cancel` y `markNoShow` ponen `activa = null`.
 
-- [ ] Pruebas `tests/Feature/ReservationServiceTest.php`: `it('books a free table')`; `it('throws TableAlreadyBooked on the second booking of the same slot')`; `it('frees the slot after cancel')`; `it('cancels at least 2 hours before the shift, otherwise throws CancellationTooLate')`; `it('seat sets seated_at and status seated')`.
+- [ ] Pruebas `tests/Feature/ReservationServiceTest.php`: `it('books a free table')`; `it('throws TableAlreadyBooked on the second booking of the same slot')`; `it('frees the slot after cancel')`; `it('cancels at least 2 hours before the shift, otherwise throws CancellationTooLate')`; `it('seat sets hora_llegada and status sentada')`.
 - [ ] **Review Focus:** `it('rejects a shift that already started today or a past date')` espera `OutsideBookingWindow`; `it('rejects a closed business day')` espera `RestaurantClosed`; `it('rejects party size 0 or above the table capacity')` espera `InvalidPartySize`; `it('does not let another user cancel or cancel a seated reservation')` espera `AuthorizationException`/`CancellationTooLate`.
 - [ ] Verificar que falla, implementar, verificar que pasa.
 - [ ] Commit: `feat: ReservationService con reglas de reserva`.
@@ -128,15 +129,15 @@ public function markNoShow(Reservation $reservation): Reservation;
 
 **Archivos:** `app/Services/AvailabilityService.php`, `app/Http/Controllers/AvailabilityController.php`, ruta `GET /reservas/disponibilidad`.
 
-**Produce:** `AvailabilityService::forSlot(CarbonImmutable $date, Shift $shift, int $people): Collection` con elementos `{id, number, zone, capacity, pos_x, pos_z, state}`; `state` es `libre`, `apartada` (reserva `confirmed`), `ocupada` (reserva `seated`) o `no_cabe` (capacidad menor que `people`, tiene prioridad).
+**Produce:** `AvailabilityService::forSlot(CarbonImmutable $date, Turno $turno, int $personas): Collection` con elementos `{id, numero, zona, capacidad, pos_x, pos_z, estado}`; `estado` es `libre`, `apartada` (reserva `confirmada`), `ocupada` (reserva `sentada`) o `no_cabe` (capacidad menor que `personas`, tiene prioridad).
 
-- [ ] Prueba `tests/Feature/AvailabilityTest.php`: `it('returns the four states for a slot')` y `it('returns JSON with the keys id, number, zone, capacity, pos_x, pos_z, state')`.
+- [ ] Prueba `tests/Feature/AvailabilityTest.php`: `it('returns the four states for a slot')` y `it('returns JSON with the keys id, numero, zona, capacidad, pos_x, pos_z, estado')`.
 - [ ] Verificar que falla, implementar, verificar que pasa.
 - [ ] Commit: `feat: endpoint de disponibilidad`.
 
 ### Tarea 9: reservas por HTTP (cliente)
 
-**Archivos:** `app/Http/Controllers/ReservationController.php`, `app/Http/Requests/StoreReservationRequest.php`, `app/Policies/ReservationPolicy.php`, rutas `POST /reservas`, `DELETE /reservas/{reservation}`, `GET /mis-reservas`, con límite de peticiones.
+**Archivos:** `app/Http/Controllers/ReservationController.php`, `app/Http/Requests/StoreReservationRequest.php`, `app/Policies/ReservaPolicy.php`, rutas `POST /reservas`, `DELETE /reservas/{reserva}`, `GET /mis-reservas`, con límite de peticiones.
 
 - [ ] Prueba `tests/Feature/ReservationHttpTest.php`: `it('creates a reservation and returns 201')`; `it('returns 409 when the table is already booked')`; `it('returns 422 for an invalid party size')`; `it('forbids cancelling another user reservation')` espera 403.
 - [ ] Verificar que falla, implementar, verificar que pasa.
@@ -144,7 +145,7 @@ public function markNoShow(Reservation $reservation): Reservation;
 
 ### Tarea 10: operaciones del personal
 
-**Archivos:** `app/Http/Controllers/StaffTableController.php`, rutas `GET /mesas`, `PATCH /reservas/{reservation}/sentar`, `PATCH /reservas/{reservation}/no-presentado`.
+**Archivos:** `app/Http/Controllers/StaffTableController.php`, rutas `GET /mesas`, `PATCH /reservas/{reserva}/sentar`, `PATCH /reservas/{reserva}/no-presentado`.
 
 - [ ] Prueba `tests/Feature/StaffTablesTest.php`: `it('lists today tables with their state for personal')`; `it('seats a confirmed reservation')`; `it('forbids a cliente to seat')` espera 403.
 - [ ] Verificar que falla, implementar, verificar que pasa.
@@ -154,9 +155,9 @@ public function markNoShow(Reservation $reservation): Reservation;
 
 ### Tarea 11: CRUD de categorías y platos
 
-**Archivos:** `app/Http/Controllers/Admin/CategoryController.php`, `MenuItemController.php`, `app/Http/Requests/MenuItemRequest.php`, vistas `resources/views/admin/menu/`, *seeder* del menú, fotos en `public/images/menu/` (8 a 12 platos, 1200 px, WebP).
+**Archivos:** `app/Http/Controllers/Admin/CategoriaController.php`, `PlatoController.php`, `app/Http/Requests/PlatoRequest.php`, vistas `resources/views/admin/menu/`, *seeder* del menú, fotos en `public/images/menu/` (8 a 12 platos, 1200 px, WebP).
 
-- [ ] Prueba `tests/Feature/Admin/MenuItemTest.php`: `it('creates a dish with price, photo and allergens')`; `it('soft deletes a dish without breaking old order items')`; `it('forbids personal and cliente')`.
+- [ ] Prueba `tests/Feature/Admin/PlatoTest.php`: `it('creates a dish with price, photo and allergens')`; `it('soft deletes a dish without breaking old order items')`; `it('forbids personal and cliente')`.
 - [ ] Verificar que falla, implementar, verificar que pasa. Cargar el menú peruano de demostración.
 - [ ] Commit: `feat: administración del menú`.
 
@@ -170,7 +171,7 @@ public function markNoShow(Reservation $reservation): Reservation;
 
 ### Tarea 13: administración de mesas, turnos y días
 
-**Archivos:** `app/Http/Controllers/Admin/DiningTableController.php`, `ShiftController.php`, `BusinessDayController.php` y vistas.
+**Archivos:** `app/Http/Controllers/Admin/MesaController.php`, `TurnoController.php`, `DiaAtencionController.php` y vistas.
 
 - [ ] Prueba `tests/Feature/Admin/LocalSetupTest.php`: `it('creates a table with zone, capacity 1 to 8 and position')`; `it('rejects capacity above 8')`; `it('edits shifts and business days')`.
 - [ ] Verificar que falla, implementar, verificar que pasa.
@@ -180,7 +181,7 @@ public function markNoShow(Reservation $reservation): Reservation;
 
 ### Tarea 14: página de reservar con plano SVG
 
-**Archivos:** `resources/views/reservations/create.blade.php`, `resources/js/reserve-map-2d.js`, ruta `GET /reservar`.
+**Archivos:** `resources/views/reservas/create.blade.php`, `resources/js/reserve-map-2d.js`, ruta `GET /reservar`.
 
 **Consume:** `GET /reservas/disponibilidad` (Tarea 8), `POST /reservas` (Tarea 9).
 **Produce:** selector de fecha, turno y personas; plano SVG con mesas clicables y colores por estado; panel con el botón de reservar; consulta cada 10 s.
@@ -197,18 +198,18 @@ public function markNoShow(Reservation $reservation): Reservation;
 
 **Produce:**
 ```php
-public function place(Reservation $reservation, User $actor, array $items): Order; // items: [['menu_item_id'=>int,'quantity'=>int,'notes'=>?string]]
-public function advance(Order $order): Order; // received → preparing → ready → delivered
+public function place(Reserva $reserva, User $actor, array $items): Pedido; // items: [['plato_id'=>int,'cantidad'=>int,'notas'=>?string]]
+public function advance(Pedido $pedido): Pedido; // recibido → preparando → listo → entregado
 ```
-`place` copia el precio actual a `unit_price` y deja el pedido en `received`. Un `cliente` solo puede pedir si la reserva está `seated`.
+`place` copia el precio actual a `precio_unitario` y deja el pedido en `recibido`. Un `cliente` solo puede pedir si la reserva está `sentada`.
 
-- [ ] Pruebas `tests/Feature/OrderServiceTest.php`: `it('copies the current price into unit_price')`; `it('lets a cliente order only when seated')` espera `ReservationNotSeated`; `it('lets personal order at any time')`; `it('allows several rounds per reservation')`; `it('advances only forward and rejects delivered → received')`.
+- [ ] Pruebas `tests/Feature/OrderServiceTest.php`: `it('copies the current price into precio_unitario')`; `it('lets a cliente order only when seated')` espera `ReservationNotSeated`; `it('lets personal order at any time')`; `it('allows several rounds per reservation')`; `it('advances only forward and rejects delivered → received')`.
 - [ ] Verificar que falla, implementar, verificar que pasa.
 - [ ] Commit: `feat: OrderService`.
 
 ### Tarea 16: cocina
 
-**Archivos:** `app/Http/Controllers/KitchenController.php`, rutas `GET /cocina`, `GET /cocina/pedidos` (JSON), `PATCH /pedidos/{order}/estado`, vista con tarjetas y actualización cada 10 s.
+**Archivos:** `app/Http/Controllers/KitchenController.php`, rutas `GET /cocina`, `GET /cocina/pedidos` (JSON), `PATCH /pedidos/{pedido}/estado`, vista con tarjetas y actualización cada 10 s.
 
 - [ ] Prueba `tests/Feature/KitchenTest.php`: `it('lists open orders in order of arrival')`; `it('moves an order to the next status')`; `it('returns 422 on an invalid transition')`; `it('forbids a cliente')`.
 - [ ] Verificar que falla, implementar, verificar que pasa.
@@ -216,7 +217,7 @@ public function advance(Order $order): Order; // received → preparing → read
 
 ### Tarea 17: pedir desde el celular y desde mesa
 
-**Archivos:** `app/Http/Controllers/OrderController.php`, ruta `POST /reservas/{reservation}/pedidos`, carrito con Alpine.js en la carta.
+**Archivos:** `app/Http/Controllers/OrderController.php`, ruta `POST /reservas/{reserva}/pedidos`, carrito con Alpine.js en la carta.
 
 - [ ] Prueba `tests/Feature/OrderHttpTest.php`: `it('creates an order for a seated reservation')`; `it('returns 403 to a cliente whose reservation is not seated')`.
 - [ ] Verificar que falla, implementar, verificar que pasa.
@@ -238,9 +239,9 @@ public function advance(Order $order): Order; // received → preparing → read
 
 ### Tarea 19: ticket y pago simulado
 
-**Archivos:** `app/Services/TicketService.php`, `app/Http/Controllers/TicketController.php`, ruta `GET /reservas/{reservation}/ticket`, vista imprimible; registrar `payments` y pasar la reserva a `completed`.
+**Archivos:** `app/Services/TicketService.php`, `app/Http/Controllers/TicketController.php`, ruta `GET /reservas/{reserva}/ticket`, vista imprimible; registrar `pagos` y pasar la reserva a `completada`.
 
-**Produce:** `TicketService::total(Reservation $reservation): string` con dos decimales, sumando todos los `order_items` (`quantity * unit_price`).
+**Produce:** `TicketService::total(Reserva $reserva): string` con dos decimales, sumando todos los `items_pedido` (`cantidad * precio_unitario`).
 
 - [ ] Pruebas `tests/Feature/TicketTest.php`: `it('sums all rounds of the reservation')`; `it('registers a payment and completes the reservation')`.
 - [ ] **Review Focus:** `it('keeps showing and charging a soft-deleted dish with its original price')`.
@@ -251,7 +252,7 @@ public function advance(Order $order): Order; // received → preparing → read
 
 **Archivos:** `app/Services/SalesReport.php`, `app/Http/Controllers/Admin/ReportController.php`, ruta `GET /reportes`, `resources/js/report-chart.js` (Chart.js).
 
-**Produce:** `daily(CarbonImmutable $from, CarbonImmutable $to): Collection` con `{date, total}`; `topItems(int $limit): Collection` con `{name, quantity}`; `occupancy(CarbonImmutable $date): float` entre 0 y 1 (reservas `seated` o `completed` entre mesas activas por turnos).
+**Produce:** `daily(CarbonImmutable $from, CarbonImmutable $to): Collection` con `{fecha, total}`; `topItems(int $limit): Collection` con `{nombre, cantidad}`; `occupancy(CarbonImmutable $date): float` entre 0 y 1 (reservas `sentada` o `completada` entre mesas activas por turnos).
 
 - [ ] Pruebas `tests/Feature/SalesReportTest.php`: `it('groups payments by day')`; `it('ranks dishes by quantity')`; `it('computes occupancy between 0 and 1')`.
 - [ ] Verificar que falla, implementar, verificar que pasa.

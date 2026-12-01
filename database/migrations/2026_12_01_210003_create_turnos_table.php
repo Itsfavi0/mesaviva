@@ -8,14 +8,17 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('zones', function (Blueprint $table) {
+        Schema::create('turnos', function (Blueprint $table) {
             $table->id();
-            $table->string('name', 60)->unique();
+            $table->string('nombre', 60);
+            $table->time('hora_inicio');
+            $table->time('hora_fin');
+            $table->boolean('activo')->default(true);
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('zones');
+        Schema::dropIfExists('turnos');
     }
 };

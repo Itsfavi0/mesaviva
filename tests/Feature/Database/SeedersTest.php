@@ -8,68 +8,73 @@ beforeEach(function () {
 });
 
 it('seeds the three roles', function () {
-    expect(DB::table('roles')->orderBy('id')->pluck('code')->all())
+    expect(DB::table('roles')->orderBy('id')->pluck('codigo')->all())
         ->toBe(['cliente', 'personal', 'administrador']);
 });
 
 it('seeds 3 provisional shifts of 90 minutes', function () {
-    $shifts = DB::table('shifts')->orderBy('starts_at')->get();
+    $turnos = DB::table('turnos')->orderBy('hora_inicio')->get();
 
-    expect($shifts)->toHaveCount(3);
+    expect($turnos)->toHaveCount(3);
 
-    foreach ($shifts as $shift) {
-        $minutes = Carbon::parse($shift->starts_at)->diffInMinutes(Carbon::parse($shift->ends_at));
-        expect((int) $minutes)->toBe(90);
-        expect((bool) $shift->is_active)->toBeTrue();
+    foreach ($turnos as $turno) {
+        $minutos = Carbon::parse($turno->hora_inicio)->diffInMinutes(Carbon::parse($turno->hora_fin));
+        expect((int) $minutos)->toBe(90);
+        expect((bool) $turno->activo)->toBeTrue();
     }
 });
 
 it('seeds shifts that do not overlap', function () {
-    $shifts = DB::table('shifts')->orderBy('starts_at')->get()->values();
+    $turnos = DB::table('turnos')->orderBy('hora_inicio')->get()->values();
 
-    foreach ($shifts as $i => $shift) {
+    foreach ($turnos as $i => $turno) {
         if ($i === 0) {
             continue;
         }
 
-        expect($shift->starts_at >= $shifts[$i - 1]->ends_at)->toBeTrue();
+        expect($turno->hora_inicio >= $turnos[$i - 1]->hora_fin)->toBeTrue();
     }
 });
 
 it('seeds 7 business days', function () {
-    expect(DB::table('business_days')->orderBy('weekday')->pluck('weekday')->map(fn ($d) => (int) $d)->all())
+    expect(DB::table('dias_atencion')->orderBy('dia_semana')->pluck('dia_semana')->map(fn ($d) => (int) $d)->all())
         ->toBe([0, 1, 2, 3, 4, 5, 6]);
 });
 
 it('seeds the reservation statuses with their codes', function () {
-    expect(DB::table('reservation_statuses')->orderBy('id')->pluck('code')->all())
-        ->toBe(['confirmed', 'seated', 'completed', 'cancelled', 'no_show']);
+    expect(DB::table('estados_reserva')->orderBy('id')->pluck('codigo')->all())
+        ->toBe(['confirmada', 'sentada', 'completada', 'cancelada', 'no_presentado']);
 });
 
 it('seeds the order statuses with their codes', function () {
-    expect(DB::table('order_statuses')->orderBy('id')->pluck('code')->all())
-        ->toBe(['received', 'preparing', 'ready', 'delivered']);
+    expect(DB::table('estados_pedido')->orderBy('id')->pluck('codigo')->all())
+        ->toBe(['recibido', 'preparando', 'listo', 'entregado']);
 });
 
 it('seeds the payment methods', function () {
-    expect(DB::table('payment_methods')->orderBy('id')->pluck('code')->all())
+    expect(DB::table('metodos_pago')->orderBy('id')->pluck('codigo')->all())
         ->toBe(['efectivo', 'tarjeta', 'billetera']);
 });
 
 it('seeds the zones', function () {
-    expect(DB::table('zones')->orderBy('id')->pluck('name')->all())
+    expect(DB::table('zonas')->orderBy('id')->pluck('nombre')->all())
         ->toBe(['interior', 'terraza', 'ventana']);
 });
 
 it('seeds the common allergens', function () {
-    expect(DB::table('allergens')->orderBy('id')->pluck('name')->all())
+    expect(DB::table('alergenos')->orderBy('id')->pluck('nombre')->all())
         ->toBe(['maní', 'frutos secos', 'gluten', 'lácteos', 'huevo', 'pescado', 'mariscos', 'soya']);
+});
+
+it('rejects a weekday outside 0 to 6', function () {
+    expect(fn () => DB::table('dias_atencion')->insert(['dia_semana' => 7, 'abierto' => true]))
+        ->toThrow(\Illuminate\Database\QueryException::class);
 });
 
 it('can be seeded twice without duplicating rows', function () {
     $this->seed();
 
     expect(DB::table('roles')->count())->toBe(3)
-        ->and(DB::table('shifts')->count())->toBe(3)
-        ->and(DB::table('business_days')->count())->toBe(7);
+        ->and(DB::table('turnos')->count())->toBe(3)
+        ->and(DB::table('dias_atencion')->count())->toBe(7);
 });

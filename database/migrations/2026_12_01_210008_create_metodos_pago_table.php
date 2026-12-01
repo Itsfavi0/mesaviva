@@ -8,14 +8,15 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('allergens', function (Blueprint $table) {
+        Schema::create('metodos_pago', function (Blueprint $table) {
             $table->id();
-            $table->string('name', 60)->unique();
+            $table->string('codigo', 30)->unique();
+            $table->string('etiqueta', 60);
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('allergens');
+        Schema::dropIfExists('metodos_pago');
     }
 };

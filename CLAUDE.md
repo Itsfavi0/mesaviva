@@ -14,11 +14,12 @@ Si el diseño y el plan se contradicen con algo que Favio pida, preguntar antes 
 ## Decisiones firmes
 
 - Laravel 13, PHP 8.4, MySQL 8.0.46 (el que ya tiene Favio), Breeze con Blade, Tailwind (el que instale Breeze), Alpine.js, Three.js, Chart.js, Pest 5.
+- **Nombres en español** (decisión de Favio, 2026-12-01): tablas, columnas, modelos (`Reserva`, `Mesa`, `Plato`...) y códigos guardados (`confirmada`, `sentada`, `recibido`...). Cada modelo declara su `$table`. Se quedan en inglés las tablas de Laravel/Breeze (`users`, `sessions`, `cache`, `jobs`), sus columnas, `created_at`/`updated_at`/`deleted_at`, y servicios, controladores de flujo, excepciones y títulos de pruebas. Detalle en la sección 6 del diseño y en las restricciones globales del plan.
 - Todo en `routes/web.php`, con sesión y CSRF. Sin `api.php`, sin Sanctum, sin Reverb: el mapa y la cocina consultan cada 10 segundos.
 - 3 roles: `cliente`, `personal`, `administrador`. Los permisos se verifican en el servidor.
-- Turnos fijos de 90 minutos. El choque de reservas lo impide un índice único `(dining_table_id, reservation_date, shift_id, is_active)`, con `is_active = 1` o `NULL` al cancelar.
+- Turnos fijos de 90 minutos. El choque de reservas lo impide un índice único `(mesa_id, fecha_reserva, turno_id, activa)`, con `activa = 1` o `NULL` al cancelar.
 - Las mesas no guardan estado: el color del mapa se deriva de las reservas.
-- Todo pedido nace de una reserva. El precio se copia a `order_items.unit_price`.
+- Todo pedido nace de una reserva. El precio se copia a `items_pedido.precio_unitario`.
 - Primero plano 2D en SVG, después mapa 3D (garantizado). Docker solo para el despliegue, no para desarrollar. Hosting gratis es un extra.
 - Fuera del alcance: Reverb, QR, clima, fidelidad, recomendador de platos, plato en 3D, varios restaurantes. El asistente de IA (T24) solo si sobra tiempo.
 - La raíz del repositorio es `mesaviva\mesaviva-app` (Laravel, este `CLAUDE.md` y `docs/`). Remoto: https://github.com/Itsfavi0/mesaviva (privado, rama `main`).

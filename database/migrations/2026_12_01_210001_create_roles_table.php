@@ -10,8 +10,8 @@ return new class extends Migration
     {
         Schema::create('roles', function (Blueprint $table) {
             $table->id();
-            $table->string('code', 30)->unique();
-            $table->string('label', 60);
+            $table->string('codigo', 30)->unique();
+            $table->string('etiqueta', 60);
         });
     }
 

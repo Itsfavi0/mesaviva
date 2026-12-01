@@ -70,48 +70,50 @@ Reverb o WebSockets, código QR, clima (Open-Meteo), programa de fidelidad, reco
 ```mermaid
 erDiagram
   roles ||--o{ users : "tiene"
-  users ||--o{ reservations : "hace"
-  zones ||--o{ dining_tables : "agrupa"
-  dining_tables ||--o{ reservations : "se asigna"
-  shifts ||--o{ reservations : "define"
-  reservation_statuses ||--o{ reservations : "estado"
-  reservations ||--o{ orders : "tiene rondas"
-  order_statuses ||--o{ orders : "estado"
-  orders ||--|{ order_items : "contiene"
-  menu_items ||--o{ order_items : "se pide en"
-  categories ||--o{ menu_items : "agrupa"
-  menu_items ||--o{ menu_item_allergen : "tiene"
-  allergens ||--o{ menu_item_allergen : "aplica a"
-  reservations ||--o{ payments : "se paga con"
-  payment_methods ||--o{ payments : "método"
+  users ||--o{ reservas : "hace"
+  zonas ||--o{ mesas : "agrupa"
+  mesas ||--o{ reservas : "se asigna"
+  turnos ||--o{ reservas : "define"
+  estados_reserva ||--o{ reservas : "estado"
+  reservas ||--o{ pedidos : "tiene rondas"
+  estados_pedido ||--o{ pedidos : "estado"
+  pedidos ||--|{ items_pedido : "contiene"
+  platos ||--o{ items_pedido : "se pide en"
+  categorias ||--o{ platos : "agrupa"
+  platos ||--o{ plato_alergeno : "tiene"
+  alergenos ||--o{ plato_alergeno : "aplica a"
+  reservas ||--o{ pagos : "se paga con"
+  metodos_pago ||--o{ pagos : "método"
 ```
 
 | Grupo | Tabla | Campos principales |
 | --- | --- | --- |
 | Acceso | `roles` | nombre (cliente, personal, administrador) |
-| | `users` | nombre, correo, contraseña con hash, teléfono (opcional), `role_id` |
-| Local | `zones` | nombre (interior, terraza, ventana) |
-| | `dining_tables` | `zone_id`, número, capacidad (1 a 8), `pos_x`, `pos_z`, forma, activa |
-| | `shifts` | nombre, hora de inicio, hora de fin, activo |
-| | `business_days` | día de la semana (único), abierto o no |
-| Reservas | `reservation_statuses` | confirmada, sentada, completada, cancelada, no se presentó |
-| | `reservations` | `user_id`, `dining_table_id`, `shift_id`, fecha, personas, `status_id`, notas, hora de llegada, `is_active` |
-| Menú | `categories` | nombre, orden |
-| | `menu_items` | `category_id`, nombre, descripción, precio (decimal 8,2), `image_path`, disponible, borrado lógico |
-| | `allergens` | nombre |
-| | `menu_item_allergen` | `menu_item_id`, `allergen_id` (clave compuesta) |
-| Pedidos | `order_statuses` | recibido, en preparación, listo, entregado |
-| | `orders` | `reservation_id` (obligatorio), `status_id`, notas |
-| | `order_items` | `order_id`, `menu_item_id`, cantidad, **precio unitario copiado al pedir**, notas |
-| Cobro | `payment_methods` | efectivo, tarjeta, billetera (simulado) |
-| | `payments` | `reservation_id`, `payment_method_id`, monto, fecha de pago |
+| | `users` | nombre, correo, contraseña con hash, teléfono (opcional), `rol_id` |
+| Local | `zonas` | nombre (interior, terraza, ventana) |
+| | `mesas` | `zona_id`, número, capacidad (1 a 8), `pos_x`, `pos_z`, forma, activa |
+| | `turnos` | nombre, hora de inicio, hora de fin, activo |
+| | `dias_atencion` | día de la semana (único), abierto o no |
+| Reservas | `estados_reserva` | confirmada, sentada, completada, cancelada, no se presentó |
+| | `reservas` | `user_id`, `mesa_id`, `turno_id`, fecha, personas, `estado_id`, notas, hora de llegada, `activa` |
+| Menú | `categorias` | nombre, orden |
+| | `platos` | `categoria_id`, nombre, descripción, precio (decimal 8,2), `ruta_imagen`, disponible, borrado lógico |
+| | `alergenos` | nombre |
+| | `plato_alergeno` | `plato_id`, `alergeno_id` (clave compuesta) |
+| Pedidos | `estados_pedido` | recibido, en preparación, listo, entregado |
+| | `pedidos` | `reserva_id` (obligatorio), `estado_id`, notas |
+| | `items_pedido` | `pedido_id`, `plato_id`, cantidad, **precio unitario copiado al pedir**, notas |
+| Cobro | `metodos_pago` | efectivo, tarjeta, billetera (simulado) |
+| | `pagos` | `reserva_id`, `metodo_pago_id`, monto, fecha de pago |
+
+**Nombres en español (decisión de Favio, 2026-12-01).** Las tablas y las columnas llevan los nombres de esta tabla y los campos en prosa se escriben así: `nombre`, `numero`, `capacidad`, `forma`, `orden`, `descripcion`, `precio`, `disponible`, `notas`, `cantidad`, `monto`, `telefono`, `fecha_reserva`, `personas`, `hora_llegada`, `precio_unitario`, `fecha_pago`, `hora_inicio`, `hora_fin`, `activo`, `abierto`, `dia_semana` (0 = domingo ... 6 = sábado), `codigo` y `etiqueta` (en las tablas de estados, roles y métodos de pago). Se quedan en inglés las tablas de Laravel y Breeze (`users`, `sessions`, `cache`, `jobs`, `password_reset_tokens`), sus columnas (`name`, `email`, `password`) y las marcas `created_at`, `updated_at` y `deleted_at`. Los códigos guardados también van en español: `confirmada`, `sentada`, `completada`, `cancelada`, `no_presentado`, `recibido`, `preparando`, `listo`, `entregado`.
 
 **Reglas clave**
 
-- **Sin choques:** índice único sobre (`dining_table_id`, fecha, `shift_id`, `is_active`). `is_active` vale 1 mientras la reserva está viva y pasa a `NULL` al cancelarla o marcarla como no presentada. MySQL permite varios `NULL`, así que la mesa vuelve a estar libre. La segunda inserción simultánea falla y el servicio responde «mesa ya tomada».
+- **Sin choques:** índice único sobre (`mesa_id`, `fecha_reserva`, `turno_id`, `activa`). `activa` vale 1 mientras la reserva está viva y pasa a `NULL` al cancelarla o marcarla como no presentada. MySQL permite varios `NULL`, así que la mesa vuelve a estar libre. La segunda inserción simultánea falla y el servicio responde «mesa ya tomada».
 - **Estado de mesa derivado:** las mesas no guardan estado. El color del mapa sale de las reservas de la fecha y el turno elegidos: libre, apartada (confirmada), ocupada (sentada), o gris si el grupo no cabe.
-- **Todo pedido nace de una reserva.** Una reserva puede tener varias rondas (`orders`).
-- **El ticket y el reporte se calculan** sumando `order_items` (sin pedidos cancelados). No hay tablas de tickets.
+- **Todo pedido nace de una reserva.** Una reserva puede tener varias rondas (`pedidos`).
+- **El ticket y el reporte se calculan** sumando `items_pedido` (sin pedidos cancelados). No hay tablas de tickets.
 - **Integridad:** claves foráneas con restricciones, migraciones para toda la estructura y *seeders* para turnos, estados, roles, menú de demostración, mesas y usuarios de prueba.
 - **Fotos del menú en el repositorio** (carpeta `public`), cargadas por los *seeders*, para no depender de un disco persistente.
 
@@ -119,8 +121,8 @@ erDiagram
 
 ## 7. Arquitectura (MVC con servicios)
 
-- **Modelos:** un modelo por tabla de negocio con sus relaciones Eloquent. Llamar `DiningTable` a la mesa para evitar confusiones con «table».
-- **Controladores:** `ReservationController`, `AvailabilityController` (JSON), `MenuItemController`, `OrderController`, `KitchenController`, `TicketController`, `ReportController`.
+- **Modelos:** un modelo por tabla de negocio con sus relaciones Eloquent, con nombre en español (`Rol`, `Zona`, `Mesa`, `Turno`, `DiaAtencion`, `EstadoReserva`, `Reserva`, `Categoria`, `Plato`, `Alergeno`, `EstadoPedido`, `Pedido`, `ItemPedido`, `MetodoPago`, `Pago`). Cada uno declara su tabla con `protected $table`, porque el plural automático de Laravel solo funciona en inglés. `User` conserva su nombre por Breeze.
+- **Controladores:** `ReservationController`, `AvailabilityController` (JSON), `PlatoController`, `OrderController`, `KitchenController`, `TicketController`, `ReportController`.
 - **Servicios:** `ReservationService` (crear, cancelar y capturar el error del índice único). `AiAssistantService` solo si el asistente entra.
 - **Validación:** `FormRequest` para reservas, pedidos y formularios de administración.
 - **Permisos:** *policies* por recurso y *middleware* por rol.

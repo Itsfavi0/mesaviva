@@ -8,15 +8,15 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('order_statuses', function (Blueprint $table) {
+        Schema::create('estados_pedido', function (Blueprint $table) {
             $table->id();
-            $table->string('code', 30)->unique();
-            $table->string('label', 60);
+            $table->string('codigo', 30)->unique();
+            $table->string('etiqueta', 60);
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('order_statuses');
+        Schema::dropIfExists('estados_pedido');
     }
 };

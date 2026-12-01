@@ -14,14 +14,14 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call([
-            RoleSeeder::class,
-            ZoneSeeder::class,
-            ShiftSeeder::class,
-            BusinessDaySeeder::class,
-            ReservationStatusSeeder::class,
-            OrderStatusSeeder::class,
-            AllergenSeeder::class,
-            PaymentMethodSeeder::class,
+            RolSeeder::class,
+            ZonaSeeder::class,
+            TurnoSeeder::class,
+            DiaAtencionSeeder::class,
+            EstadoReservaSeeder::class,
+            EstadoPedidoSeeder::class,
+            AlergenoSeeder::class,
+            MetodoPagoSeeder::class,
         ]);
     }
 }
