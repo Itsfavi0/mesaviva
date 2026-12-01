@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Rol;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -31,6 +32,34 @@ class UserFactory extends Factory
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
         ];
+    }
+
+    public function cliente(): static
+    {
+        return $this->conRol('cliente');
+    }
+
+    public function personal(): static
+    {
+        return $this->conRol('personal');
+    }
+
+    public function administrador(): static
+    {
+        return $this->conRol('administrador');
+    }
+
+    /**
+     * Asigna el rol con ese código (lo crea si todavía no existe en la base).
+     */
+    public function conRol(string $codigo): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'rol_id' => Rol::firstOrCreate(
+                ['codigo' => $codigo],
+                ['etiqueta' => ucfirst($codigo)],
+            )->id,
+        ]);
     }
 
     /**

@@ -17,4 +17,13 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
+// Rutas provisionales: las pantallas reales llegan en T11 (menú) y T16 (cocina).
+Route::middleware(['auth', 'role:administrador'])->group(function () {
+    Route::get('/admin/menu', fn () => 'Administración del menú')->name('admin.menu');
+});
+
+Route::middleware(['auth', 'role:personal'])->group(function () {
+    Route::get('/cocina', fn () => 'Pantalla de cocina')->name('cocina');
+});
+
 require __DIR__.'/auth.php';

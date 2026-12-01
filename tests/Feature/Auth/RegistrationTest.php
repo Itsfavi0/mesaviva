@@ -1,5 +1,11 @@
 <?php
 
+use Database\Seeders\RolSeeder;
+
+beforeEach(function () {
+    $this->seed(RolSeeder::class);
+});
+
 test('registration screen can be rendered', function () {
     $response = $this->get('/register');
 
