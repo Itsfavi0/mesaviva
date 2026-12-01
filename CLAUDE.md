@@ -38,7 +38,7 @@ Si el diseño y el plan se contradicen con algo que Favio pida, preguntar antes 
 
 ## Estado (actualizar al avanzar)
 
-- 2026-12-01: diseño y plan aprobados. Bases `mesaviva` y `mesaviva_testing` creadas por Favio. T1 hecha (commit `2d3f264`, Laravel 13.45, Breeze 2.4 con Blade, Pest 5.3 / PHPUnit 13; 25 pruebas pasan en MySQL) y tarjeta en "En revisión". T3 hecha (commit `ac55adf`: 8 tablas de apoyo con sus seeders, 35 pruebas pasan) y tarjeta en "En revisión". Siguiente: T4 (T2 es opcional).
+- 2026-12-01: diseño y plan aprobados. Bases `mesaviva` y `mesaviva_testing` creadas por Favio. T1 hecha (commit `2d3f264`, Laravel 13.45, Breeze 2.4 con Blade, Pest 5.3 / PHPUnit 13; 25 pruebas pasan en MySQL) y tarjeta en "En revisión". T3 hecha (commit `ac55adf`: 8 tablas de apoyo con sus seeders) y tarjeta en "En revisión". Después Favio pidió nombres en español: commit `5071115` renombró tablas, columnas, seeders, documentos y tarjetas de Trello (36 pruebas pasan). Siguiente: T4 (T2 es opcional).
 - Cambio aprobado por Favio: Pest 5 en vez de Pest 4 (Breeze lo instala así). Reglas de Favio: commits sin `Co-Authored-By` de Claude; Opus para revisión de código y preguntas, Haiku para lectura rápida o tareas pequeñas.
 - Pendiente de Favio: invitar a Renzo a Trello, preguntar al profesor por entregables extra, probar Wasmer (T2).
 - Pendiente de Renzo: R1 turnos, R2 menú ficticio, R3 fotos de platos, R4 plano del local.
