@@ -21,7 +21,7 @@
 - Zona horaria `America/Lima`, idioma `es`, precios en soles (`decimal(8,2)`), precio del plato copiado en `items_pedido.precio_unitario`.
 - Turnos provisionales (los define el equipo después): 3 turnos de 90 minutos. Fotos del menú dentro del repositorio.
 - Proyecto en `C:\Users\favio\Documents\PROYECTOS\mesaviva\mesaviva-app` (decisión de este plan); los dos documentos se copian a su carpeta `docs/`.
-- **Nombres en español (decisión de Favio, 2026-12-01):** tablas, columnas y modelos Eloquent van en español (`mesas`, `fecha_reserva`, `Reserva`, `Mesa`...). Se quedan en inglés: las tablas de Laravel y Breeze (`users`, `sessions`, `cache`, `jobs`, `password_reset_tokens`) con sus columnas (`name`, `email`, `password`), las marcas `created_at`, `updated_at` y `deleted_at`, y las clases de flujo (servicios, controladores de reservas, pedidos y cocina, excepciones y pruebas). Los códigos guardados también van en español (`confirmada`, `sentada`, `recibido`, `listo`...). Los modelos declaran su tabla con `protected $table`, porque el plural automático de Laravel solo funciona en inglés.
+- **Nombres en español (decisión de Favio, 2026-12-01):** tablas, columnas y modelos Eloquent van en español (`mesas`, `fecha_reserva`, `Reserva`, `Mesa`...). Se quedan en inglés: las tablas de Laravel y Breeze (`users`, `sessions`, `cache`, `jobs`, `password_reset_tokens`) con sus columnas (`name`, `email`, `password`), las marcas `created_at`, `updated_at` y `deleted_at`, y las clases de flujo (servicios, controladores de reservas, pedidos y cocina, excepciones y pruebas). Los códigos guardados también van en español (`confirmada`, `sentada`, `recibido`, `listo`...). Los modelos declaran su tabla con el atributo `#[Table]` de Laravel 13, porque el plural automático de Laravel solo funciona en inglés.
 
 ## Casos que el diseño no menciona y se prueban (Review Focus)
 
@@ -91,7 +91,8 @@ Estas cuatro tareas no dependen del código y alimentan los *seeders* y las pant
 
 **Produce:** relaciones Eloquent (por ejemplo `Reserva::mesa()`, `Reserva::pedidos()`, `Pedido::items()`, `Plato::alergenos()`), y un *factory* por modelo de negocio.
 
-- [ ] Prueba `tests/Unit/RelationshipsTest.php`: `it('links a reservation to its table, shift and orders')` y `it('lists the allergens of a menu item')`.
+- [ ] Prueba `tests/Feature/Models/RelationshipsTest.php` (va en `Feature`, no en `Unit`, porque usa MySQL): `it('links a reservation to its table, shift and orders')` y `it('lists the allergens of a menu item')`, más las relaciones restantes, `ItemPedido::plato()` con `withTrashed()` y los estados del factory de `Reserva`.
+- [ ] Los *factories* cubren los modelos de negocio (`Zona`, `Mesa`, `Turno`, `Reserva`, `Categoria`, `Plato`, `Alergeno`, `Pedido`, `ItemPedido`, `Pago`; `User` ya tenía el suyo). Los modelos de catálogo (`Rol`, `EstadoReserva`, `EstadoPedido`, `MetodoPago`, `DiaAtencion`) se cargan con los *seeders*; los factories buscan sus estados con `firstOrCreate`.
 - [ ] Verificar que falla, implementar, verificar que pasa.
 - [ ] Commit: `feat: modelos y factories`.
 

@@ -121,7 +121,7 @@ erDiagram
 
 ## 7. Arquitectura (MVC con servicios)
 
-- **Modelos:** un modelo por tabla de negocio con sus relaciones Eloquent, con nombre en español (`Rol`, `Zona`, `Mesa`, `Turno`, `DiaAtencion`, `EstadoReserva`, `Reserva`, `Categoria`, `Plato`, `Alergeno`, `EstadoPedido`, `Pedido`, `ItemPedido`, `MetodoPago`, `Pago`). Cada uno declara su tabla con `protected $table`, porque el plural automático de Laravel solo funciona en inglés. `User` conserva su nombre por Breeze.
+- **Modelos:** un modelo por tabla de negocio con sus relaciones Eloquent, con nombre en español (`Rol`, `Zona`, `Mesa`, `Turno`, `DiaAtencion`, `EstadoReserva`, `Reserva`, `Categoria`, `Plato`, `Alergeno`, `EstadoPedido`, `Pedido`, `ItemPedido`, `MetodoPago`, `Pago`). Cada uno declara su tabla con el atributo `#[Table]` de Laravel 13 (y `timestamps: false` en las tablas de apoyo), porque el plural automático de Laravel solo funciona en inglés. `User` conserva su nombre por Breeze.
 - **Controladores:** `ReservationController`, `AvailabilityController` (JSON), `PlatoController`, `OrderController`, `KitchenController`, `TicketController`, `ReportController`.
 - **Servicios:** `ReservationService` (crear, cancelar y capturar el error del índice único). `AiAssistantService` solo si el asistente entra.
 - **Validación:** `FormRequest` para reservas, pedidos y formularios de administración.
