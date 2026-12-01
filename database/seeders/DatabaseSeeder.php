@@ -2,24 +2,26 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
     /**
      * Seed the application's database.
+     *
+     * Usuarios de prueba, mesas y menú se agregan en T21 y T11.
      */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        $this->call([
+            RoleSeeder::class,
+            ZoneSeeder::class,
+            ShiftSeeder::class,
+            BusinessDaySeeder::class,
+            ReservationStatusSeeder::class,
+            OrderStatusSeeder::class,
+            AllergenSeeder::class,
+            PaymentMethodSeeder::class,
         ]);
     }
 }
