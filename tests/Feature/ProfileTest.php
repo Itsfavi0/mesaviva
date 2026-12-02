@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Reserva;
 use App\Models\User;
 
 test('profile page is displayed', function () {
@@ -65,6 +66,25 @@ test('user can delete their account', function () {
 
     $this->assertGuest();
     $this->assertNull($user->fresh());
+});
+
+test('user with reservations cannot delete their account', function () {
+    $user = User::factory()->create();
+    Reserva::factory()->cancelada()->create(['user_id' => $user->id]);
+
+    $response = $this
+        ->actingAs($user)
+        ->from('/profile')
+        ->delete('/profile', [
+            'password' => 'password',
+        ]);
+
+    $response
+        ->assertSessionHasErrorsIn('userDeletion', 'password')
+        ->assertRedirect('/profile');
+
+    $this->assertAuthenticatedAs($user);
+    $this->assertNotNull($user->fresh());
 });
 
 test('correct password must be provided to delete account', function () {

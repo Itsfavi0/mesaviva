@@ -7,6 +7,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ProfileController extends Controller
@@ -47,6 +48,13 @@ class ProfileController extends Controller
         ]);
 
         $user = $request->user();
+
+        // Las reservas (aunque estén canceladas) son historial de pagos y reportes: no se pierden.
+        if ($user->reservas()->exists()) {
+            throw ValidationException::withMessages([
+                'password' => 'No puedes eliminar tu cuenta porque tienes reservas registradas. Contacta al restaurante.',
+            ])->errorBag('userDeletion');
+        }
 
         Auth::logout();
 
