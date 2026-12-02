@@ -1,0 +1,58 @@
+# 7. Por qué lo hicimos así
+
+Las decisiones del proyecto y sus razones. Para la defensa: «¿por qué esto y no lo otro?». El diseño completo está en `docs/Diseno final - MesaViva.md`.
+
+## Tecnología
+
+| Decisión | Razón |
+| --- | --- |
+| **Laravel 13 + PHP 8.4** | El framework trae rutas, base de datos, login, validación y pruebas ya resueltos; solo escribimos lo propio de MesaViva. Tiene mucha documentación y una comunidad grande. |
+| **MySQL 8** (no SQLite) | Es el que ya tenía instalado Favio, y soporta `CHECK` y los índices únicos que usamos para las reglas. SQLite no admite añadir `CHECK` a tablas existentes y las pruebas fallarían distinto de producción. |
+| **Pruebas también en MySQL** (`mesaviva_testing`) | Probar con otra base escondería errores propios de MySQL. |
+| **Breeze con Blade** | Login, registro y perfil ya hechos, y Blade es sencillo para aprender: HTML con datos, sin un segundo framework. |
+| **Tailwind + Alpine.js** | Es lo que instala Breeze. Alpine da la interactividad justa sin escribir una app JS grande. |
+| **Pest 5** (no Pest 4) | Breeze instala Pest 5 con Laravel 13; Favio aprobó el cambio el 2026-12-01. Su sintaxis (`it`, `expect`) se lee casi como una frase. |
+| **Three.js** para el mapa 3D, **Chart.js** para el reporte | Librerías estándar de JavaScript, sin servidor extra. |
+| **Todo en `routes/web.php`**, sin API ni Sanctum | Una sola aplicación con sesión y CSRF; no hace falta otra capa. |
+| **Sin Reverb** (tiempo real): el mapa y la cocina consultan cada 10 segundos | Reverb exige otro servidor. Consultar cada 10 s es simple y suficiente para la demostración. |
+| **Docker solo para el despliegue** | Para desarrollar basta PHP, Composer, Node y MySQL instalados; Docker habría sido otra cosa más que aprender y arreglar. |
+
+## Base de datos
+
+| Decisión | Razón |
+| --- | --- |
+| **Migraciones en vez de un `.sql`** | Cada cambio queda versionado en Git, cualquiera recrea la base con un comando y cada migración sabe deshacerse. |
+| **Nombres en español** (tablas, columnas, modelos, códigos) | Decisión de Favio: el equipo piensa y habla en español. Se quedan en inglés lo de Laravel (`users`, `sessions`, `created_at`...), los servicios, las excepciones y los títulos de pruebas. |
+| **Tablas de apoyo** (`roles`, `estados_reserva`...) con `codigo` y `etiqueta` | Se pueden listar, ordenar y traducir sin tocar código; las tablas apuntan a ellas con clave foránea. |
+| **Índice único `(mesa, fecha, turno, activa)`** | La base garantiza que nunca haya dos reservas vivas en el mismo turno, incluso con dos clientes a la vez. `activa = NULL` al cancelar libera la mesa y conserva el historial. |
+| **Las mesas no guardan estado** | El color del mapa (libre, apartada, ocupada) se **deriva** de las reservas. Así no hay un campo que pueda quedar desactualizado. |
+| **Turnos fijos de 90 minutos** | Hace simple y verificable la regla de «sin choques». |
+| **Todo pedido nace de una reserva** | Así sabemos quién pide, en qué mesa y en qué turno; el ticket es la suma de los pedidos de esa reserva. |
+| **Precio copiado a `items_pedido.precio_unitario`** | Si el plato cambia de precio mañana, los tickets viejos no cambian. |
+| **`SoftDeletes` en `platos`** | Un plato «borrado» sigue existiendo para los tickets antiguos. |
+| **Desactivar en vez de borrar** (categorías, mesas, turnos con datos) | Las claves foráneas impiden borrar lo que está en uso; desactivar conserva el historial. |
+| **No se borra una cuenta con reservas** | Las reservas son historial de pagos y reportes. |
+
+## Código
+
+| Decisión | Razón |
+| --- | --- |
+| **Servicios** (`app/Services/`) para las reglas | Las reglas viven en un solo lugar, los controladores quedan cortos y se prueban sin pantallas. |
+| **Excepciones propias** | Cada regla rota tiene nombre y mensaje en español; el controlador muestra el mensaje exacto. |
+| **La base decide el choque** (se captura el error 1062) | Un `if` previo no evita que dos personas reserven a la vez. |
+| **Solo se traduce el error del índice de choques** | Otros errores de la base no deben disfrazarse de «mesa ocupada». |
+| **Un solo `UPDATE` al cambiar de estado** | Evita estados a medias, como «cancelada» pero bloqueando la mesa. |
+| **`rol_id` fuera de `Fillable`** | Un cliente no puede asignarse un rol enviando un campo extra en un formulario. |
+| **Permisos en el servidor** (middleware `role`) | Ocultar un botón no protege nada. |
+| **Tres roles** (`cliente`, `personal`, `administrador`) | Los tres papeles reales de un restaurante con reserva; el administrador accede a todo. |
+| **Primero plano 2D (SVG), después 3D** | El 2D garantiza que el producto funcione; el 3D se construye encima sin riesgo. |
+
+## Forma de trabajar
+
+| Decisión | Razón |
+| --- | --- |
+| **Una tarea a la vez, prueba primero** | Verla fallar demuestra que la prueba sirve; el commit queda con algo que funciona. |
+| **Un commit por tarea con el mensaje de la tarjeta** | El historial de Git se lee igual que el tablero. |
+| **Revisión de código al cerrar cada hito** | Detecta problemas baratos de arreglar ahora (en el Hito 1 salieron 5 reales). |
+| **Alcance recortado** (sin QR, clima, fidelidad ni recomendador de platos) | Para que el mapa 3D sí entre en 2 semanas. |
+| **Asistente de IA (T24) solo si sobra tiempo** | Es un extra; no puede poner en riesgo lo esencial. |

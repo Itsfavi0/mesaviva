@@ -1,0 +1,41 @@
+# Glosario
+
+Orden alfabético. Entre paréntesis, dónde se explica.
+
+| Término | Significado |
+| --- | --- |
+| **Alpine.js** | Librería de JavaScript para interactividad pequeña dentro del HTML (01). |
+| **artisan** | Programa de comandos de Laravel: `php artisan ...` (01). |
+| **Blade** | Sistema de plantillas de Laravel: HTML con datos (01). |
+| **Breeze** | Paquete que trae login, registro y perfil ya hechos (01). |
+| **Cast** | Conversión de tipo al leer una columna (texto → fecha) (03). |
+| **`CHECK`** | Regla de la base sobre los valores permitidos de una columna (03). |
+| **Clave foránea (FK)** | Columna que apunta al `id` de otra tabla y solo acepta ids que existan (03). |
+| **Commit** | Una «foto» de los cambios en Git, con un mensaje (06). |
+| **Composer** | Instalador de librerías de PHP (`vendor/`) (01). |
+| **Controlador** | Clase que recibe una petición y decide qué hacer (01). |
+| **CSRF** | Ataque donde otra web envía formularios en nombre del usuario; Laravel lo evita con un token oculto (01). |
+| **Eloquent** | El ORM de Laravel: modelos que representan tablas (03). |
+| **Excepción** | Error con nombre que se «lanza» (`throw`) y se atrapa (`catch`) (04). |
+| **Factory** | Fábrica de datos falsos para pruebas (03). |
+| **Feature (prueba)** | Prueba que usa la base de datos y las rutas (05). |
+| **Fillable** | Lista de columnas que se pueden llenar en bloque desde un formulario (03). |
+| **Framework** | Conjunto de piezas ya hechas con una forma ordenada de usarlas (01). |
+| **Idempotente** | Se puede ejecutar varias veces con el mismo resultado (03). |
+| **Índice único** | Regla de la base: ese valor o combinación de valores no se repite (03). |
+| **Middleware** | Filtro que corre antes de una ruta, por ejemplo `auth` o `role` (01, 04). |
+| **Migración** | Archivo que crea o cambia tablas de forma versionada (03). |
+| **Modelo** | Clase PHP que representa una tabla (03). |
+| **MVC** | Modelo-Vista-Controlador: forma de separar datos, pantallas y lógica (01). |
+| **`NULL`** | «Sin valor» en la base (03). |
+| **ORM** | Traductor entre tablas y objetos (Eloquent) (03). |
+| **Pest** | Herramienta para escribir pruebas legibles (05). |
+| **Relación** | Enlace entre modelos: `belongsTo`, `hasMany`, `belongsToMany` (03). |
+| **`RefreshDatabase`** | Deja la base de pruebas limpia entre pruebas (05). |
+| **Ruta** | Asociación entre una dirección (`/cocina`) y lo que se ejecuta (01). |
+| **Seeder** | Archivo que carga datos iniciales (03). |
+| **Servicio** | Clase con reglas de negocio, usada por los controladores (04). |
+| **Soft delete** | Borrado lógico: se marca `deleted_at`, no se elimina la fila (03). |
+| **Tailwind** | Estilos con clases pequeñas en el HTML (01). |
+| **Vite** | Compilador del CSS y JS que recarga el navegador al guardar (01). |
+| **Vista** | La pantalla: una plantilla Blade (01). |

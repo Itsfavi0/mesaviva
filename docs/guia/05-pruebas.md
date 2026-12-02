@@ -1,0 +1,59 @@
+# 5. Pruebas con Pest
+
+Una prueba automática es código que ejecuta otra parte del código y comprueba el resultado. Sirve para saber, en segundos, si un cambio rompió algo.
+
+```
+php artisan test                                    # todas
+php artisan test --filter=Seeders                   # solo las que coinciden con el nombre
+php artisan test tests/Feature/RolesTest.php        # un archivo
+```
+
+## Cómo se ve una prueba
+
+```php
+beforeEach(function () { $this->seed(); });      // antes de CADA prueba: cargar los seeders
+
+it('rejects a second active reservation ...', function () {
+    crearReserva();
+    expect(fn () => crearReserva())->toThrow(QueryException::class);
+});
+```
+
+- `it('...', función)`: define una prueba (`test('...')` es lo mismo).
+- `expect(valor)->toBe(...)`: afirma algo; `toBe`, `toHaveCount`, `toBeNull`, `toThrow`, `toBeTrue` son los «verbos».
+- `beforeEach`: preparación que se repite antes de cada prueba.
+- `RefreshDatabase` (activo en `tests/Pest.php` para `Feature`): recrea `mesaviva_testing` con las migraciones al empezar y luego **deshace** cada prueba (con una transacción), así cada una empieza de cero y es rápida.
+- **Feature vs Unit:** `Feature` usa la base y las rutas; `Unit` es para piezas aisladas sin base. Casi todo lo nuestro va en `Feature`.
+
+## El ciclo rojo → verde
+
+1. Escribir la prueba **primero** y verla **fallar** (rojo). Así sabes que la prueba sirve: si nunca falla, no sabes si comprueba algo.
+2. Implementar lo mínimo para que pase (verde).
+3. Correr **toda** la suite para ver que no se rompió nada más.
+4. Commit.
+
+Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pasó después de crear el middleware y las rutas.
+
+## Técnicas útiles que ya usamos
+
+- **`travelTo(fecha)`**: «viaja» a otra fecha y hora para probar reglas de tiempo (como «cancelar 2 horas antes») sin esperar.
+- **Factories con estados**: `User::factory()->administrador()->create()` crea un usuario con ese rol.
+- **`actingAs($usuario)`**: simula que ese usuario inició sesión.
+- **`assertForbidden()`, `assertRedirect(...)`, `assertOk()`**: comprueban la respuesta HTTP (403, 302, 200).
+- **Comprobar el error esperado**: `toThrow(Clase::class, 'texto del mensaje')`.
+
+## Dónde están
+
+| Archivo | Qué prueba |
+| --- | --- |
+| `tests/Feature/Auth/*` | Login, registro y contraseñas (de Breeze) |
+| `tests/Feature/Database/SeedersTest.php` | Que los seeders cargan lo esperado y son repetibles |
+| `tests/Feature/Database/ReservationUniquenessTest.php` | Índice único y `CHECK` de la base |
+| `tests/Feature/Models/RelationshipsTest.php` | Relaciones entre modelos |
+| `tests/Feature/RolesTest.php` | Permisos por rol |
+| `tests/Feature/ReservationServiceTest.php` | Reglas de reserva |
+| `tests/Feature/ProfileTest.php` | Perfil y eliminar cuenta |
+
+## Detalle técnico: las pruebas no tocan tus datos
+
+`phpunit.xml` apunta a la base `mesaviva_testing`. Aunque `RefreshDatabase` borra y recrea las tablas de esa base, tu base de trabajo `mesaviva` no se toca.
