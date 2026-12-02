@@ -58,7 +58,7 @@ it('seeds the payment methods', function () {
 
 it('seeds the zones', function () {
     expect(DB::table('zonas')->orderBy('id')->pluck('nombre')->all())
-        ->toBe(['interior', 'terraza', 'ventana']);
+        ->toBe(['Salón', 'Ventanal', 'Barra', 'Mezzanine', 'Salón privado']);
 });
 
 it('seeds the common allergens', function () {

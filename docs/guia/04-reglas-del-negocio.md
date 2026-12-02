@@ -56,7 +56,7 @@ Así el controlador puede mostrar el mensaje exacto con `catch`.
 
 `AvailabilityService::forSlot(fecha, turno, personas)` devuelve, para cada mesa activa, su estado en ese día y turno. La ruta `GET /reservas/disponibilidad` (exige sesión) lo entrega en JSON; la usarán el plano 2D (T14) y el mapa 3D (T18). Ejemplo de consulta: `/reservas/disponibilidad?fecha=2027-01-11&turno_id=1&personas=4`.
 
-Cada elemento trae exactamente `id`, `numero`, `zona`, `capacidad`, `pos_x`, `pos_z` y `estado`. El estado **no se guarda**: se deriva de las reservas activas de ese turno.
+Cada elemento trae exactamente `id`, `numero`, `zona`, `piso`, `capacidad`, `pos_x`, `pos_z` y `estado`. El estado **no se guarda**: se deriva de las reservas activas de ese turno.
 
 | Estado | Cuándo | Prioridad |
 | --- | --- | --- |

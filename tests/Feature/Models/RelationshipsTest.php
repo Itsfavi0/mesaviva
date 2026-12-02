@@ -58,7 +58,7 @@ it('reads the status of a reservation through its code', function () {
 });
 
 it('belongs a table to a zone and lists its reservations', function () {
-    $zona = Zona::where('nombre', 'terraza')->first();
+    $zona = Zona::where('nombre', 'Ventanal')->first();
     $mesa = Mesa::factory()->create(['zona_id' => $zona->id]);
     Reserva::factory()->create(['mesa_id' => $mesa->id]);
 

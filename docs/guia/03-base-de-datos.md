@@ -51,12 +51,32 @@ Dentro de `up()`: `Schema::create('turnos', function (Blueprint $table) { ... })
 
 **Una migración ya aplicada no se edita:** se crea otra nueva. Ejemplo real: `users.rol_id` nació opcional (`210017`) y una migración posterior (`210018`) lo volvió obligatorio.
 
+### Cambiar una tabla que ya existe: el caso del piso
+
+El local resultó tener **dos pisos** y mesas **rectangulares**. En vez de editar `create_mesas_table` (que ya se había aplicado en las bases de todos), se creó una migración nueva: `2026_12_02_120000_add_piso_y_forma_rectangular_to_mesas_table`. Así cada base, la tuya y la de Renzo, solo corre la migración que le falta.
+
+```php
+Schema::table('mesas', function (Blueprint $table) {          // Schema::table cambia; Schema::create crea
+    $table->unsignedTinyInteger('piso')->default(1)->after('numero');
+});
+DB::statement('ALTER TABLE mesas ADD CONSTRAINT mesas_piso_valido CHECK (piso IN (1, 2))');
+```
+
+Cosas que enseña:
+
+1. **`default(1)`:** las mesas que ya existían (y las fábricas de pruebas) quedan en el piso 1 sin romperse.
+2. **Cambiar un `CHECK`:** no se edita; se borra con `DROP CHECK` y se vuelve a crear con la lista nueva (`redonda`, `cuadrada`, `rectangular`).
+3. **`down()` en el orden inverso:** primero se quita la restricción y después la columna, porque MySQL no deja borrar una columna que una restricción usa. Y las mesas `rectangular` pasan a `cuadrada` antes de volver a la restricción vieja, o esta fallaría.
+4. **Por qué el piso es una columna y no parte de la zona:** «Ventanal» existe en los dos pisos. Con el piso aparte se puede filtrar y dibujar cada piso. Lo que **no** cambia: reservas, índice único y turnos, porque una mesa se reserva igual esté en el piso que esté.
+
+**Un seeder que usa `insertOrIgnore` agrega, pero no borra.** Al cambiar las zonas (interior, terraza y ventana pasaron a Salón, Ventanal, Barra, Mezzanine y Salón privado), una base ya existente habría quedado con las 8. Por eso `ZonaSeeder` también retira las zonas viejas, pero solo las que ninguna mesa use (`whereNotIn('id', mesas.zona_id)`), así no rompe una clave foránea. Después de esta migración se corre `php artisan migrate --seed`.
+
 ### ¿Por qué tantas restricciones en la base y no solo en PHP?
 
 El código puede tener un error, o alguien puede insertar datos por otro camino. La base de datos es la última barrera y no se salta. Las que usamos:
 
 - **Clave foránea** (`constrained`): no se puede reservar una mesa que no existe.
-- **`CHECK`**: capacidad de mesa 1 a 8, personas 1 a 8, cantidad ≥ 1, precio ≥ 0, día de la semana 0 a 6.
+- **`CHECK`**: capacidad de mesa 1 a 8, piso 1 o 2, forma redonda, cuadrada o rectangular, personas 1 a 8, cantidad ≥ 1, precio ≥ 0, día de la semana 0 a 6.
 - **Índice único**: ver abajo.
 - **Cascada o restricción** al borrar: al borrar un pedido se borran sus ítems (`cascade`); pero no se puede borrar un plato que ya está en un pedido ni un usuario que tiene reservas.
 

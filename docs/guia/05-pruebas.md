@@ -53,6 +53,7 @@ Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pa
 | `tests/Feature/Auth/*` | Login, registro y contraseñas (de Breeze) |
 | `tests/Feature/Database/SeedersTest.php` | Que los seeders cargan lo esperado y son repetibles |
 | `tests/Feature/Database/ReservationUniquenessTest.php` | Índice único y `CHECK` de la base |
+| `tests/Feature/Database/MesaPisoTest.php` | Piso 1 o 2, forma rectangular y el reemplazo de zonas del `ZonaSeeder` |
 | `tests/Feature/Models/RelationshipsTest.php` | Relaciones entre modelos |
 | `tests/Feature/RolesTest.php` | Permisos por rol |
 | `tests/Feature/ReservationServiceTest.php` | Reglas de reserva |

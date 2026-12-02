@@ -14,7 +14,7 @@ use Illuminate\Support\Collection;
 class AvailabilityService
 {
     /**
-     * @return Collection<int, array{id: int, numero: int, zona: string, capacidad: int, pos_x: float, pos_z: float, estado: string}>
+     * @return Collection<int, array{id: int, numero: int, zona: string, piso: int, capacidad: int, pos_x: float, pos_z: float, estado: string}>
      */
     public function forSlot(CarbonImmutable $date, Turno $turno, int $personas): Collection
     {
@@ -37,6 +37,7 @@ class AvailabilityService
             'id' => $mesa->id,
             'numero' => $mesa->numero,
             'zona' => $mesa->zona->nombre,
+            'piso' => $mesa->piso,
             'capacidad' => $mesa->capacidad,
             'pos_x' => $mesa->pos_x,
             'pos_z' => $mesa->pos_z,

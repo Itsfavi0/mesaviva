@@ -214,7 +214,7 @@ it('limits creation to 10 requests per minute', function () {
 });
 
 it('lists only my reservations in mis-reservas', function () {
-    $miMesa = Mesa::factory()->create(['numero' => 31]);
+    $miMesa = Mesa::factory()->create(['numero' => 31, 'piso' => 2]);
     $otraMesa = Mesa::factory()->create(['numero' => 47]);
     ($this->reservaDe)($this->cliente, ['mesa_id' => $miMesa->id]);
     ($this->reservaDe)(User::factory()->cliente()->create(), ['mesa_id' => $otraMesa->id]);
@@ -222,6 +222,7 @@ it('lists only my reservations in mis-reservas', function () {
     $this->actingAs($this->cliente)->get('/mis-reservas')
         ->assertOk()
         ->assertSee('Mesa 31')
+        ->assertSee('Piso 2')
         ->assertDontSee('Mesa 47')
         ->assertSee('lunes 11 de enero de 2027');
 });

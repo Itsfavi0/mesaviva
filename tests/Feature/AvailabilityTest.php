@@ -55,15 +55,16 @@ it('returns the four states for a slot', function () {
     ]);
 });
 
-it('returns JSON with the keys id, numero, zona, capacidad, pos_x, pos_z, estado', function () {
-    $mesa = ($this->mesa)(1, 4, ['pos_x' => 3.5, 'pos_z' => 7.25]);
+it('returns JSON with the keys id, numero, zona, piso, capacidad, pos_x, pos_z, estado', function () {
+    $mesa = ($this->mesa)(1, 4, ['pos_x' => 3.5, 'pos_z' => 7.25, 'piso' => 2]);
 
     $datos = ($this->consultar)()->assertOk()->json();
 
     expect($datos)->toHaveCount(1)
-        ->and(array_keys($datos[0]))->toBe(['id', 'numero', 'zona', 'capacidad', 'pos_x', 'pos_z', 'estado'])
+        ->and(array_keys($datos[0]))->toBe(['id', 'numero', 'zona', 'piso', 'capacidad', 'pos_x', 'pos_z', 'estado'])
         ->and($datos[0]['id'])->toBe($mesa->id)
         ->and($datos[0]['zona'])->toBe($mesa->zona->nombre)
+        ->and($datos[0]['piso'])->toBe(2)
         ->and($datos[0]['capacidad'])->toBe(4)
         ->and($datos[0]['pos_x'])->toBe(3.5)
         ->and($datos[0]['pos_z'])->toBe(7.25);

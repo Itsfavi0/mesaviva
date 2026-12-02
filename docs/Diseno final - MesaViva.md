@@ -57,7 +57,7 @@ Reverb o WebSockets, código QR, clima (Open-Meteo), programa de fidelidad, reco
 | --- | --- |
 | Registro, login y roles | Paquete de autenticación con Blade |
 | CRUD de menú | Categorías, platos, precio, foto, alérgenos |
-| CRUD de mesas | Zona, capacidad, posición (x, z) |
+| CRUD de mesas | Zona, piso (1 o 2), capacidad, forma, posición (x, z) |
 | Reservas | Por fecha, turno y personas, con cancelación |
 | Pedidos | Por rondas, con 4 estados |
 | Vista de cocina | Lista con botón de cambio de estado, se actualiza cada ~10 s |
@@ -90,8 +90,8 @@ erDiagram
 | --- | --- | --- |
 | Acceso | `roles` | nombre (cliente, personal, administrador) |
 | | `users` | nombre, correo, contraseña con hash, teléfono (opcional), `rol_id` |
-| Local | `zonas` | nombre (interior, terraza, ventana) |
-| | `mesas` | `zona_id`, número, capacidad (1 a 8), `pos_x`, `pos_z`, forma, activa |
+| Local | `zonas` | nombre (Salón, Ventanal, Barra, Mezzanine, Salón privado) |
+| | `mesas` | `zona_id`, número, `piso` (1 o 2), capacidad (1 a 8), `pos_x`, `pos_z`, forma (redonda, cuadrada o rectangular), activa |
 | | `turnos` | nombre, hora de inicio, hora de fin, activo |
 | | `dias_atencion` | día de la semana (único), abierto o no |
 | Reservas | `estados_reserva` | confirmada, sentada, completada, cancelada, no se presentó |
@@ -106,7 +106,7 @@ erDiagram
 | Cobro | `metodos_pago` | efectivo, tarjeta, billetera (simulado) |
 | | `pagos` | `reserva_id`, `metodo_pago_id`, monto, fecha de pago |
 
-**Nombres en español (decisión de Favio, 2026-12-01).** Las tablas y las columnas llevan los nombres de esta tabla y los campos en prosa se escriben así: `nombre`, `numero`, `capacidad`, `forma`, `orden`, `descripcion`, `precio`, `disponible`, `notas`, `cantidad`, `monto`, `telefono`, `fecha_reserva`, `personas`, `hora_llegada`, `precio_unitario`, `fecha_pago`, `hora_inicio`, `hora_fin`, `activo`, `abierto`, `dia_semana` (0 = domingo ... 6 = sábado), `codigo` y `etiqueta` (en las tablas de estados, roles y métodos de pago). Se quedan en inglés las tablas de Laravel y Breeze (`users`, `sessions`, `cache`, `jobs`, `password_reset_tokens`), sus columnas (`name`, `email`, `password`) y las marcas `created_at`, `updated_at` y `deleted_at`. Los códigos guardados también van en español: `confirmada`, `sentada`, `completada`, `cancelada`, `no_presentado`, `recibido`, `preparando`, `listo`, `entregado`.
+**Nombres en español (decisión de Favio, 2026-12-01).** Las tablas y las columnas llevan los nombres de esta tabla y los campos en prosa se escriben así: `nombre`, `numero`, `piso`, `capacidad`, `forma`, `orden`, `descripcion`, `precio`, `disponible`, `notas`, `cantidad`, `monto`, `telefono`, `fecha_reserva`, `personas`, `hora_llegada`, `precio_unitario`, `fecha_pago`, `hora_inicio`, `hora_fin`, `activo`, `abierto`, `dia_semana` (0 = domingo ... 6 = sábado), `codigo` y `etiqueta` (en las tablas de estados, roles y métodos de pago). Se quedan en inglés las tablas de Laravel y Breeze (`users`, `sessions`, `cache`, `jobs`, `password_reset_tokens`), sus columnas (`name`, `email`, `password`) y las marcas `created_at`, `updated_at` y `deleted_at`. Los códigos guardados también van en español: `confirmada`, `sentada`, `completada`, `cancelada`, `no_presentado`, `recibido`, `preparando`, `listo`, `entregado`.
 
 **Reglas clave**
 
@@ -166,8 +166,8 @@ erDiagram
 
 ## 9. Mapa de reservas
 
-1. **Boceto 2D (días 7-8):** plano SVG con mesas clicables, alimentado por el mismo endpoint de disponibilidad.
-2. **Mapa 3D (días 11-12):** escena con piso, paredes y cámara en perspectiva; cada mesa es una forma simple (cilindro o caja) colocada con `pos_x` y `pos_z`; `raycaster` para detectar el clic; acercamiento animado de la cámara y panel con el botón de reservar; giro táctil y pellizco.
+1. **Boceto 2D (días 7-8):** plano SVG con mesas clicables, alimentado por el mismo endpoint de disponibilidad. El local tiene dos pisos: un plano por piso y un selector de piso.
+2. **Mapa 3D (días 11-12):** escena con piso, paredes y cámara en perspectiva; cada mesa es una forma simple (cilindro o caja) colocada con `pos_x` y `pos_z`, y su altura sale del piso (y = 0 en el piso 1 y la altura del entrepiso en el piso 2), con una escalera entre los dos pisos; `raycaster` para detectar el clic; acercamiento animado de la cámara y panel con el botón de reservar; giro táctil y pellizco.
 3. **Respaldo:** si el 3D no llega a tiempo, la entrega usa el plano 2D, porque el backend es el mismo.
 
 ## 10. Seguridad y pruebas

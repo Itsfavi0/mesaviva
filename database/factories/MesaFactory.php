@@ -16,10 +16,11 @@ class MesaFactory extends Factory
         return [
             'zona_id' => Zona::factory(),
             'numero' => fake()->unique()->numberBetween(1, 9999),
+            'piso' => 1,
             'capacidad' => fake()->randomElement([2, 4, 6, 8]),
             'pos_x' => fake()->randomFloat(2, 0, 20),
             'pos_z' => fake()->randomFloat(2, 0, 15),
-            'forma' => fake()->randomElement(['redonda', 'cuadrada']),
+            'forma' => fake()->randomElement(['redonda', 'cuadrada', 'rectangular']),
             'activa' => true,
         ];
     }

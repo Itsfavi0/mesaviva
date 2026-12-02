@@ -17,7 +17,7 @@
                 <div class="p-4 sm:p-8 bg-white shadow sm:rounded-lg flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div>
                         <h3 class="text-lg font-medium text-gray-900">
-                            Mesa {{ $reserva->mesa->numero }} · {{ $reserva->mesa->zona->nombre }}
+                            Mesa {{ $reserva->mesa->numero }} · Piso {{ $reserva->mesa->piso }} · {{ $reserva->mesa->zona->nombre }}
                         </h3>
                         <p class="mt-1 text-sm text-gray-600">
                             {{ $reserva->fecha_reserva->translatedFormat('l j \d\e F \d\e Y') }}

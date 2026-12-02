@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Table(name: 'mesas')]
-#[Fillable(['zona_id', 'numero', 'capacidad', 'pos_x', 'pos_z', 'forma', 'activa'])]
+#[Fillable(['zona_id', 'numero', 'piso', 'capacidad', 'pos_x', 'pos_z', 'forma', 'activa'])]
 class Mesa extends Model
 {
     /** @use HasFactory<MesaFactory> */
@@ -21,6 +21,7 @@ class Mesa extends Model
     {
         return [
             'numero' => 'integer',
+            'piso' => 'integer',
             'capacidad' => 'integer',
             'pos_x' => 'float',
             'pos_z' => 'float',

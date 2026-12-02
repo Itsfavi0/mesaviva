@@ -44,7 +44,7 @@ Estas cuatro tareas no dependen del código y alimentan los *seeders* y las pant
 | R1 · Turnos de reserva | Lista de turnos (nombre, inicio, fin; 90 minutos, sin solaparse) y días abiertos o cerrados | T13 |
 | R2 · Restaurante ficticio y menú peruano | Nombre del restaurante y tabla de 8 a 12 platos (categoría, nombre, descripción, precio en soles, alérgenos, disponible) | T11 |
 | R3 · Fotos de los platos | Una foto por plato, ~1200 px, WebP, nombre en minúsculas con guiones, para `public/images/menu/` | T11 (después de R2) |
-| R4 · Plano del local | Plano visto desde arriba con 10 a 14 mesas y tabla (número, zona, capacidad, forma, x, z); origen en la esquina superior izquierda, x a la derecha, z hacia abajo, en metros | T14 (también T13 y T21) |
+| R4 · Plano del local | Plano visto desde arriba de los dos pisos, con unas 19 mesas, y tabla (número, piso, zona, capacidad, forma, x, z); hay un borrador en `docs/Nota - Dos pisos y plano del local.md`; origen en la esquina superior izquierda, x a la derecha, z hacia abajo, en metros | T14 (también T13 y T21) |
 
 ## Hito 0: preparación (día 1)
 
@@ -69,7 +69,7 @@ Estas cuatro tareas no dependen del código y alimentan los *seeders* y las pant
 
 **Archivos:** migraciones y *seeders* de `roles`, `zonas`, `turnos`, `dias_atencion`, `estados_reserva`, `estados_pedido`, `alergenos`, `metodos_pago`; `database/seeders/DatabaseSeeder.php`.
 
-**Produce:** columnas `codigo` (única) y `etiqueta` en `roles`, `estados_reserva`, `estados_pedido`, `metodos_pago`; `turnos(nombre, hora_inicio time, hora_fin time, activo)`; `dias_atencion(dia_semana unique 0-6, abierto)` (0 = domingo ... 6 = sábado); `zonas(nombre unique)`; `alergenos(nombre unique)`.
+**Produce:** columnas `codigo` (única) y `etiqueta` en `roles`, `estados_reserva`, `estados_pedido`, `metodos_pago`; `turnos(nombre, hora_inicio time, hora_fin time, activo)`; `dias_atencion(dia_semana unique 0-6, abierto)` (0 = domingo ... 6 = sábado); `zonas(nombre unique)` con Salón, Ventanal, Barra, Mezzanine y Salón privado (el piso no va en la zona: es una columna de `mesas`; `ZonaSeeder` retira las zonas del diseño anterior que ninguna mesa use); `alergenos(nombre unique)`.
 
 - [ ] Prueba `tests/Feature/Database/SeedersTest.php`: `it('seeds the three roles')` espera los `codigo` de `roles` (con `Rol::pluck('codigo')`; en T3 se usa `DB::table('roles')` porque los modelos llegan en T5) iguales a `['cliente','personal','administrador']`; `it('seeds 3 provisional shifts of 90 minutes')`; `it('seeds 7 business days')`.
 - [ ] Ejecutarla y verificar que falla; crear migraciones y *seeders*; ejecutarla y verificar que pasa.
@@ -79,7 +79,7 @@ Estas cuatro tareas no dependen del código y alimentan los *seeders* y las pant
 
 **Archivos:** migraciones de `mesas`, `reservas`, `categorias`, `platos`, `plato_alergeno`, `pedidos`, `items_pedido`, `pagos`; añadir `rol_id` a `users`.
 
-**Produce:** `reservas(user_id, mesa_id, turno_id, fecha_reserva, personas, estado_id, notas, hora_llegada nullable, activa nullable)`; `mesas(zona_id, numero, capacidad, pos_x, pos_z, forma, activa)` con índice único `(mesa_id, fecha_reserva, turno_id, activa)`; `platos` con borrado lógico; claves foráneas en todas las relaciones. Además, restricciones `CHECK` en MySQL: capacidad de la mesa y personas de 1 a 8, `activa` solo `NULL` o 1 (un 0 dejaría la mesa bloqueada), cantidad mayor o igual que 1 y precios no negativos. `users.rol_id` queda **nullable** hasta T6 (el registro de Breeze todavía no asigna rol) y se agrega `users.telefono` (opcional).
+**Produce:** `reservas(user_id, mesa_id, turno_id, fecha_reserva, personas, estado_id, notas, hora_llegada nullable, activa nullable)`; `mesas(zona_id, numero, piso, capacidad, pos_x, pos_z, forma, activa)` (el `piso` y la forma `rectangular` llegaron con la migración `2026_12_02_120000`: `piso` es 1 o 2 con `CHECK`, por defecto 1; `forma` es redonda, cuadrada o rectangular) con índice único `(mesa_id, fecha_reserva, turno_id, activa)`; `platos` con borrado lógico; claves foráneas en todas las relaciones. Además, restricciones `CHECK` en MySQL: capacidad de la mesa y personas de 1 a 8, `activa` solo `NULL` o 1 (un 0 dejaría la mesa bloqueada), cantidad mayor o igual que 1 y precios no negativos. `users.rol_id` queda **nullable** hasta T6 (el registro de Breeze todavía no asigna rol) y se agrega `users.telefono` (opcional).
 
 - [ ] Prueba `tests/Feature/Database/ReservationUniquenessTest.php`: `it('rejects a second active reservation for the same table, date and shift')` espera `QueryException`; `it('allows a new reservation after the first one is cancelled')` (la primera con `activa = null`) espera éxito.
 - [ ] Ejecutarla y verificar que falla; crear migraciones; ejecutarla y verificar que pasa.
@@ -131,9 +131,9 @@ public function markNoShow(Reserva $reserva): Reserva;
 
 **Archivos:** `app/Services/AvailabilityService.php`, `app/Http/Controllers/AvailabilityController.php`, ruta `GET /reservas/disponibilidad`.
 
-**Produce:** `AvailabilityService::forSlot(CarbonImmutable $date, Turno $turno, int $personas): Collection` con elementos `{id, numero, zona, capacidad, pos_x, pos_z, estado}`; `estado` es `libre`, `apartada` (reserva `confirmada`), `ocupada` (reserva `sentada`) o `no_cabe` (capacidad menor que `personas`, tiene prioridad).
+**Produce:** `AvailabilityService::forSlot(CarbonImmutable $date, Turno $turno, int $personas): Collection` con elementos `{id, numero, zona, piso, capacidad, pos_x, pos_z, estado}`; `estado` es `libre`, `apartada` (reserva `confirmada`), `ocupada` (reserva `sentada`) o `no_cabe` (capacidad menor que `personas`, tiene prioridad).
 
-- [ ] Prueba `tests/Feature/AvailabilityTest.php`: `it('returns the four states for a slot')` y `it('returns JSON with the keys id, numero, zona, capacidad, pos_x, pos_z, estado')`.
+- [ ] Prueba `tests/Feature/AvailabilityTest.php`: `it('returns the four states for a slot')` y `it('returns JSON with the keys id, numero, zona, piso, capacidad, pos_x, pos_z, estado')`.
 - [ ] Verificar que falla, implementar, verificar que pasa.
 - [ ] Commit: `feat: endpoint de disponibilidad`.
 
@@ -175,7 +175,7 @@ public function markNoShow(Reserva $reserva): Reserva;
 
 **Archivos:** `app/Http/Controllers/Admin/MesaController.php`, `TurnoController.php`, `DiaAtencionController.php` y vistas.
 
-- [ ] Prueba `tests/Feature/Admin/LocalSetupTest.php`: `it('creates a table with zone, capacity 1 to 8 and position')`; `it('rejects capacity above 8')`; `it('edits shifts and business days')`.
+- [ ] Prueba `tests/Feature/Admin/LocalSetupTest.php`: `it('creates a table with zone, floor 1 or 2, shape, capacity 1 to 8 and position')`; `it('rejects capacity above 8 and a floor other than 1 or 2')`; `it('edits shifts and business days')`.
 - [ ] Verificar que falla, implementar, verificar que pasa.
 - [ ] Commit: `feat: administración de mesas, turnos y días`.
 
@@ -186,7 +186,7 @@ public function markNoShow(Reserva $reserva): Reserva;
 **Archivos:** `resources/views/reservas/create.blade.php`, `resources/js/reserve-map-2d.js`, ruta `GET /reservar`.
 
 **Consume:** `GET /reservas/disponibilidad` (Tarea 8), `POST /reservas` (Tarea 9).
-**Produce:** selector de fecha, turno y personas; plano SVG con mesas clicables y colores por estado; panel con el botón de reservar; consulta cada 10 s.
+**Produce:** selector de fecha, turno y personas; selector de piso (un plano SVG por piso); plano con mesas clicables y colores por estado; panel con el botón de reservar; consulta cada 10 s. El tamaño del salón (26 × 18 m) y la posición de la escalera salen de un archivo de configuración, no de la base de datos.
 
 - [ ] Prueba `tests/Feature/ReservePageTest.php`: `it('renders the reserve page for a cliente')`.
 - [ ] Implementar el plano; verificar a mano en computadora y celular: reservar una mesa libre cambia su color y una mesa «no cabe» no se puede elegir.
@@ -232,7 +232,7 @@ public function advance(Pedido $pedido): Pedido; // recibido → preparando → 
 **Archivos:** `resources/js/map3d.js`, `resources/js/reserve-page.js` (elige 3D o 2D), instalar `three` con npm.
 
 **Consume:** el mismo JSON de disponibilidad (Tarea 8) y el mismo panel y `POST` de la Tarea 14.
-**Produce:** `createMap3D(container: HTMLElement, tables: TableState[], onSelect: (id: number) => void): { update(tables: TableState[]): void; destroy(): void }`. Piso, paredes y cámara en perspectiva; una forma simple por mesa en `(pos_x, pos_z)`; `raycaster` para el clic; acercamiento animado; giro táctil y pellizco; colores por estado. Si no hay WebGL, la página usa el plano 2D.
+**Produce:** `createMap3D(container: HTMLElement, tables: TableState[], onSelect: (id: number) => void): { update(tables: TableState[]): void; destroy(): void }`. Dos pisos con una escalera, paredes y cámara en perspectiva; una forma simple por mesa en `(pos_x, pos_z)` con la altura según su `piso` (y = 0 en el piso 1, la altura del entrepiso en el piso 2); el tamaño del salón y la escalera salen del mismo archivo de configuración que usa el plano 2D (el prototipo de Favio es más pesado de lo que pide esta tarea: se usan geometrías simples); `raycaster` para el clic; acercamiento animado; giro táctil y pellizco; colores por estado. Si no hay WebGL, la página usa el plano 2D.
 
 - [ ] Verificar a mano: abre en computadora y en celular Android; clic en mesa libre abre el panel; mesas ocupadas cambian de color tras la actualización de 10 s; con WebGL desactivado aparece el plano 2D.
 - [ ] Commit: `feat: mapa 3D con Three.js`.
@@ -264,7 +264,7 @@ public function advance(Pedido $pedido): Pedido; // recibido → preparando → 
 
 ### Tarea 21: datos de demostración y ensayo
 
-- [ ] Completar los *seeders*: 3 usuarios de prueba (uno por rol), mesas con zonas, menú con fotos, turnos.
+- [ ] Completar los *seeders*: 3 usuarios de prueba (uno por rol), las 19 mesas de los dos pisos con su zona, piso, forma y posición (tabla de R4), menú con fotos, turnos.
 - [ ] Ensayar el recorrido completo en tu portátil: reservar, cancelar, sentar, pedir, cocina, ticket, reporte. Anotar cualquier fallo como tarjeta nueva.
 - [ ] Commit: `chore: datos de demostración`.
 
