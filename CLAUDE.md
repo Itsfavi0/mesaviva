@@ -32,6 +32,7 @@ Si el diseño y el plan se contradicen con algo que Favio pida, preguntar antes 
 - Subagentes: Opus para revisión de código y preguntas; Haiku para lectura rápida o tareas pequeñas.
 - Una tarea a la vez, en el orden del plan: escribir la prueba y verla fallar, implementar, verla pasar y hacer un commit con el mensaje de la tarjeta. Las pruebas corren en MySQL (`mesaviva_testing`), no en SQLite.
 - Detenerse al final de cada hito y mostrar a Favio qué quedó hecho, cómo probarlo y el resultado de las pruebas.
+- Al cerrar cada hito, actualizar la presentación de resumen (Artifact tipo Slides, privado, para Favio y Renzo): https://claude.ai/artifact/CMy29pJ7h1cV5tKWe1RXvo. Las diapositivas «plan» y «estado» llevan los números; no inventar cifras.
 - Mover las tarjetas de Trello (En curso, En revisión) y marcar los pasos al avanzar. Favio pasa a "Hecho".
 - Si algo del plan no funciona (por ejemplo Breeze con Laravel 13), parar y proponer una alternativa antes de improvisar.
 - No instalar software, crear cuentas ni escribir contraseñas sin avisar a Favio. La contraseña de MySQL la pone él en el `.env`. El `.env` nunca se sube al repositorio.
