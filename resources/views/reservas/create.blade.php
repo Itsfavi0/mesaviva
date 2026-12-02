@@ -7,7 +7,7 @@
 
     <div class="py-12">
         {{-- Todo lo que necesita el plano viaja en `data-config`; reserve-map-2d.js lo lee y dibuja. --}}
-        <div id="reserve-map" data-config="{{ json_encode($configuracion) }}"
+        <div id="reserve-map" data-config="{{ json_encode($configuracion, JSON_THROW_ON_ERROR) }}"
              class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
 
             <div class="p-4 sm:p-8 bg-white shadow sm:rounded-lg">

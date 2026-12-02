@@ -13,6 +13,9 @@ const FECHA_DISPONIBILIDAD = '2027-01-11';
 beforeEach(function () {
     $this->seed();
 
+    // Los siete días abiertos: la disponibilidad rechaza un día cerrado, y lo que decida R1 para el seeder no debe romper estas pruebas.
+    App\Models\DiaAtencion::query()->update(['abierto' => true]);
+
     $this->turno = Turno::orderBy('hora_inicio')->first();
     $this->otroTurno = Turno::orderBy('hora_inicio')->skip(1)->first();
     $this->cliente = User::factory()->cliente()->create();
@@ -164,4 +167,11 @@ it('rejects a day the restaurant is closed, so the map never paints free tables 
     // Otro día de la semana sigue funcionando.
     App\Models\DiaAtencion::where('dia_semana', 2)->update(['abierto' => true]);
     ($this->consultar)(['fecha' => '2027-01-12'])->assertOk();
+});
+
+it('treats a weekday with no row in dias_atencion as closed', function () {
+    // Sin fila para el lunes, el restaurante no atiende: igual que al reservar (ReservationService).
+    App\Models\DiaAtencion::where('dia_semana', 1)->delete();
+
+    ($this->consultar)()->assertUnprocessable()->assertJsonValidationErrors('fecha');
 });

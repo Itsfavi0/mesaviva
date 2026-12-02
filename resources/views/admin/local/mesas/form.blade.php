@@ -71,13 +71,13 @@
                     <div class="grid gap-6 sm:grid-cols-2">
                         <div>
                             <x-input-label for="pos_x" value="Posición x (metros)" />
-                            <x-text-input id="pos_x" name="pos_x" type="number" step="0.01" min="0" max="100" class="mt-1 block w-full" :value="old('pos_x', $mesa->pos_x)" required />
+                            <x-text-input id="pos_x" name="pos_x" type="number" step="0.01" min="0" max="{{ config('salon.ancho') }}" class="mt-1 block w-full" :value="old('pos_x', $mesa->pos_x)" required />
                             <x-input-error :messages="$errors->get('pos_x')" class="mt-2" />
                         </div>
 
                         <div>
                             <x-input-label for="pos_z" value="Posición z (metros)" />
-                            <x-text-input id="pos_z" name="pos_z" type="number" step="0.01" min="0" max="100" class="mt-1 block w-full" :value="old('pos_z', $mesa->pos_z)" required />
+                            <x-text-input id="pos_z" name="pos_z" type="number" step="0.01" min="0" max="{{ config('salon.fondo') }}" class="mt-1 block w-full" :value="old('pos_z', $mesa->pos_z)" required />
                             <x-input-error :messages="$errors->get('pos_z')" class="mt-2" />
                         </div>
                     </div>

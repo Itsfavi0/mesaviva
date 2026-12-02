@@ -88,10 +88,38 @@ it('draws the hall from the salon config file, not from the database', function 
         ->and($configuracion['salon']['pisos'][1]['nombre'])->toBe('Salón principal');
 });
 
-it('has a 26 by 18 metre hall with a staircase on each floor', function () {
-    expect(config('salon.ancho'))->toBe(26)->and(config('salon.fondo'))->toBe(18);
+it('has a staircase inside the hall on each floor', function () {
+    expect(config('salon.ancho'))->toBeGreaterThan(0)->and(config('salon.fondo'))->toBeGreaterThan(0);
 
     foreach ([1, 2] as $piso) {
-        expect(config("salon.pisos.$piso.escalera"))->toHaveKeys(['x', 'z', 'ancho', 'largo']);
+        $escalera = config("salon.pisos.$piso.escalera");
+
+        expect($escalera)->toHaveKeys(['x', 'z', 'ancho', 'largo'])
+            ->and($escalera['x'] + $escalera['ancho'])->toBeLessThanOrEqual(config('salon.ancho'))
+            ->and($escalera['z'] + $escalera['largo'])->toBeLessThanOrEqual(config('salon.fondo'));
     }
+});
+
+it('keeps quotes and angle brackets in a shift name intact inside data-config', function () {
+    $nombre = 'Turno "gourmet" <b>& \'cena\'';
+    $turno = Turno::factory()->create(['nombre' => $nombre, 'hora_inicio' => '17:10:00', 'hora_fin' => '18:40:00']);
+
+    $respuesta = $this->actingAs($this->cliente)->get('/reservar');
+    $configuracion = ($this->configuracionDe)($respuesta);
+
+    // Ida y vuelta exacta, y el HTML no trae la etiqueta suelta.
+    expect(collect($configuracion['turnos'])->firstWhere('id', $turno->id)['nombre'])->toBe($nombre);
+    $respuesta->assertDontSee('<b>& ', false);
+});
+
+it('reports the server clock so shifts that already started can be turned off', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-01-11 21:45', 'America/Lima'));
+
+    $configuracion = ($this->configuracionDe)($this->actingAs($this->cliente)->get('/reservar'));
+
+    expect($configuracion['hora_actual'])->toBe('21:45')->and($configuracion['fecha_minima'])->toBe('2027-01-11');
+});
+
+it('links to the reserve page from the public layout too', function () {
+    $this->actingAs($this->cliente)->get(route('menu'))->assertSee(route('reservar'), false);
 });

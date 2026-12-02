@@ -105,10 +105,16 @@ it('rejects invalid table data', function () {
 it('keeps every table inside the hall measured in config/salon.php', function () {
     $this->actingAs($this->admin);
 
-    // El salón mide 26 x 18 m: justo en el borde se acepta; un centímetro más allá, no.
-    $this->post(route('admin.local.mesas.store'), ($this->datosMesa)(['pos_x' => '26', 'pos_z' => '18']))->assertSessionDoesntHaveErrors();
-    $this->post(route('admin.local.mesas.store'), ($this->datosMesa)(['numero' => 901, 'pos_x' => '26.01']))->assertSessionHasErrors('pos_x');
-    $this->post(route('admin.local.mesas.store'), ($this->datosMesa)(['numero' => 902, 'pos_z' => '18.01']))->assertSessionHasErrors('pos_z');
+    // El límite es el tamaño del salón de la configuración: justo en el borde se acepta; un centímetro más allá, no.
+    $ancho = config('salon.ancho');
+    $fondo = config('salon.fondo');
+
+    $this->post(route('admin.local.mesas.store'), ($this->datosMesa)(['pos_x' => (string) $ancho, 'pos_z' => (string) $fondo]))->assertSessionDoesntHaveErrors();
+    $this->post(route('admin.local.mesas.store'), ($this->datosMesa)(['numero' => 901, 'pos_x' => (string) ($ancho + 0.01)]))->assertSessionHasErrors('pos_x');
+    $this->post(route('admin.local.mesas.store'), ($this->datosMesa)(['numero' => 902, 'pos_z' => (string) ($fondo + 0.01)]))->assertSessionHasErrors('pos_z');
+
+    // El formulario le pone al navegador el mismo tope.
+    $this->get(route('admin.local.mesas.create'))->assertSee('max="'.$ancho.'"', false)->assertSee('max="'.$fondo.'"', false);
 
     // Si el administrador agranda el salón en la configuración, el límite se mueve con él.
     config(['salon.ancho' => 40]);

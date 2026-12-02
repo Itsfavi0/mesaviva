@@ -279,6 +279,24 @@ Lo que **no** se valida: que dos turnos no se superpongan. Si se superponen, «M
 - **Los turnos de hoy que ya empezaron** salen desactivados en el selector (la página recibe la hora del servidor). El servidor igual lo vuelve a comprobar: lo de la pantalla es comodidad, no seguridad.
 - **Un solo clic cuenta:** el botón se desactiva mientras se envía la reserva, así un doble clic no la repite.
 
+**Arreglos de la revisión del Hito 4:**
+
+- **El aviso de éxito habla de lo que se envió, no de lo que hay en pantalla al llegar la respuesta.** Con red lenta, el cliente podía cambiar el día mientras esperaba y leer «reservaste el sábado» cuando la reserva era del viernes. Ahora `reservar()` guarda `{fecha, turno, personas}` antes del `fetch`, arma el mensaje con eso y desactiva los tres campos mientras dura el envío.
+- **Las respuestas viejas se descartan.** Cada consulta lleva un número; si llega otra más nueva (o el cliente reserva), la vieja se aborta y, si ya venía en camino, se ignora aunque su cuerpo se esté leyendo.
+- **Respuestas raras no rompen el plano:** un 422 que no es JSON o un 200 que no es una lista se tratan como error con mensaje, un 500 al reservar dice «el servidor tuvo un problema» y tras un 401 o 419 se deja de preguntar cada 10 s.
+- **El estado ya no depende solo del color:** libre tiene borde fino, reservada punteado, ocupada grueso y «no cabe» fino y apagado. La leyenda muestra los mismos bordes.
+- **La página no arranca en un día sin salida:** si ya empezaron todos los turnos de hoy, abre en el primer día abierto que aún tenga turnos; sin turnos activos dice que no hay turnos.
+- **El formulario de mesas** (`max` de x y z) usa el tamaño del salón de `config/salon.php`, igual que el servidor.
+- **`AvailabilityTest` ya no depende del seeder:** abre los siete días en su `beforeEach` (si R1 cierra los lunes, la suite no se rompe) y una prueba nueva comprueba que un día sin fila cuenta como cerrado.
+
+**Limitaciones conocidas (anotadas, no arregladas):**
+
+- `MesaRequest` solo valida el **centro** de la mesa: una mesa en (26, 18) queda con tres cuartos fuera de las paredes. Tampoco impide ponerla sobre la escalera.
+- La disponibilidad no rechaza fechas pasadas ni turnos ya empezados; con la pestaña abierta durante horas, el reloj de la página queda atrasado y el error sale recién al reservar (422 claro).
+- El máximo de 8 personas está escrito en varios sitios (vista, tres validaciones, `tamano_mesa`); y `rango()` del JavaScript copia `Mesa::capacidadMinima()`.
+- Los pisos 1 y 2 están fijos en el JavaScript, en `MesaRequest` y en el CHECK de la migración: quitar uno de `config/salon.php` rompería el plano.
+- Una mesa de 2 personas mide unos 25 px en el celular (justo el mínimo recomendado para tocar).
+
 **Qué se aprendió en el navegador:** el SVG está dibujado en **metros** (`viewBox="0 0 26 18"`), así que cualquier medida «en píxeles» se escala unas 28 veces. El contorno de foco que el navegador pone a un elemento enfocado (`outline: auto 4.8px`) se convirtió en una mancha negra que tapaba la mesa. Se le quitó el contorno y se dibujó un foco propio con CSS (`:focus-visible`). En el celular el plano conserva su tamaño (`min-w-[720px]`) y se desliza hacia los lados: así las mesas siguen siendo fáciles de tocar.
 
 ## Reglas que ya están decididas (de la revisión de código)

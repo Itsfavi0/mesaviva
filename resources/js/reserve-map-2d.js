@@ -12,14 +12,15 @@
 const SVG = 'http://www.w3.org/2000/svg';
 const CADA_CUANTO = 10000; // milisegundos entre consultas
 
-// Un color por estado, más un texto: el color solo no basta para quien no distingue colores.
+// El estado no depende solo del color (no todos distinguen verde, ámbar y rojo): cada uno también
+// tiene su propio borde. Libre: fino. Reservada: punteado. Ocupada: grueso. No cabe: fino y apagado.
 const ESTADOS = {
-    libre: { fondo: '#dcfce7', borde: '#16a34a', etiqueta: 'Libre' },
-    apartada: { fondo: '#fef3c7', borde: '#d97706', etiqueta: 'Reservada' },
-    ocupada: { fondo: '#fee2e2', borde: '#dc2626', etiqueta: 'Ocupada' },
-    no_cabe: { fondo: '#f3f4f6', borde: '#9ca3af', etiqueta: 'No cabe tu grupo' },
+    libre: { fondo: '#dcfce7', borde: '#16a34a', etiqueta: 'Libre', grosor: 0.1, trazo: null, opacidad: 1 },
+    apartada: { fondo: '#fef3c7', borde: '#b45309', etiqueta: 'Reservada', grosor: 0.14, trazo: '0.28 0.16', opacidad: 1 },
+    ocupada: { fondo: '#fee2e2', borde: '#b91c1c', etiqueta: 'Ocupada', grosor: 0.26, trazo: null, opacidad: 1 },
+    no_cabe: { fondo: '#f3f4f6', borde: '#6b7280', etiqueta: 'No cabe tu grupo', grosor: 0.08, trazo: null, opacidad: 0.7 },
 };
-const SELECCIONADA = { fondo: '#e0e7ff', borde: '#4f46e5' };
+const SELECCIONADA = { fondo: '#e0e7ff', borde: '#4f46e5', grosor: 0.2, trazo: null, opacidad: 1 };
 
 const raiz = document.getElementById('reserve-map');
 
@@ -39,6 +40,12 @@ function iniciar(raiz) {
     const plano = $('[data-plano]');
     const panel = $('[data-panel]');
     const botonReservar = $('[data-reservar]');
+
+    let sondeo = null; // el temporizador de las consultas cada 10 s
+
+    function detenerSondeo() {
+        clearInterval(sondeo);
+    }
 
     const estado = {
         piso: 1,
@@ -140,6 +147,9 @@ function iniciar(raiz) {
 
         const turno = turnoActual();
 
+        if (cfg.turnos.length === 0) {
+            return sinPlano('Por ahora no hay turnos para reservar. Vuelve más tarde.');
+        }
         if (!fechaValida()) {
             return sinPlano(`Elige una fecha entre el ${fechaLarga(cfg.fecha_minima)} y el ${fechaLarga(cfg.fecha_maxima)}.`);
         }
@@ -172,10 +182,15 @@ function iniciar(raiz) {
             }
 
             if (respuesta.status === 401 || respuesta.status === 419) {
+                detenerSondeo(); // sin sesión, preguntar cada 10 s no sirve de nada
                 return sinPlano('Tu sesión venció. Recarga la página para volver a entrar.');
             }
             if (respuesta.status === 422) {
-                return sinPlano(primerError(await respuesta.json()));
+                const datos = await respuesta.json().catch(() => null);
+                if (numero !== estado.consulta) {
+                    return; // mientras se leía el cuerpo, el cliente cambió algo
+                }
+                return sinPlano(primerError(datos));
             }
             if (!respuesta.ok) {
                 // Se conserva el último plano bueno y se vuelve a intentar en el próximo ciclo.
@@ -183,7 +198,17 @@ function iniciar(raiz) {
                 return;
             }
 
-            estado.mesas = await respuesta.json();
+            const mesas = await respuesta.json().catch(() => null);
+
+            if (numero !== estado.consulta) {
+                return;
+            }
+            if (!Array.isArray(mesas)) {
+                aviso('plano', 'El servidor respondió algo inesperado. Lo intentaremos de nuevo en unos segundos.', 'error');
+                return;
+            }
+
+            estado.mesas = mesas;
             aviso('plano', null);
             soltarSiYaNoEstaLibre();
             dibujar();
@@ -196,6 +221,7 @@ function iniciar(raiz) {
 
     function sinPlano(mensaje) {
         estado.consulta++;
+        estado.controlador?.abort(); // una consulta anterior todavía en vuelo ya no debe pintar nada
         estado.mesas = [];
         estado.seleccionada = null;
         aviso('plano', mensaje, 'error');
@@ -240,7 +266,10 @@ function iniciar(raiz) {
             style: (libre ? 'cursor: pointer' : 'cursor: not-allowed') + '; outline: none',
         });
 
-        const atributos = { fill: colores.fondo, stroke: colores.borde, 'stroke-width': elegida ? 0.2 : 0.1 };
+        const atributos = { fill: colores.fondo, stroke: colores.borde, 'stroke-width': colores.grosor, opacity: colores.opacidad };
+        if (colores.trazo) {
+            atributos['stroke-dasharray'] = colores.trazo;
+        }
         const x = Number(mesa.pos_x);
         const z = Number(mesa.pos_z);
         const forma = mesa.forma ?? 'redonda';
@@ -346,14 +375,14 @@ function iniciar(raiz) {
     function dibujarLeyenda() {
         const lista = $('[data-leyenda]');
 
-        for (const { fondo, borde, etiqueta } of [...Object.values(ESTADOS), { ...SELECCIONADA, etiqueta: 'Tu elección' }]) {
+        for (const { fondo, borde, etiqueta, grosor, trazo } of [...Object.values(ESTADOS), { ...SELECCIONADA, etiqueta: 'Tu elección' }]) {
             const item = document.createElement('li');
             const muestra = document.createElement('span');
 
             item.className = 'flex items-center gap-2';
-            muestra.className = 'inline-block h-4 w-4 rounded-full border-2';
+            muestra.className = 'inline-block h-4 w-4 rounded-full';
             muestra.style.backgroundColor = fondo;
-            muestra.style.borderColor = borde;
+            muestra.style.border = `${grosor > 0.15 ? 4 : 2}px ${trazo ? 'dashed' : 'solid'} ${borde}`;
             item.append(muestra, etiqueta);
             lista.append(item);
         }
@@ -368,8 +397,17 @@ function iniciar(raiz) {
             return;
         }
 
+        // Lo que se envía queda guardado: el aviso de éxito habla de ESTO, aunque el cliente toque otro campo mientras espera.
+        const pedido = { fecha: campos.fecha.value, turno: turnoActual(), personas: Number(campos.personas.value) };
+
         estado.enviando = true;
         botonReservar.disabled = true; // el doble clic no repite la reserva
+        for (const campo of Object.values(campos)) {
+            campo.disabled = true; // y la fecha, el turno y el grupo no cambian a mitad del envío
+        }
+        // Una consulta del plano todavía en vuelo traería un estado anterior a esta reserva: se descarta.
+        estado.consulta++;
+        estado.controlador?.abort();
         aviso('reserva', null);
 
         try {
@@ -383,15 +421,14 @@ function iniciar(raiz) {
                 },
                 body: JSON.stringify({
                     mesa_id: mesa.id,
-                    turno_id: Number(campos.turno.value),
-                    fecha: campos.fecha.value,
-                    personas: Number(campos.personas.value),
+                    turno_id: pedido.turno.id,
+                    fecha: pedido.fecha,
+                    personas: pedido.personas,
                 }),
             });
 
             if (respuesta.status === 201) {
-                const turno = turnoActual();
-                const texto = `¡Listo! Reservaste la mesa ${mesa.numero} (piso ${mesa.piso}) para el ${fechaLarga(campos.fecha.value)}, turno de las ${turno.inicio}. `;
+                const texto = `¡Listo! Reservaste la mesa ${mesa.numero} (piso ${mesa.piso}) para el ${fechaLarga(pedido.fecha)}, turno de las ${pedido.turno.inicio}. `;
                 const mensaje = aviso('reserva', texto, 'ok');
                 const enlace = document.createElement('a');
 
@@ -403,7 +440,10 @@ function iniciar(raiz) {
             } else if (respuesta.status === 429) {
                 aviso('reserva', 'Hiciste muchos intentos seguidos. Espera un minuto e inténtalo otra vez.', 'error');
             } else if (respuesta.status === 401 || respuesta.status === 419) {
+                detenerSondeo();
                 aviso('reserva', 'Tu sesión venció. Recarga la página para volver a entrar.', 'error');
+            } else if (respuesta.status >= 500) {
+                aviso('reserva', 'El servidor tuvo un problema. Tu reserva no se hizo; inténtalo de nuevo en un momento.', 'error');
             } else {
                 // 409 (mesa tomada o ya tienes reserva en ese turno) y 422 (reglas): el servidor explica el motivo.
                 aviso('reserva', primerError(await respuesta.json().catch(() => null)), 'error');
@@ -414,6 +454,9 @@ function iniciar(raiz) {
         } finally {
             estado.enviando = false;
             botonReservar.disabled = false;
+            for (const campo of Object.values(campos)) {
+                campo.disabled = false;
+            }
             cargar(); // el plano muestra enseguida el resultado
         }
     }
@@ -465,7 +508,7 @@ function iniciar(raiz) {
     botonReservar.addEventListener('click', reservar);
 
     // Sin consultar mientras la pestaña está oculta; al volver, se actualiza de inmediato.
-    setInterval(() => {
+    sondeo = setInterval(() => {
         if (!document.hidden && !estado.enviando) {
             cargar();
         }
@@ -485,7 +528,10 @@ function iniciar(raiz) {
         if (texto > cfg.fecha_maxima) {
             break;
         }
-        if (diaAbierto(texto)) {
+        // Hoy solo sirve si todavía queda algún turno por empezar.
+        const quedanTurnos = cfg.turnos.some((turno) => texto !== cfg.fecha_minima || turno.inicio > cfg.hora_actual);
+
+        if (diaAbierto(texto) && quedanTurnos) {
             campos.fecha.value = texto;
             break;
         }
