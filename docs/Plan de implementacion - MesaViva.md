@@ -169,6 +169,8 @@ Rutas bajo `/admin/menu` (solo `administrador`): `GET /` (lista), `platos` (crea
 
 ### Tarea 12: carta pública
 
+La carta es la única página abierta a todos (sin sesión): usa la plantilla `x-public-layout`. El filtro es un formulario `GET` (`?sin[]=id`) que oculta los platos con cualquiera de los alérgenos elegidos y las categorías que se quedan vacías; los valores que no son un número se ignoran.
+
 **Archivos:** `app/Http/Controllers/MenuController.php`, ruta `GET /menu`, vista con filtro por alérgeno.
 
 - [ ] Prueba `tests/Feature/MenuPageTest.php`: `it('lists only available dishes by category')`; `it('hides dishes with the selected allergen')`.

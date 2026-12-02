@@ -50,6 +50,10 @@ Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pa
 - **Datos de la prueba, no del seeder:** las pruebas del reloj crean sus propios turnos con horas fijas (`Turno::factory()->create(['hora_inicio' => '19:00:00', ...])`). Si usaran los turnos que siembra `TurnoSeeder`, se romperían cuando Renzo entregue los definitivos (R1).
 - **Contador en vez de azar en una factory:** `MesaFactory` numera las mesas con un contador (`private static int $siguienteNumero = 1000`). Con números al azar, una prueba que fija «mesa 31» fallaba una de cada 5.000 corridas: las pruebas que fallan solas de vez en cuando son de las peores.
 - **Probar una migración:** `(require database_path('migrations/archivo.php'))->up();` ejecuta una migración dentro de una prueba (las migraciones son clases anónimas).
+- **Contar las consultas a la base (detectar el problema «N+1»):** `DB::enableQueryLog()`, pedir la página y `count(DB::getQueryLog())`. Si crece con el número de filas, falta un `with(...)`. La prueba crea 12 platos y exige pocas consultas.
+- **`assertSee('...', false)`:** por defecto `assertSee` escapa el texto (convierte `"` en `&quot;`); con `false` busca el HTML tal cual, por ejemplo `alt="Foto de Lomo saltado"`.
+- **`assertSeeInOrder([...])`** también sirve para el orden de las categorías y los platos de la carta.
+- **Probar con cada rol de una vez:** un `foreach` sobre `[User::factory()->cliente(), ...->personal(), ...->administrador()]` repite la misma comprobación para los tres.
 - **Probar subidas de archivos sin ensuciar el disco:** `Storage::fake('menu')` reemplaza el disco `menu` por una carpeta temporal y `UploadedFile::fake()->image('lomo.jpg', 1200, 800)` crea una imagen falsa. Después, `Storage::disk('menu')->assertExists(...)` comprueba que se guardó.
 - **`assertSessionHasErrors('campo')`** comprueba que la validación de un formulario HTML falló en ese campo (para JSON se usa `assertJsonValidationErrors`). `assertSessionDoesntHaveErrors()` comprueba lo contrario.
 - **`assertSoftDeleted($modelo)`** comprueba que la fila sigue en la tabla pero con `deleted_at`.
@@ -73,6 +77,7 @@ Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pa
 | `tests/Feature/ReservationServiceTest.php` | Reglas de reserva |
 | `tests/Feature/AvailabilityTest.php` | Estado de cada mesa y el JSON del mapa |
 | `tests/Feature/ReservationHttpTest.php` | Reservar y cancelar por HTTP, permisos, límite de peticiones y «Mis reservas» |
+| `tests/Feature/MenuPageTest.php` | La carta pública: platos disponibles, filtro de alérgenos, categorías vacías y número de consultas |
 | `tests/Feature/Admin/PlatoTest.php` | Crear, editar y quitar platos, categorías, fotos, alérgenos y permisos del administrador |
 | `tests/Feature/Database/MenuSeederTest.php` | El menú de demostración y que sus fotos sean WebP reales |
 | `tests/Feature/StaffTablesTest.php` | Mesas de hoy, turno por defecto, sentar, no presentado y permisos del personal |

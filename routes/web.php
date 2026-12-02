@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\CategoriaController;
 use App\Http\Controllers\Admin\PlatoController;
 use App\Http\Controllers\AvailabilityController;
+use App\Http\Controllers\MenuController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReservationController;
 use App\Http\Controllers\StaffTableController;
@@ -11,6 +12,9 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     return view('welcome');
 });
+
+// La carta es pública: no pide iniciar sesión.
+Route::get('/menu', [MenuController::class, 'index'])->name('menu');
 
 Route::get('/dashboard', function () {
     return view('dashboard');

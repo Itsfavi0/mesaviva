@@ -192,6 +192,22 @@ Todas con el middleware `role:administrador`: el personal y el cliente reciben 4
 - **Los precios son de ejemplo y los alérgenos son una deducción** a partir de los ingredientes de cada descripción (la carta de Renzo no trae ninguno). El restaurante debe confirmarlos: con alérgenos no hay que adivinar.
 - **El seeder es de datos iniciales:** usa `firstOrCreate`, así que se puede correr varias veces, no pisa lo que el administrador cambió (precio, foto) y no resucita un plato que el administrador borró (`withTrashed()`).
 
+## La carta pública (T12)
+
+`GET /menu` («Carta») es la única página abierta a todos: no pide iniciar sesión. Muestra los platos **disponibles** agrupados por categoría (en el orden de las categorías), con foto, precio, descripción y los alérgenos que contiene.
+
+**El filtro de alérgenos:** una casilla por alérgeno y un botón «Aplicar filtro». Al elegir, por ejemplo, «gluten», desaparecen los platos que lo contienen; si eliges varios, desaparecen los que tengan **cualquiera** de ellos. Si una categoría se queda sin platos, no se muestra.
+
+**Conceptos que conviene entender:**
+
+1. **Un formulario con `GET`** pone el filtro en la dirección: `/menu?sin[]=3&sin[]=5`. Así funciona sin JavaScript, se puede copiar el enlace y el botón «atrás» del navegador se comporta bien. (Un formulario que *cambia* algo usa `POST`; uno que solo *consulta* usa `GET`.)
+2. **`whereDoesntHave`** pide «los platos que NO tengan ninguno de estos alérgenos»: `->whereDoesntHave('alergenos', fn ($a) => $a->whereIn('alergenos.id', $sin))`. Es el contrario de `whereHas`.
+3. **Condiciones dentro de `with`.** `with(['platos' => fn ($q) => $q->where('disponible', true)...])` carga las categorías **y solo los platos que cumplen**, en pocas consultas. Hay una prueba que cuenta las consultas (`DB::enableQueryLog()`) y comprueba que no crecen con el número de platos (no hay «N+1»).
+4. **No se confía en lo que llega en la dirección.** Cualquiera puede escribir `?sin[]=abc` a mano. El controlador se queda solo con lo que es un número (`ctype_digit`) e ignora el resto, así que la página nunca falla por un filtro raro.
+5. **Una plantilla propia para páginas públicas** (`resources/views/components/public-layout.blade.php`). La plantilla de Breeze (`x-app-layout`) muestra el menú del usuario con sesión y fallaría sin ella. Es un *componente anónimo* de Blade: un archivo en `resources/views/components/` ya se usa como `<x-public-layout>`, y lo que se escribe dentro llega como `{{ $slot }}`. Muestra «Iniciar sesión» o «Mis reservas» según haya sesión (`@auth` / `@else`).
+6. **Detalles para que cargue rápido y se lea bien en el celular:** las fotos llevan `loading="lazy"` (el navegador las baja al acercarse) y `width`/`height` (reservan su espacio y la página no «salta» al cargar), y la cuadrícula pasa de 1 a 2 y 3 columnas según el ancho (`sm:grid-cols-2 lg:grid-cols-3`).
+7. **Aviso de alergias.** La carta dice «Si tienes una alergia grave, avísale al personal al reservar». Los alérgenos del menú de demostración son una deducción; la información real debe confirmarla el restaurante.
+
 ## Reglas que ya están decididas (de la revisión de código)
 
 - Borrar una cuenta que tiene reservas no se permite: se muestra un aviso (las reservas son historial de pagos y reportes).

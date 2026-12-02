@@ -55,6 +55,7 @@ Un código de respuesta que conviene reconocer: **200** todo bien, **302** redir
 - **Blade**: plantillas del servidor. `{{ $nombre }}` imprime un dato (y lo escapa, para evitar ataques XSS).
 - **Tailwind CSS**: estilos con clases pequeñas en el propio HTML (`class="text-center p-4"`).
 - **Alpine.js**: un poco de interactividad (abrir un menú, mostrar un modal) sin escribir un programa JS grande.
+- **Componentes de Blade**: un archivo en `resources/views/components/` se usa como etiqueta (`<x-danger-button>`, `<x-public-layout>`) y lo que va dentro llega como `{{ $slot }}`. Así no se repite el mismo HTML en cada pantalla.
 - **Breeze**: paquete que instaló las pantallas de registro, login, recuperar contraseña y perfil, ya hechas.
 - Más adelante: **Three.js** (mapa 3D) y **Chart.js** (reporte de ventas).
 
