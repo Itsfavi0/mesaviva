@@ -15,6 +15,6 @@ class ReservaPolicy
     public function cancel(User $user, Reserva $reserva): bool
     {
         return $user->id === $reserva->user_id
-            || $user->rol?->codigo === 'administrador';
+            || $user->esAdministrador();
     }
 }

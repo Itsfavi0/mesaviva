@@ -208,6 +208,45 @@ Todas con el middleware `role:administrador`: el personal y el cliente reciben 4
 6. **Detalles para que cargue rápido y se lea bien en el celular:** las fotos llevan `loading="lazy"` (el navegador las baja al acercarse) y `width`/`height` (reservan su espacio y la página no «salta» al cargar), y la cuadrícula pasa de 1 a 2 y 3 columnas según el ancho (`sm:grid-cols-2 lg:grid-cols-3`).
 7. **Aviso de alergias.** La carta dice «Si tienes una alergia grave, avísale al personal al reservar». Los alérgenos del menú de demostración son una deducción; la información real debe confirmarla el restaurante.
 
+## Administración del local (T13)
+
+El administrador maneja el local desde «Local» en el menú, con tres pestañas bajo `/admin/local`:
+
+| Pestaña | Qué se hace |
+| --- | --- |
+| **Mesas** | Crear, editar y borrar mesas: número, piso (1 o 2), zona, capacidad (1 a 8), forma, posición en metros (x, z) y si está activa. Se ven agrupadas por piso, con el rango de personas que admite cada una |
+| **Turnos** | Nombre, hora de inicio, hora de fin y si está activo |
+| **Días de atención** | Los siete días en un solo formulario; un día cerrado no acepta reservas |
+
+### La idea central: no cambiar nada «debajo» de una reserva
+
+Si el administrador desactivara una mesa que tiene reservas, esas reservas desaparecerían de «Mesas de hoy» (que solo lista mesas activas) y nadie podría sentarlas. Por eso `LocalService` **bloquea** estos cambios mientras haya reservas *pendientes* (vivas, es decir con `activa = 1`, y de hoy en adelante):
+
+| Cambio | Se bloquea si... |
+| --- | --- |
+| Desactivar una mesa | tiene reservas pendientes |
+| Cambiar la capacidad de una mesa | alguna reserva pendiente dejaría de encajar en el nuevo rango (por ejemplo, 4 personas en una mesa que pasa a ser de 2) |
+| Desactivar un turno | tiene reservas pendientes |
+| Cambiar la hora de **inicio** de un turno | tiene reservas pendientes (movería, en silencio, la hora de todas ellas). El nombre y la hora de fin sí se pueden cambiar |
+| Cerrar un día de la semana | hay reservas pendientes en ese día de la semana |
+| Borrar una mesa o un turno | tuvo **alguna** reserva, aunque sea antigua o cancelada (son historial y la clave foránea las protege); se puede desactivar en su lugar |
+
+El aviso dice cuántas son («tiene 2 reservas pendientes. Cancélalas antes»). Después de cancelarlas, el cambio se permite.
+
+**Conceptos que conviene entender:**
+
+1. **Las reglas viven en un servicio** (`app/Services/LocalService.php`), no en los controladores, igual que las de reservas. El servicio lanza una excepción propia, `LocalChangeBlocked`, que lleva el nombre del campo; el controlador la atrapa y muestra el aviso junto a ese campo con `back()->withInput()->withErrors([$e->campo => $e->getMessage()])`. `withInput()` conserva lo que el administrador había escrito.
+2. **Un *scope* de Eloquent** (`Reserva::pendientes()`): una condición con nombre que se reutiliza (`$mesa->reservas()->pendientes()->count()`). Se define como `scopePendientes` en el modelo y se llama sin el prefijo `scope`.
+3. **Los siete días en un solo formulario.** Cada casilla se llama `abierto[1]`, `abierto[2]`...; PHP las agrupa en un arreglo. Una casilla sin marcar no se envía, así que el día que *falta* en `abierto` queda cerrado. `guardarDias` revisa **todos** antes de guardar y guarda dentro de una transacción (`DB::transaction`): si un día está bloqueado, no se guarda ninguno.
+4. **`DAYOFWEEK` de MySQL** devuelve 1 para el domingo hasta 7 para el sábado; en `dias_atencion` el domingo es 0. Por eso se compara con `dia_semana + 1`.
+5. **Validar que el turno no cruce la medianoche.** `hora_fin` lleva la regla `after:hora_inicio`, que compara las dos horas **del mismo día**: `23:00` a `00:30` se rechaza. Además, un `CHECK (hora_fin > hora_inicio)` en la base lo garantiza aunque alguien inserte un turno por otro camino (migración `add_horas_validas_to_turnos_table`).
+6. **El número de mesa único, pero editable.** `Rule::unique('mesas', 'numero')->ignore($this->route('mesa'))` permite que una mesa conserve su propio número al editarla.
+7. **`User::tieneRol(...)`** (y `esAdministrador()`) reemplazó la comparación `rol?->codigo === 'administrador'` que estaba repetida en cuatro sitios (`EnsureRole`, `ReservaPolicy`, `ReservationService` y el menú). Es la regla de «una sola regla en un solo lugar» aplicada a los roles: `$user->tieneRol('personal', 'administrador')`.
+8. **`Route::redirect('/', '/admin/local/mesas')`** declara un redireccionamiento sin escribir un controlador.
+9. **`withCount` con condición:** la lista de turnos usa `withCount(['reservas as pendientes' => fn ($q) => $q->pendientes()])` para traer, en una sola consulta, cuántas reservas pendientes tiene cada turno.
+
+Lo que **no** se valida: que dos turnos no se superpongan. Si se superponen, «Mesas de hoy» elige el primero que esté en curso.
+
 ## Reglas que ya están decididas (de la revisión de código)
 
 - Borrar una cuenta que tiene reservas no se permite: se muestra un aviso (las reservas son historial de pagos y reportes).

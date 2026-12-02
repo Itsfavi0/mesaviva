@@ -6,6 +6,8 @@ use Database\Factories\ReservaFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -26,6 +28,15 @@ class Reserva extends Model
             // 1 mientras la reserva está viva; null al cancelarla o marcarla como no presentada.
             'activa' => 'integer',
         ];
+    }
+
+    /**
+     * Reservas «pendientes»: vivas (`activa = 1`) y de hoy en adelante. Son las que dependen de que la mesa,
+     * el turno y el día sigan como están, así que el administrador no puede cambiarlos debajo de ellas.
+     */
+    public function scopePendientes(Builder $consulta): Builder
+    {
+        return $consulta->where('activa', 1)->where('fecha_reserva', '>=', CarbonImmutable::now()->toDateString());
     }
 
     public function user(): BelongsTo

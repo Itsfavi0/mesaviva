@@ -21,14 +21,17 @@
                     <x-nav-link :href="route('menu')" :active="request()->routeIs('menu')">
                         Carta
                     </x-nav-link>
-                    @if (in_array(Auth::user()->rol?->codigo, ['personal', 'administrador'], true))
+                    @if (Auth::user()->tieneRol('personal', 'administrador'))
                         <x-nav-link :href="route('mesas.index')" :active="request()->routeIs('mesas.index')">
                             Mesas de hoy
                         </x-nav-link>
                     @endif
-                    @if (Auth::user()->rol?->codigo === 'administrador')
+                    @if (Auth::user()->esAdministrador())
                         <x-nav-link :href="route('admin.menu.index')" :active="request()->routeIs('admin.menu.*')">
                             Menú
+                        </x-nav-link>
+                        <x-nav-link :href="route('admin.local.mesas.index')" :active="request()->routeIs('admin.local.*')">
+                            Local
                         </x-nav-link>
                     @endif
                 </div>
@@ -92,14 +95,17 @@
             <x-responsive-nav-link :href="route('menu')" :active="request()->routeIs('menu')">
                 Carta
             </x-responsive-nav-link>
-            @if (in_array(Auth::user()->rol?->codigo, ['personal', 'administrador'], true))
+            @if (Auth::user()->tieneRol('personal', 'administrador'))
                 <x-responsive-nav-link :href="route('mesas.index')" :active="request()->routeIs('mesas.index')">
                     Mesas de hoy
                 </x-responsive-nav-link>
             @endif
-            @if (Auth::user()->rol?->codigo === 'administrador')
+            @if (Auth::user()->esAdministrador())
                 <x-responsive-nav-link :href="route('admin.menu.index')" :active="request()->routeIs('admin.menu.*')">
                     Menú
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('admin.local.mesas.index')" :active="request()->routeIs('admin.local.*')">
+                    Local
                 </x-responsive-nav-link>
             @endif
         </div>

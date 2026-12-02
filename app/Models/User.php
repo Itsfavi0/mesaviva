@@ -33,6 +33,17 @@ class User extends Authenticatable
         ];
     }
 
+    /** ¿El usuario tiene alguno de estos roles? Ejemplo: `$user->tieneRol('personal', 'administrador')`. */
+    public function tieneRol(string ...$codigos): bool
+    {
+        return in_array($this->rol?->codigo, $codigos, true);
+    }
+
+    public function esAdministrador(): bool
+    {
+        return $this->tieneRol('administrador');
+    }
+
     public function rol(): BelongsTo
     {
         return $this->belongsTo(Rol::class, 'rol_id');

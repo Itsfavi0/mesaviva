@@ -39,6 +39,16 @@ class Mesa extends Model
         return max(1, $this->capacidad - 1);
     }
 
+    /** El rango de la mesa dicho en palabras: «de 3 a 4 personas» (o «1 persona» si el mínimo y el máximo coinciden). */
+    public function rangoDePersonas(): string
+    {
+        $minimo = $this->capacidadMinima();
+
+        return $minimo === $this->capacidad
+            ? "{$this->capacidad} persona"
+            : "de {$minimo} a {$this->capacidad} personas";
+    }
+
     /** ¿Un grupo de este tamaño puede sentarse en la mesa? */
     public function admite(int $personas): bool
     {

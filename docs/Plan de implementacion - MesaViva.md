@@ -179,6 +179,8 @@ La carta es la única página abierta a todos (sin sesión): usa la plantilla `x
 
 ### Tarea 13: administración de mesas, turnos y días
 
+Pantallas bajo `/admin/local` (solo `administrador`): `mesas`, `turnos` y `dias`. Las reglas de cambio viven en `LocalService`: no se puede desactivar una mesa o un turno, cambiar la capacidad de una mesa de modo que una reserva pendiente deje de encajar, mover la hora de inicio de un turno ni cerrar un día mientras haya reservas pendientes (vivas y de hoy en adelante); mesas y turnos con alguna reserva no se borran. Un `CHECK` garantiza `hora_fin > hora_inicio` (ningún turno cruza la medianoche). Se añade `User::tieneRol()`. Los turnos que se superponen no se validan.
+
 **Archivos:** `app/Http/Controllers/Admin/MesaController.php`, `TurnoController.php`, `DiaAtencionController.php` y vistas.
 
 - [ ] Prueba `tests/Feature/Admin/LocalSetupTest.php`: `it('creates a table with zone, floor 1 or 2, shape, capacity 1 to 8 and position')`; `it('rejects capacity above 8 and a floor other than 1 or 2')`; `it('edits shifts and business days')`.

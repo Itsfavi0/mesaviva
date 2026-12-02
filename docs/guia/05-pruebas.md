@@ -56,6 +56,9 @@ Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pa
 - **Probar con cada rol de una vez:** un `foreach` sobre `[User::factory()->cliente(), ...->personal(), ...->administrador()]` repite la misma comprobación para los tres.
 - **Probar subidas de archivos sin ensuciar el disco:** `Storage::fake('menu')` reemplaza el disco `menu` por una carpeta temporal y `UploadedFile::fake()->image('lomo.jpg', 1200, 800)` crea una imagen falsa. Después, `Storage::disk('menu')->assertExists(...)` comprueba que se guardó.
 - **`assertSessionHasErrors('campo')`** comprueba que la validación de un formulario HTML falló en ese campo (para JSON se usa `assertJsonValidationErrors`). `assertSessionDoesntHaveErrors()` comprueba lo contrario.
+- **Mirar el texto de un error de validación:** `assertSessionHasErrors('activa')` solo comprueba que hay un error en ese campo. Si pasas `['activa' => 'texto']`, el mensaje debe ser **idéntico**. Para comprobar solo un fragmento: `expect(session('errors')->first('activa'))->toContain('1 reserva pendiente')`.
+- **Probar el mismo cambio en tres situaciones:** una prueba puede mostrar que algo se bloquea, se cancelan las reservas y entonces se permite (`Reserva::query()->update(['activa' => null])` las «cancela» de golpe), y que las reservas pasadas no cuentan.
+- **Las reglas se prueban también de punta a punta:** cerrar un día desde el panel y comprobar que `ReservationService::book` lanza `RestaurantClosed` demuestra que las dos mitades están conectadas.
 - **`assertSoftDeleted($modelo)`** comprueba que la fila sigue en la tabla pero con `deleted_at`.
 - **Un seeder con datos propios cambia las demás pruebas:** al agregar `MenuSeeder` al `DatabaseSeeder`, `$this->seed()` empezó a cargar 10 platos y algunas pruebas esperaban un menú vacío. Las pruebas del menú siembran solo lo que necesitan (`$this->seed(AlergenoSeeder::class)`).
 - **Datasets con `->with([...])`**: ejecutan la misma prueba con varios datos (`'mesa de 4' => [4, 3]`) y cada caso aparece por separado, con nombre, en el resultado.
@@ -78,6 +81,8 @@ Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pa
 | `tests/Feature/AvailabilityTest.php` | Estado de cada mesa y el JSON del mapa |
 | `tests/Feature/ReservationHttpTest.php` | Reservar y cancelar por HTTP, permisos, límite de peticiones y «Mis reservas» |
 | `tests/Feature/MenuPageTest.php` | La carta pública: platos disponibles, filtro de alérgenos, categorías vacías y número de consultas |
+| `tests/Feature/Admin/LocalSetupTest.php` | Crear y editar mesas, turnos y días, y las reglas que bloquean un cambio con reservas pendientes |
+| `tests/Feature/UserRoleTest.php` | `tieneRol()` y `esAdministrador()` |
 | `tests/Feature/Admin/PlatoTest.php` | Crear, editar y quitar platos, categorías, fotos, alérgenos y permisos del administrador |
 | `tests/Feature/Database/MenuSeederTest.php` | El menú de demostración y que sus fotos sean WebP reales |
 | `tests/Feature/StaffTablesTest.php` | Mesas de hoy, turno por defecto, sentar, no presentado y permisos del personal |

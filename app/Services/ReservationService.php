@@ -85,7 +85,7 @@ class ReservationService
 
     public function cancel(Reserva $reserva, User $actor): Reserva
     {
-        $esAdministrador = $actor->rol?->codigo === 'administrador';
+        $esAdministrador = $actor->esAdministrador();
 
         if ($reserva->user_id !== $actor->id && ! $esAdministrador) {
             throw new AuthorizationException('Solo quien hizo la reserva puede cancelarla.');

@@ -1,7 +1,10 @@
 <?php
 
 use App\Http\Controllers\Admin\CategoriaController;
+use App\Http\Controllers\Admin\DiaAtencionController;
+use App\Http\Controllers\Admin\MesaController;
 use App\Http\Controllers\Admin\PlatoController;
+use App\Http\Controllers\Admin\TurnoController;
 use App\Http\Controllers\AvailabilityController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\ProfileController;
@@ -40,6 +43,15 @@ Route::middleware(['auth', 'role:administrador'])->prefix('admin/menu')->name('a
     Route::get('/', [PlatoController::class, 'index'])->name('index');
     Route::resource('platos', PlatoController::class)->except(['index', 'show'])->parameters(['platos' => 'plato']);
     Route::resource('categorias', CategoriaController::class)->only(['store', 'update', 'destroy'])->parameters(['categorias' => 'categoria']);
+});
+
+// Administración del local (T13): mesas, turnos y días de atención. Solo el administrador.
+Route::middleware(['auth', 'role:administrador'])->prefix('admin/local')->name('admin.local.')->group(function () {
+    Route::redirect('/', '/admin/local/mesas')->name('index');
+    Route::resource('mesas', MesaController::class)->except(['show'])->parameters(['mesas' => 'mesa']);
+    Route::resource('turnos', TurnoController::class)->except(['show'])->parameters(['turnos' => 'turno']);
+    Route::get('dias', [DiaAtencionController::class, 'edit'])->name('dias.edit');
+    Route::put('dias', [DiaAtencionController::class, 'update'])->name('dias.update');
 });
 
 Route::middleware(['auth', 'role:personal'])->group(function () {

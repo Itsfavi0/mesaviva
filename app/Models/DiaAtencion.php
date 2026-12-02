@@ -14,6 +14,14 @@ use Illuminate\Database\Eloquent\Model;
 #[Fillable(['dia_semana', 'abierto'])]
 class DiaAtencion extends Model
 {
+    /** Nombres de los días en el orden de `dia_semana` (0 = domingo). */
+    public const NOMBRES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+
+    public function nombre(): string
+    {
+        return self::NOMBRES[$this->dia_semana];
+    }
+
     protected function casts(): array
     {
         return [

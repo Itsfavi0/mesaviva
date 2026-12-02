@@ -93,7 +93,7 @@ La limpieza de las zonas viejas (interior, terraza y ventana) está en una **mig
 El código puede tener un error, o alguien puede insertar datos por otro camino. La base de datos es la última barrera y no se salta. Las que usamos:
 
 - **Clave foránea** (`constrained`): no se puede reservar una mesa que no existe.
-- **`CHECK`**: capacidad de mesa 1 a 8, piso 1 o 2, forma redonda, cuadrada o rectangular, personas 1 a 8, cantidad ≥ 1, precio ≥ 0, día de la semana 0 a 6.
+- **`CHECK`**: capacidad de mesa 1 a 8, piso 1 o 2, forma redonda, cuadrada o rectangular, `hora_fin > hora_inicio` en los turnos, personas 1 a 8, cantidad ≥ 1, precio ≥ 0, día de la semana 0 a 6.
 - **Índice único**: ver abajo.
 - **Cascada o restricción** al borrar: al borrar un pedido se borran sus ítems (`cascade`); pero no se puede borrar un plato que ya está en un pedido ni un usuario que tiene reservas.
 

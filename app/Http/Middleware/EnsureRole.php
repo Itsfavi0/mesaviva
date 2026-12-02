@@ -15,13 +15,8 @@ class EnsureRole
 {
     public function handle(Request $request, Closure $next, string ...$roles): Response
     {
-        $codigo = $request->user()?->rol?->codigo;
-
-        if ($codigo === null) {
-            abort(403);
-        }
-
-        if ($codigo !== 'administrador' && ! in_array($codigo, $roles, true)) {
+        // El administrador entra siempre; un usuario sin rol (o sin sesión) no entra a ninguna.
+        if (! $request->user()?->tieneRol('administrador', ...$roles)) {
             abort(403);
         }
 
