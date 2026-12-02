@@ -37,12 +37,13 @@ class RegisteredUserController extends Controller
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
-        $user = User::create([
+        $user = new User([
             'name' => $request->name,
             'email' => $request->email,
             'password' => Hash::make($request->password),
-            'rol_id' => Rol::where('codigo', 'cliente')->firstOrFail()->id,
         ]);
+        $user->rol()->associate(Rol::where('codigo', 'cliente')->firstOrFail());
+        $user->save();
 
         event(new Registered($user));
 

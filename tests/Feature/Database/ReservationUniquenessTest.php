@@ -184,8 +184,18 @@ it('rejects an order item with quantity 0 or a negative unit price', function ()
     expect(fn () => $item(['precio_unitario' => -1]))->toThrow(QueryException::class);
 });
 
-it('lets users exist without a role until registration assigns it', function () {
+it('rejects a user without a role', function () {
+    expect(fn () => DB::table('users')->insert([
+        'name' => 'Sin rol',
+        'email' => 'sin-rol@example.com',
+        'password' => 'x',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]))->toThrow(QueryException::class);
+});
+
+it('gives users the cliente role by default in the factory', function () {
     $user = User::factory()->create();
 
-    expect(DB::table('users')->where('id', $user->id)->value('rol_id'))->toBeNull();
+    expect($user->rol->codigo)->toBe('cliente');
 });

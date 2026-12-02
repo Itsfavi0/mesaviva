@@ -12,7 +12,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'telefono', 'password', 'rol_id'])]
+// rol_id NO está en Fillable a propósito: el rol solo se asigna desde el código del servidor.
+#[Fillable(['name', 'email', 'telefono', 'password'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {

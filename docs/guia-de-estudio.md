@@ -187,6 +187,17 @@ it('rejects a second active reservation ...', function () {
 
 ---
 
+## 8b. Roles y permisos (T6)
+
+- **Middleware** = filtro que corre *antes* de la ruta. `EnsureRole` mira el rol del usuario y, si no corresponde, responde **403** (prohibido). Se registra con el alias `role` en `bootstrap/app.php` y se usa así: `Route::middleware(['auth', 'role:personal'])`.
+- El **administrador** pasa siempre; `personal` entra a `/cocina`; `cliente` solo a lo suyo.
+- El registro asigna el rol `cliente` con `$user->rol()->associate(...)`.
+- **Por qué `rol_id` no está en `#[Fillable]`:** `Fillable` es la lista de columnas que se pueden llenar «en bloque» con datos de un formulario. Si `rol_id` estuviera ahí, un cliente podría enviar `rol_id=3` y volverse administrador. Así, el rol solo lo asigna el código del servidor (hay una prueba que lo comprueba).
+- **Por qué `users.rol_id` es obligatorio** (migración `210018`): ningún usuario puede existir sin rol; la factory de usuarios crea `cliente` por defecto.
+- Las rutas `/admin/menu` y `/cocina` son provisionales; las pantallas reales llegan en T11 y T16.
+
+---
+
 ## 9. Flujo de trabajo del equipo
 
 1. Se toma **una tarjeta de Trello** (T1 a T24 son del plan; R1 a R4 son de Renzo).

@@ -105,6 +105,7 @@ Estas cuatro tareas no dependen del código y alimentan los *seeders* y las pant
 - [ ] Prueba `tests/Feature/RolesTest.php`: `it('assigns the cliente role on registration')`; `it('returns 403 when a cliente opens /admin/menu')`; `it('lets personal open /cocina')`; `it('lets an administrador open /admin/menu and /cocina')`.
 - [ ] Verificar que falla, implementar, verificar que pasa.
 - [ ] Commit: `feat: roles y permisos por middleware`.
+- [ ] Tras la revisión del Hito 1: migración `make_rol_id_required_on_users_table` (rol obligatorio), `rol_id` fuera de `#[Fillable]` y pruebas de permisos adicionales. Commit: `fix: rol obligatorio y pruebas de permisos tras la revisión`.
 
 ## Hito 2: reservas (días 4-6)
 
