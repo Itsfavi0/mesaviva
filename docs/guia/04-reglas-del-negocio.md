@@ -73,6 +73,38 @@ Cosas que conviene entender:
 4. **Controlador de una sola acción.** `AvailabilityController` usa `__invoke`, así la ruta se declara solo con la clase.
 5. La consulta no aplica el margen de 30 días ni el turno ya iniciado: eso lo valida `book`. Aquí solo se muestra el estado.
 
+## Reservas por HTTP (T9)
+
+El cliente reserva y cancela a través de tres rutas, todas con sesión iniciada:
+
+| Ruta | Qué hace | Respuesta |
+| --- | --- | --- |
+| `POST /reservas` | Crea una reserva | JSON, **201** |
+| `DELETE /reservas/{reserva}` | Cancela una reserva | JSON 200 (o redirección si viene de un formulario) |
+| `GET /mis-reservas` | Pantalla con mis reservas | HTML |
+
+Piezas nuevas y para qué sirve cada una:
+
+- **`StoreReservationRequest`** (`app/Http/Requests/`): un *Form Request* guarda las reglas de validación de un formulario fuera del controlador. Pide `mesa_id`, `turno_id`, `fecha` y `personas`, y comprueba que la mesa y el turno **existan y estén activos** (`Rule::exists(...)->where('activa', true)`). Cierra el pendiente de la revisión: `book` ya no recibe mesas ni turnos desactivados.
+- **`ReservaPolicy`** (`app/Policies/`): una *policy* responde «¿este usuario puede hacer esto con esta reserva?». `cancel` permite al dueño o a un administrador. Laravel la encuentra sola por el nombre (`Reserva` + `Policy`), y el controlador la consulta con `Gate::authorize('cancel', $reserva)`; si no puede, responde **403**.
+- **`ReservationController`**: solo valida y traduce. Las reglas siguen en `ReservationService`, y el controlador convierte cada excepción en un código HTTP:
+
+| Excepción | Código |
+| --- | --- |
+| `TableAlreadyBooked` | **409** (conflicto) |
+| `InvalidPartySize`, `RestaurantClosed`, `OutsideBookingWindow`, `CancellationTooLate` | **422** (no cumple una regla) |
+| El usuario no es dueño de la reserva | **403** |
+
+- **Límite de peticiones:** `throttle:reservas` permite 10 `POST /reservas` por minuto y por usuario; el 11.º recibe **429**. Se define en `AppServiceProvider` con `RateLimiter::for(...)`.
+
+Cosas que conviene entender:
+
+1. **El usuario nunca viene del formulario.** El controlador usa `$request->user()`. Si alguien envía `user_id` de otra persona, se ignora (hay una prueba). Es la misma idea de `rol_id` fuera de `Fillable`.
+2. **Dos defensas para cancelar.** La *policy* frena en la puerta HTTP y el servicio vuelve a comprobar al dueño. Si mañana otro código llama al servicio sin pasar por la web, la regla sigue ahí.
+3. **Una misma ruta para JavaScript y para formularios.** `$request->expectsJson()` dice si quien pide espera JSON (el mapa de T14 hará `fetch`) o una página (el botón de «Mis reservas» es un formulario HTML con `@method('DELETE')`).
+4. **`GET /mis-reservas` usa `with(['mesa.zona', 'turno', 'estado'])`:** trae todo junto y evita una consulta por reserva.
+5. La pantalla sigue el estilo de Breeze (`x-app-layout`, tarjetas `bg-white shadow sm:rounded-lg`, `x-danger-button`) para que se vea igual que el resto.
+
 ## Reglas que ya están decididas (de la revisión de código)
 
 - Borrar una cuenta que tiene reservas no se permite: se muestra un aviso (las reservas son historial de pagos y reportes).

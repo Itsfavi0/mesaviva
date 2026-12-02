@@ -41,6 +41,8 @@ Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pa
 - **`actingAs($usuario)`**: simula que ese usuario inició sesión.
 - **`assertForbidden()`, `assertRedirect(...)`, `assertOk()`**: comprueban la respuesta HTTP (403, 302, 200).
 - **`getJson(...)` y `assertJsonValidationErrors('campo')`**: piden una ruta como lo haría JavaScript y comprueban que el 422 nombre el campo con error. Sin sesión, `getJson` recibe **401** (con `get` normal sería una redirección al login).
+- **`postJson`, `deleteJson` y los `assert...`**: `assertCreated` (201), `assertConflict` (409), `assertUnprocessable` (422), `assertForbidden` (403), `assertTooManyRequests` (429). Para JSON se puede mirar un campo con `assertJsonPath('estado', 'confirmada')`.
+- **Probar el límite de peticiones:** repetir la petición 10 veces y comprobar que la 11.ª da 429. Las peticiones fallidas también cuentan.
 - **Ayudantes dentro de `beforeEach`**: se guardan como funciones en `$this` (`$this->mesa = fn (...) => ...`) y se llaman `($this->mesa)(1)`. Así no se declaran funciones globales que puedan chocar con otro archivo de pruebas.
 - **Comprobar el error esperado**: `toThrow(Clase::class, 'texto del mensaje')`.
 
@@ -55,6 +57,7 @@ Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pa
 | `tests/Feature/RolesTest.php` | Permisos por rol |
 | `tests/Feature/ReservationServiceTest.php` | Reglas de reserva |
 | `tests/Feature/AvailabilityTest.php` | Estado de cada mesa y el JSON del mapa |
+| `tests/Feature/ReservationHttpTest.php` | Reservar y cancelar por HTTP, permisos, límite de peticiones y «Mis reservas» |
 | `tests/Feature/ProfileTest.php` | Perfil y eliminar cuenta |
 
 ## Detalle técnico: las pruebas no tocan tus datos

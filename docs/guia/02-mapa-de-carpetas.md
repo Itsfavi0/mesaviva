@@ -11,7 +11,8 @@ mesaviva-app/
 │   │   ├── Middleware/   filtros previos (EnsureRole)
 │   │   └── Requests/     validación de formularios
 │   ├── Models/           una clase por tabla
-│   ├── Providers/        arranque de la aplicación (casi no se toca)
+│   ├── Policies/         permisos sobre un modelo (ReservaPolicy)
+│   ├── Providers/        arranque de la aplicación (límites de peticiones, etc.)
 │   ├── Services/         reglas del negocio (ReservationService)
 │   └── View/Components/  clases de los layouts de Blade
 ├── bootstrap/            arranque de Laravel
