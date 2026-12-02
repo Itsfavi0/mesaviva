@@ -9,7 +9,7 @@ class DatabaseSeeder extends Seeder
     /**
      * Seed the application's database.
      *
-     * Usuarios de prueba, mesas y menú se agregan en T21 y T11.
+     * Los usuarios de prueba y las mesas se agregan en T21.
      */
     public function run(): void
     {
@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
             EstadoPedidoSeeder::class,
             AlergenoSeeder::class,
             MetodoPagoSeeder::class,
+            MenuSeeder::class,   // después de AlergenoSeeder: los platos apuntan a los alérgenos
         ]);
     }
 }

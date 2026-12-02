@@ -47,6 +47,17 @@ return [
             'report' => false,
         ],
 
+        // Fotos de los platos: viven en public/images/menu, dentro del repositorio, para que la
+        // demostración no dependa de storage:link ni de un disco que se pueda borrar.
+        'menu' => [
+            'driver' => 'local',
+            'root' => public_path('images/menu'),
+            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/images/menu',
+            'visibility' => 'public',
+            'throw' => false,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

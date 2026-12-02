@@ -158,6 +158,40 @@ Cosas que conviene entender:
 6. **Solo se ven las reservas de hoy.** «Sentar» no revisa la fecha en el servicio: el personal es de confianza y la pantalla solo lista las de hoy. «No se presentó» sí es estricto (hoy y con el turno empezado), porque no se puede deshacer.
 7. **El botón se desactiva al enviar.** Un doble clic no repite la acción: el formulario usa Alpine (`x-data="{ enviando: false }"`, `x-on:submit="enviando = true"` y `x-bind:disabled="enviando"` en el botón). Sin eso, el segundo envío mostraba un error aunque la acción sí se había hecho.
 
+## Administración del menú (T11)
+
+El administrador maneja el menú desde `/admin/menu` («Menú» en el menú de navegación): categorías, platos, fotos y alérgenos.
+
+| Ruta | Qué hace |
+| --- | --- |
+| `GET /admin/menu` | Lista cada categoría con sus platos (los borrados no salen) |
+| `GET /admin/menu/platos/create` y `POST /admin/menu/platos` | Crear un plato |
+| `GET .../platos/{plato}/edit` y `PUT .../platos/{plato}` | Editar un plato |
+| `DELETE .../platos/{plato}` | Quitar un plato del menú (borrado lógico) |
+| `POST/PUT/DELETE .../categorias` | Crear, renombrar y borrar categorías |
+
+Todas con el middleware `role:administrador`: el personal y el cliente reciben 403.
+
+**Conceptos que conviene entender:**
+
+1. **`Route::resource`** declara de una vez las 7 rutas típicas de un CRUD (crear, guardar, editar, actualizar, borrar...). Aquí se usa con `->except(['index', 'show'])` porque la lista es la pantalla principal. Y con `->prefix('admin/menu')->name('admin.menu.')` en el grupo, los nombres quedan `admin.menu.platos.store`, etc.
+2. **Form Request** (`PlatoRequest`): una clase que guarda las reglas de validación de un formulario fuera del controlador. El controlador recibe `PlatoRequest $request` y, si los datos no cumplen, Laravel ya redirigió con los errores antes de entrar al método. Reglas útiles: `decimal:0,2` (máximo 2 decimales), `image` y `mimes:jpg,jpeg,png,webp` (tipo real del archivo, no solo la extensión), `max:4096` (4 MB), `exists:categorias,id`.
+3. **Una casilla sin marcar no se envía.** El navegador solo manda las casillas marcadas, así que «Disponible» desmarcado sería un campo que *falta*. `prepareForValidation()` lo convierte en `false` con `$this->boolean('disponible')`.
+4. **`$request->safe()->except([...])`** devuelve solo los datos validados (sin la foto ni los alérgenos) para llenar el modelo. Nunca se usa `$request->all()`: igual que `rol_id` fuera de `Fillable`, evita que alguien cuele campos que no debe.
+5. **Alérgenos con `sync()`.** Un plato tiene muchos alérgenos (`belongsToMany`). `$plato->alergenos()->sync([1, 4])` deja exactamente esos: agrega los que faltan y quita los que sobran. Es lo que hace que desmarcar un alérgeno en el formulario lo quite de verdad.
+6. **Subir una foto.** El formulario necesita `enctype="multipart/form-data"`. La foto se guarda con un disco propio, `menu`, definido en `config/filesystems.php`, que apunta a `public/images/menu`. Así las fotos viven dentro del repositorio y se ven sin `php artisan storage:link`. En la base solo se guarda la ruta (`ruta_imagen = images/menu/lomo-saltado-de-res-a1b2c3.webp`) y la vista la pinta con `asset(...)`. El nombre lleva el nombre del plato más 6 letras al azar, para que dos fotos nunca se pisen.
+7. **Al editar sin foto nueva se conserva la actual,** y la foto vieja **no se borra del disco**: puede ser una del menú de demostración, que está en el repositorio, y borrarla dejaría un cambio sin commit.
+8. **Borrado lógico (`SoftDeletes`).** «Eliminar» pone `deleted_at`: el plato sale del menú, pero un pedido o ticket antiguo lo sigue mostrando (`withTrashed()` en `ItemPedido::plato()`), con el precio que tenía (`precio_unitario`). Hay una prueba que lo comprueba.
+9. **Una categoría con platos no se borra,** ni siquiera si todos sus platos están «borrados»: esas filas siguen en la tabla y la clave foránea las protege. En vez de un error 500, se muestra un aviso para mover los platos antes.
+
+### El menú de demostración y las fotos
+
+`MenuSeeder` carga 10 platos peruanos en 5 categorías, con nombres y descripciones de la carta de Renzo (R2) y sus fotos (R3).
+
+- **Las fotos se convirtieron.** Renzo entregó 30 fotos de 1408 px que eran en realidad JPEG con extensión `.webP` (36 MB en total). Se tomaron 10, dos por categoría, y se convirtieron a **WebP de verdad de 1200 px**: 580 KB en total. Hay una prueba que abre cada foto y comprueba que es WebP real, de 1200 px o menos y de menos de 400 KB, para que no vuelva a pasar.
+- **Los precios son de ejemplo y los alérgenos son una deducción** a partir de los ingredientes de cada descripción (la carta de Renzo no trae ninguno). El restaurante debe confirmarlos: con alérgenos no hay que adivinar.
+- **El seeder es de datos iniciales:** usa `firstOrCreate`, así que se puede correr varias veces, no pisa lo que el administrador cambió (precio, foto) y no resucita un plato que el administrador borró (`withTrashed()`).
+
 ## Reglas que ya están decididas (de la revisión de código)
 
 - Borrar una cuenta que tiene reservas no se permite: se muestra un aviso (las reservas son historial de pagos y reportes).

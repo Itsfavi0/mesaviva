@@ -29,6 +29,9 @@ Las decisiones del proyecto y sus razones. Para la defensa: «¿por qué esto y 
 | **Turnos fijos de 90 minutos** | Hace simple y verificable la regla de «sin choques». |
 | **Todo pedido nace de una reserva** | Así sabemos quién pide, en qué mesa y en qué turno; el ticket es la suma de los pedidos de esa reserva. |
 | **Precio copiado a `items_pedido.precio_unitario`** | Si el plato cambia de precio mañana, los tickets viejos no cambian. |
+| **Fotos de los platos dentro del repositorio** (`public/images/menu`, disco `menu`) | La demostración no depende de `storage:link`, de un disco que se pueda borrar ni de internet. Funciona igual en el portátil, en Docker y en el hosting. |
+| **Fotos convertidas a WebP real de 1200 px** | Las originales pesaban 36 MB y eran JPEG con extensión `.webP`. Convertidas, 10 fotos pesan 580 KB y la carta carga rápido en un celular. |
+| **El menú de demostración se carga con un seeder que no pisa lo que cambió el administrador** | `firstOrCreate` en vez de `updateOrCreate`: los seeders son datos iniciales, no una orden de volver al estado original. |
 | **`SoftDeletes` en `platos`** | Un plato «borrado» sigue existiendo para los tickets antiguos. |
 | **Desactivar en vez de borrar** (categorías, mesas, turnos con datos) | Las claves foráneas impiden borrar lo que está en uso; desactivar conserva el historial. |
 | **No se borra una cuenta con reservas** | Las reservas son historial de pagos y reportes. |

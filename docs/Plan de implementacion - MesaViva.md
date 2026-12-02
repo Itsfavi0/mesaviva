@@ -161,6 +161,8 @@ Reglas añadidas tras la revisión del Hito 2 (decisiones de Favio, 2026-12-02):
 
 **Archivos:** `app/Http/Controllers/Admin/CategoriaController.php`, `PlatoController.php`, `app/Http/Requests/PlatoRequest.php`, vistas `resources/views/admin/menu/`, *seeder* del menú, fotos en `public/images/menu/` (8 a 12 platos, 1200 px, WebP).
 
+Rutas bajo `/admin/menu` (solo `administrador`): `GET /` (lista), `platos` (crear, guardar, editar, actualizar, borrar) y `categorias` (guardar, actualizar, borrar). Las fotos subidas van al disco `menu` (`public/images/menu`). `MenuSeeder` carga 10 platos de la carta de Renzo (2 por categoría) con fotos convertidas a WebP real de 1200 px; **los precios y los alérgenos son provisionales** (R2 no los trae) y el restaurante debe confirmarlos. Una categoría con platos (aunque estén borrados) no se borra: se avisa.
+
 - [ ] Prueba `tests/Feature/Admin/PlatoTest.php`: `it('creates a dish with price, photo and allergens')`; `it('soft deletes a dish without breaking old order items')`; `it('forbids personal and cliente')`.
 - [ ] Verificar que falla, implementar, verificar que pasa. Cargar el menú peruano de demostración.
 - [ ] Commit: `feat: administración del menú`.

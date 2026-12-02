@@ -50,6 +50,10 @@ Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pa
 - **Datos de la prueba, no del seeder:** las pruebas del reloj crean sus propios turnos con horas fijas (`Turno::factory()->create(['hora_inicio' => '19:00:00', ...])`). Si usaran los turnos que siembra `TurnoSeeder`, se romperían cuando Renzo entregue los definitivos (R1).
 - **Contador en vez de azar en una factory:** `MesaFactory` numera las mesas con un contador (`private static int $siguienteNumero = 1000`). Con números al azar, una prueba que fija «mesa 31» fallaba una de cada 5.000 corridas: las pruebas que fallan solas de vez en cuando son de las peores.
 - **Probar una migración:** `(require database_path('migrations/archivo.php'))->up();` ejecuta una migración dentro de una prueba (las migraciones son clases anónimas).
+- **Probar subidas de archivos sin ensuciar el disco:** `Storage::fake('menu')` reemplaza el disco `menu` por una carpeta temporal y `UploadedFile::fake()->image('lomo.jpg', 1200, 800)` crea una imagen falsa. Después, `Storage::disk('menu')->assertExists(...)` comprueba que se guardó.
+- **`assertSessionHasErrors('campo')`** comprueba que la validación de un formulario HTML falló en ese campo (para JSON se usa `assertJsonValidationErrors`). `assertSessionDoesntHaveErrors()` comprueba lo contrario.
+- **`assertSoftDeleted($modelo)`** comprueba que la fila sigue en la tabla pero con `deleted_at`.
+- **Un seeder con datos propios cambia las demás pruebas:** al agregar `MenuSeeder` al `DatabaseSeeder`, `$this->seed()` empezó a cargar 10 platos y algunas pruebas esperaban un menú vacío. Las pruebas del menú siembran solo lo que necesitan (`$this->seed(AlergenoSeeder::class)`).
 - **Datasets con `->with([...])`**: ejecutan la misma prueba con varios datos (`'mesa de 4' => [4, 3]`) y cada caso aparece por separado, con nombre, en el resultado.
 - **Mensaje en una expectativa:** `expect(...)->toBeTrue('mensaje')` muestra ese texto si falla, útil en bucles.
 - **Ayudantes dentro de `beforeEach`**: se guardan como funciones en `$this` (`$this->mesa = fn (...) => ...`) y se llaman `($this->mesa)(1)`. Así no se declaran funciones globales que puedan chocar con otro archivo de pruebas.
@@ -69,6 +73,8 @@ Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pa
 | `tests/Feature/ReservationServiceTest.php` | Reglas de reserva |
 | `tests/Feature/AvailabilityTest.php` | Estado de cada mesa y el JSON del mapa |
 | `tests/Feature/ReservationHttpTest.php` | Reservar y cancelar por HTTP, permisos, límite de peticiones y «Mis reservas» |
+| `tests/Feature/Admin/PlatoTest.php` | Crear, editar y quitar platos, categorías, fotos, alérgenos y permisos del administrador |
+| `tests/Feature/Database/MenuSeederTest.php` | El menú de demostración y que sus fotos sean WebP reales |
 | `tests/Feature/StaffTablesTest.php` | Mesas de hoy, turno por defecto, sentar, no presentado y permisos del personal |
 | `tests/Feature/ProfileTest.php` | Perfil y eliminar cuenta |
 

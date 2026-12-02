@@ -7,7 +7,7 @@ mesaviva-app/
 ├── app/                  ← NUESTRO CÓDIGO PHP (la lógica)
 │   ├── Exceptions/Reservation/   excepciones propias de las reservas
 │   ├── Http/
-│   │   ├── Controllers/  reciben la petición (Auth/ y Profile los trajo Breeze)
+│   │   ├── Controllers/  reciben la petición (Auth/ y Profile los trajo Breeze; Admin/ es del administrador)
 │   │   ├── Middleware/   filtros previos (EnsureRole)
 │   │   └── Requests/     validación de formularios
 │   ├── Models/           una clase por tabla
@@ -25,6 +25,7 @@ mesaviva-app/
 ├── docs/                 diseño, plan y esta guía
 ├── public/               lo único accesible desde el navegador
 │   ├── index.php         puerta de entrada de todas las peticiones
+│   ├── images/menu/      fotos de los platos (sí se suben a Git, ya convertidas a WebP)
 │   └── build/            CSS y JS compilados por Vite (no se sube a Git)
 ├── resources/
 │   ├── css/ y js/        código fuente del front-end (Tailwind, Alpine)

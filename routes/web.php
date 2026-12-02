@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Admin\CategoriaController;
+use App\Http\Controllers\Admin\PlatoController;
 use App\Http\Controllers\AvailabilityController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReservationController;
@@ -29,12 +31,15 @@ Route::middleware('auth')->group(function () {
     Route::delete('/reservas/{reserva}', [ReservationController::class, 'destroy'])->name('reservas.destroy');
 });
 
-// Rutas provisionales: las pantallas reales llegan en T11 (menú) y T16 (cocina).
-Route::middleware(['auth', 'role:administrador'])->group(function () {
-    Route::get('/admin/menu', fn () => 'Administración del menú')->name('admin.menu');
+// Administración del menú (T11): categorías y platos. Solo el administrador.
+Route::middleware(['auth', 'role:administrador'])->prefix('admin/menu')->name('admin.menu.')->group(function () {
+    Route::get('/', [PlatoController::class, 'index'])->name('index');
+    Route::resource('platos', PlatoController::class)->except(['index', 'show'])->parameters(['platos' => 'plato']);
+    Route::resource('categorias', CategoriaController::class)->only(['store', 'update', 'destroy'])->parameters(['categorias' => 'categoria']);
 });
 
 Route::middleware(['auth', 'role:personal'])->group(function () {
+    // Ruta provisional: la pantalla real llega en T16.
     Route::get('/cocina', fn () => 'Pantalla de cocina')->name('cocina');
 
     Route::get('/mesas', [StaffTableController::class, 'index'])->name('mesas.index');

@@ -38,7 +38,7 @@ it('lists the allergens of a menu item', function () {
     $plato->alergenos()->attach([$gluten->id, $mani->id]);
 
     expect($plato->alergenos->pluck('nombre')->sort()->values()->all())->toBe(['gluten', 'maní'])
-        ->and($gluten->platos->first()->is($plato))->toBeTrue();
+        ->and($gluten->platos->contains($plato))->toBeTrue();   // contiene a este plato (el menú de demostración también usa «gluten»)
 });
 
 it('gives a user a role and a list of reservations', function () {

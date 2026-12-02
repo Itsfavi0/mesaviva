@@ -23,6 +23,11 @@
                             Mesas de hoy
                         </x-nav-link>
                     @endif
+                    @if (Auth::user()->rol?->codigo === 'administrador')
+                        <x-nav-link :href="route('admin.menu.index')" :active="request()->routeIs('admin.menu.*')">
+                            Menú
+                        </x-nav-link>
+                    @endif
                 </div>
             </div>
 
@@ -84,6 +89,11 @@
             @if (in_array(Auth::user()->rol?->codigo, ['personal', 'administrador'], true))
                 <x-responsive-nav-link :href="route('mesas.index')" :active="request()->routeIs('mesas.index')">
                     Mesas de hoy
+                </x-responsive-nav-link>
+            @endif
+            @if (Auth::user()->rol?->codigo === 'administrador')
+                <x-responsive-nav-link :href="route('admin.menu.index')" :active="request()->routeIs('admin.menu.*')">
+                    Menú
                 </x-responsive-nav-link>
             @endif
         </div>
