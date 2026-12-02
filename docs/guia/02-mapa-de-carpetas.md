@@ -69,7 +69,7 @@ mesaviva-app/
 | Datos iniciales | `database/seeders/` |
 | Una regla de negocio | `app/Services/` |
 | Un error propio | `app/Exceptions/` |
-| Una pantalla | `resources/views/` |
+| Una pantalla | `resources/views/` (por ejemplo `reservas/` para el cliente y `staff/` para el personal) |
 | Una ruta | `routes/web.php` |
 | Un permiso por rol | `app/Http/Middleware/` o `app/Policies/` |
 | La validación de un formulario | `app/Http/Requests/` |

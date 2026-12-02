@@ -3,6 +3,7 @@
 use App\Http\Controllers\AvailabilityController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReservationController;
+use App\Http\Controllers\StaffTableController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -35,6 +36,10 @@ Route::middleware(['auth', 'role:administrador'])->group(function () {
 
 Route::middleware(['auth', 'role:personal'])->group(function () {
     Route::get('/cocina', fn () => 'Pantalla de cocina')->name('cocina');
+
+    Route::get('/mesas', [StaffTableController::class, 'index'])->name('mesas.index');
+    Route::patch('/reservas/{reserva}/sentar', [StaffTableController::class, 'sentar'])->name('reservas.sentar');
+    Route::patch('/reservas/{reserva}/no-presentado', [StaffTableController::class, 'noPresentado'])->name('reservas.no-presentado');
 });
 
 require __DIR__.'/auth.php';

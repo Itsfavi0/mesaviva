@@ -18,6 +18,11 @@
                     <x-nav-link :href="route('reservas.index')" :active="request()->routeIs('reservas.index')">
                         Mis reservas
                     </x-nav-link>
+                    @if (in_array(Auth::user()->rol?->codigo, ['personal', 'administrador'], true))
+                        <x-nav-link :href="route('mesas.index')" :active="request()->routeIs('mesas.index')">
+                            Mesas de hoy
+                        </x-nav-link>
+                    @endif
                 </div>
             </div>
 
@@ -76,6 +81,11 @@
             <x-responsive-nav-link :href="route('reservas.index')" :active="request()->routeIs('reservas.index')">
                 Mis reservas
             </x-responsive-nav-link>
+            @if (in_array(Auth::user()->rol?->codigo, ['personal', 'administrador'], true))
+                <x-responsive-nav-link :href="route('mesas.index')" :active="request()->routeIs('mesas.index')">
+                    Mesas de hoy
+                </x-responsive-nav-link>
+            @endif
         </div>
 
         <!-- Responsive Settings Options -->

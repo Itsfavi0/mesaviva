@@ -126,6 +126,23 @@ Cosas que conviene entender:
 4. **`GET /mis-reservas` usa `with(['mesa.zona', 'turno', 'estado'])`:** trae todo junto y evita una consulta por reserva.
 5. La pantalla sigue el estilo de Breeze (`x-app-layout`, tarjetas `bg-white shadow sm:rounded-lg`, `x-danger-button`) para que se vea igual que el resto.
 
+## Vista y acciones del personal (T10)
+
+El personal (y el administrador) trabaja desde `GET /mesas`, «Mesas de hoy»:
+
+- Muestra las mesas de **hoy** para un turno, agrupadas por **piso**. Cada mesa lleva su estado (`libre`, `apartada` u `ocupada`) y, si tiene reserva, el nombre del cliente, las personas y la hora de llegada.
+- **Qué turno se ve:** el que pidas con `?turno_id=`; si no, el que está en curso ahora; si no hay uno, el próximo de hoy; y si ya pasaron todos, el último. Los botones de arriba cambian de turno.
+- Los botones **Sentar** (`PATCH /reservas/{reserva}/sentar`) y **No se presentó** (`PATCH /reservas/{reserva}/no-presentado`) aparecen solo si la reserva está `confirmada`. Llaman a `seat()` y `markNoShow()` de `ReservationService`.
+
+Cosas que conviene entender:
+
+1. **La mesa no guarda estado; lo que cambia es la reserva.** Sentar una reserva la pasa de `confirmada` a `sentada`, y por eso el color de la mesa cambia solo, porque se calcula a partir de las reservas. No hay nada que «actualizar» en la mesa.
+2. **Un método para cada uso, una sola consulta.** `AvailabilityService::forSlot` sirve al cliente (con el tamaño del grupo, puede dar `no_cabe`) y `forStaff` sirve al personal (con la reserva de cada mesa, sin `no_cabe`). Los dos comparten `mesasDelTurno`, que trae mesas, zonas, reservas y clientes en pocas consultas.
+3. **PATCH, no POST.** `PATCH` significa «cambiar una parte de algo que ya existe»; aquí, el estado de una reserva. Los formularios HTML solo saben `GET` y `POST`, por eso llevan `@method('PATCH')`: Laravel lo lee de un campo oculto.
+4. **`DomainException` → 409.** Si la reserva ya no está confirmada (alguien la sentó un segundo antes), el servicio lanza `DomainException` y el controlador responde **409** en JSON o vuelve a la pantalla con el aviso.
+5. **Permisos con el middleware `role:personal`.** El administrador pasa siempre; un cliente recibe 403. El enlace «Mesas de hoy» del menú solo se muestra a personal y administrador, pero lo que protege es el servidor, no el enlace.
+6. **Solo se ven las reservas de hoy.** Un `PATCH` armado a mano para una reserva de otro día sí llegaría al servicio (que no revisa la fecha). Para el personal, que es de confianza, se dejó así.
+
 ## Reglas que ya están decididas (de la revisión de código)
 
 - Borrar una cuenta que tiene reservas no se permite: se muestra un aviso (las reservas son historial de pagos y reportes).

@@ -43,6 +43,9 @@ Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pa
 - **`getJson(...)` y `assertJsonValidationErrors('campo')`**: piden una ruta como lo haría JavaScript y comprueban que el 422 nombre el campo con error. Sin sesión, `getJson` recibe **401** (con `get` normal sería una redirección al login).
 - **`postJson`, `deleteJson` y los `assert...`**: `assertCreated` (201), `assertConflict` (409), `assertUnprocessable` (422), `assertForbidden` (403), `assertTooManyRequests` (429). Para JSON se puede mirar un campo con `assertJsonPath('estado', 'confirmada')`.
 - **Probar el límite de peticiones:** repetir la petición 10 veces y comprobar que la 11.ª da 429. Las peticiones fallidas también cuentan.
+- **`assertSeeInOrder([...])`** comprueba que varios textos aparecen en ese orden en la página; sirve para ver que «Piso 1» sale antes que «Mesa 1» y «Piso 2» después.
+- **`assertSee` / `assertDontSee`** miran el HTML de la respuesta. `assertDontSee('No se presentó')` comprueba que un botón no se ofrece.
+- **`patch(...)` y `patchJson(...)`:** igual que `post`, pero con el método PATCH. Con el segundo se comprueba la respuesta JSON y con el primero la redirección.
 - **Datasets con `->with([...])`**: ejecutan la misma prueba con varios datos (`'mesa de 4' => [4, 3]`) y cada caso aparece por separado, con nombre, en el resultado.
 - **Mensaje en una expectativa:** `expect(...)->toBeTrue('mensaje')` muestra ese texto si falla, útil en bucles.
 - **Ayudantes dentro de `beforeEach`**: se guardan como funciones en `$this` (`$this->mesa = fn (...) => ...`) y se llaman `($this->mesa)(1)`. Así no se declaran funciones globales que puedan chocar con otro archivo de pruebas.
@@ -62,6 +65,7 @@ Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pa
 | `tests/Feature/ReservationServiceTest.php` | Reglas de reserva |
 | `tests/Feature/AvailabilityTest.php` | Estado de cada mesa y el JSON del mapa |
 | `tests/Feature/ReservationHttpTest.php` | Reservar y cancelar por HTTP, permisos, límite de peticiones y «Mis reservas» |
+| `tests/Feature/StaffTablesTest.php` | Mesas de hoy, turno por defecto, sentar, no presentado y permisos del personal |
 | `tests/Feature/ProfileTest.php` | Perfil y eliminar cuenta |
 
 ## Detalle técnico: las pruebas no tocan tus datos

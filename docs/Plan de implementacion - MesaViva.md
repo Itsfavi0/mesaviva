@@ -147,7 +147,7 @@ public function markNoShow(Reserva $reserva): Reserva;
 
 ### Tarea 10: operaciones del personal
 
-**Archivos:** `app/Http/Controllers/StaffTableController.php`, rutas `GET /mesas`, `PATCH /reservas/{reserva}/sentar`, `PATCH /reservas/{reserva}/no-presentado`.
+**Archivos:** `app/Http/Controllers/StaffTableController.php`, `resources/views/staff/mesas.blade.php`, rutas `GET /mesas`, `PATCH /reservas/{reserva}/sentar`, `PATCH /reservas/{reserva}/no-presentado`; `AvailabilityService::forStaff` (mesas con la reserva de cada una, sin `no_cabe`). `GET /mesas` muestra las mesas de hoy agrupadas por piso para un turno (`?turno_id=`; por defecto el turno en curso, o el próximo, o el último).
 
 - [ ] Prueba `tests/Feature/StaffTablesTest.php`: `it('lists today tables with their state for personal')`; `it('seats a confirmed reservation')`; `it('forbids a cliente to seat')` espera 403.
 - [ ] Verificar que falla, implementar, verificar que pasa.
