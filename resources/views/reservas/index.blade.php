@@ -31,10 +31,12 @@
 
                     @if ($reserva->estado->codigo === 'confirmada')
                         @can('cancel', $reserva)
-                            <form method="POST" action="{{ route('reservas.destroy', $reserva) }}">
+                            {{-- El botón se desactiva al enviar: un doble clic no repite la cancelación. --}}
+                            <form method="POST" action="{{ route('reservas.destroy', $reserva) }}"
+                                  x-data="{ enviando: false }" x-on:submit="enviando = true">
                                 @csrf
                                 @method('DELETE')
-                                <x-danger-button>Cancelar reserva</x-danger-button>
+                                <x-danger-button x-bind:disabled="enviando">Cancelar reserva</x-danger-button>
                             </form>
                         @endcan
                     @endif

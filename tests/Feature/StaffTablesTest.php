@@ -8,18 +8,26 @@ use App\Services\AvailabilityService;
 use Carbon\CarbonImmutable;
 
 // «Hoy» de estas pruebas: domingo 10 de enero de 2027, 19:30 (hora de Lima), dentro del primer turno.
+// Los turnos son de la prueba, con horas fijas (19:00, 20:30 y 22:00): no dependen de TurnoSeeder,
+// así que las pruebas no se rompen cuando Renzo entregue los turnos definitivos (R1).
 beforeEach(function () {
     $this->seed();
 
     $this->travelTo(CarbonImmutable::parse('2027-01-10 19:30', 'America/Lima'));
 
-    $this->turnos = Turno::orderBy('hora_inicio')->get();
+    Turno::query()->delete();
+    $this->turnos = collect([['19:00:00', '20:30:00'], ['20:30:00', '22:00:00'], ['22:00:00', '23:30:00']])
+        ->map(fn (array $horas) => Turno::factory()->create(['hora_inicio' => $horas[0], 'hora_fin' => $horas[1]]))
+        ->values();
+
     $this->personal = User::factory()->personal()->create();
     $this->cliente = User::factory()->cliente()->create(['name' => 'Ana Quispe']);
 
     $this->mesa = fn (int $numero, array $extra = []) => Mesa::factory()->create(['numero' => $numero, 'capacidad' => 4] + $extra);
 
     // Una reserva de hoy en el turno indicado (por defecto el primero). `$estado` es un estado con nombre de la factory.
+    // Cada reserva es de un cliente nuevo, porque un cliente no puede tener dos mesas en el mismo turno;
+    // para usar a Ana se pasa `['user_id' => $this->cliente->id]`.
     $this->reservar = function (Mesa $mesa, ?string $estado = null, array $extra = []) {
         $factory = Reserva::factory();
 
@@ -28,7 +36,6 @@ beforeEach(function () {
         }
 
         return $factory->create($extra + [
-            'user_id' => $this->cliente->id,
             'mesa_id' => $mesa->id,
             'turno_id' => $this->turnos[0]->id,
             'fecha_reserva' => '2027-01-10',
@@ -39,7 +46,7 @@ beforeEach(function () {
 
 it('lists today tables with their state for personal', function () {
     ($this->mesa)(1);
-    ($this->reservar)(($this->mesa)(2));
+    ($this->reservar)(($this->mesa)(2), null, ['user_id' => $this->cliente->id]);
     ($this->reservar)(($this->mesa)(3), 'sentada');
 
     $this->actingAs($this->personal)->get('/mesas')
@@ -73,7 +80,7 @@ it('shows the current shift by default and the chosen one when asked', function 
 
 it('falls back to the next and then the last shift outside the opening hours', function () {
     $mesa = ($this->mesa)(1);
-    ($this->reservar)($mesa, null, ['turno_id' => $this->turnos[0]->id]);
+    ($this->reservar)($mesa, null, ['turno_id' => $this->turnos[0]->id, 'user_id' => $this->cliente->id]);
 
     // 12:00 (antes de abrir): se ve el próximo turno, el primero.
     $this->travelTo(CarbonImmutable::parse('2027-01-10 12:00', 'America/Lima'));
@@ -85,14 +92,14 @@ it('falls back to the next and then the last shift outside the opening hours', f
 });
 
 it('only shows today reservations', function () {
-    ($this->reservar)(($this->mesa)(1), null, ['fecha_reserva' => '2027-01-11']);
+    ($this->reservar)(($this->mesa)(1), null, ['fecha_reserva' => '2027-01-11', 'user_id' => $this->cliente->id]);
 
     $this->actingAs($this->personal)->get('/mesas')->assertOk()->assertDontSee('Ana Quispe');
 });
 
 it('builds the staff list with the reservation of each table', function () {
     $mesaLibre = ($this->mesa)(1);
-    $reserva = ($this->reservar)(($this->mesa)(2));
+    $reserva = ($this->reservar)(($this->mesa)(2), null, ['user_id' => $this->cliente->id]);
 
     $lista = (new AvailabilityService)->forStaff(CarbonImmutable::parse('2027-01-10'), $this->turnos[0]);
 
@@ -153,6 +160,35 @@ it('marks a no show and frees the table', function () {
         ->and($reserva->fresh()->activa)->toBeNull();
 
     $this->actingAs($this->personal)->get('/mesas')->assertSee('libre');
+});
+
+it('does not allow a no show before the shift starts or for another day', function () {
+    $reserva = ($this->reservar)(($this->mesa)(1));
+    $deManana = ($this->reservar)(($this->mesa)(2), null, ['fecha_reserva' => '2027-01-11']);
+
+    // 12:00: el turno de las 19:00 todavía no empieza. La pantalla ofrece «Sentar» pero no «No se presentó».
+    $this->travelTo(CarbonImmutable::parse('2027-01-10 12:00', 'America/Lima'));
+    $this->actingAs($this->personal)->get('/mesas')->assertSee('Sentar')->assertDontSee('No se presentó');
+
+    $this->actingAs($this->personal)->patchJson("/reservas/{$reserva->id}/no-presentado")
+        ->assertConflict()
+        ->assertJsonPath('message', fn (string $mensaje) => str_contains($mensaje, 'cuando el turno ya empezó'));
+
+    // Aunque ya empezó el turno, una reserva de otro día no se puede marcar.
+    $this->travelTo(CarbonImmutable::parse('2027-01-10 19:30', 'America/Lima'));
+    $this->actingAs($this->personal)->patchJson("/reservas/{$deManana->id}/no-presentado")
+        ->assertConflict()
+        ->assertJsonPath('message', fn (string $mensaje) => str_contains($mensaje, 'de hoy'));
+
+    expect($reserva->fresh()->activa)->toBe(1)
+        ->and($deManana->fresh()->activa)->toBe(1);
+});
+
+it('disables the buttons while a form is being sent, so a double click does not repeat the action', function () {
+    ($this->reservar)(($this->mesa)(1), null, ['user_id' => $this->cliente->id]);
+
+    $this->actingAs($this->personal)->get('/mesas')->assertSee('x-bind:disabled="enviando"', false);
+    $this->actingAs($this->cliente)->get('/mis-reservas')->assertSee('x-bind:disabled="enviando"', false);
 });
 
 it('returns 409 when the reservation is not confirmed any more', function () {

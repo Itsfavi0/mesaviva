@@ -37,6 +37,8 @@ class StaffTableController extends Controller
             'hoy' => $hoy,
             'turnos' => $turnos,
             'turno' => $turno,
+            // «No se presentó» solo tiene sentido cuando el turno ya empezó (ReservationService lo exige también).
+            'turnoIniciado' => $turno !== null && CarbonImmutable::now()->format('H:i:s') >= $turno->hora_inicio,
             'pisos' => $turno === null
                 ? collect()
                 : $disponibilidad->forStaff($hoy, $turno)->groupBy('piso')->sortKeys(),

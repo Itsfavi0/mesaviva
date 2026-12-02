@@ -7,6 +7,7 @@ use App\Services\AvailabilityService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class AvailabilityController extends Controller
 {
@@ -18,7 +19,7 @@ class AvailabilityController extends Controller
     {
         $datos = $request->validate([
             'fecha' => ['required', 'date_format:Y-m-d'],
-            'turno_id' => ['required', 'integer', 'exists:turnos,id'],
+            'turno_id' => ['required', 'integer', Rule::exists('turnos', 'id')->where('activo', true)],
             'personas' => ['required', 'integer', 'between:1,8'],
         ]);
 

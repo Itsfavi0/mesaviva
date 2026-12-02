@@ -10,18 +10,10 @@ class ZonaSeeder extends Seeder
     /** Zonas del local de dos pisos. El piso no va aquí: es una columna de `mesas`. */
     private const ZONAS = ['Salón', 'Ventanal', 'Barra', 'Mezzanine', 'Salón privado'];
 
-    /** Zonas del diseño anterior (un solo piso). */
-    private const ZONAS_ANTERIORES = ['interior', 'terraza', 'ventana'];
-
     public function run(): void
     {
+        // insertOrIgnore agrega las que faltan y no toca las que ya existen: se puede sembrar varias veces.
+        // Las zonas del diseño anterior las retira la migración `remove_old_zonas`, una sola vez.
         DB::table('zonas')->insertOrIgnore(array_map(fn (string $nombre) => ['nombre' => $nombre], self::ZONAS));
-
-        // Retira las zonas del diseño anterior, pero solo las que ninguna mesa usa: así se puede
-        // volver a sembrar una base que ya existía sin dejar zonas viejas ni romper una mesa.
-        DB::table('zonas')
-            ->whereIn('nombre', self::ZONAS_ANTERIORES)
-            ->whereNotIn('id', DB::table('mesas')->select('zona_id'))
-            ->delete();
     }
 }

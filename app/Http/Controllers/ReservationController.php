@@ -7,6 +7,7 @@ use App\Exceptions\Reservation\InvalidPartySize;
 use App\Exceptions\Reservation\OutsideBookingWindow;
 use App\Exceptions\Reservation\RestaurantClosed;
 use App\Exceptions\Reservation\TableAlreadyBooked;
+use App\Exceptions\Reservation\UserAlreadyBooked;
 use App\Http\Requests\StoreReservationRequest;
 use App\Models\Mesa;
 use App\Models\Reserva;
@@ -51,7 +52,7 @@ class ReservationController extends Controller
                 CarbonImmutable::createFromFormat('Y-m-d', $datos['fecha'], config('app.timezone'))->startOfDay(),
                 (int) $datos['personas'],
             );
-        } catch (TableAlreadyBooked $e) {
+        } catch (TableAlreadyBooked|UserAlreadyBooked $e) {
             return response()->json(['message' => $e->getMessage()], 409);
         } catch (InvalidPartySize|RestaurantClosed|OutsideBookingWindow $e) {
             return response()->json(['message' => $e->getMessage()], 422);

@@ -42,6 +42,7 @@ En vez de devolver `false`, cada regla rota lanza una excepción con nombre y un
 | `RestaurantClosed` | Día cerrado |
 | `OutsideBookingWindow` | Fecha pasada, turno ya empezado o más de 30 días |
 | `CancellationTooLate` | Faltan menos de 2 horas, o la reserva ya no está confirmada |
+| `UserAlreadyBooked` | El cliente ya tiene una reserva activa en esa fecha y turno |
 
 Así el controlador puede mostrar el mensaje exacto con `catch`.
 
@@ -51,6 +52,19 @@ Así el controlador puede mostrar el mensaje exacto con `catch`.
 2. **Solo se traduce el error 1062 de nuestro índice** (`reservas_sin_choques_unique`). Cualquier otro error de la base (clave foránea, `CHECK`) se relanza para no disfrazarlo de «mesa ocupada». Hay una prueba que lo comprueba.
 3. **Un solo `UPDATE` al cambiar de estado.** `estado_id` y `activa` cambian juntos; si fueran dos pasos, una caída entre ambos dejaría una reserva «cancelada» bloqueando la mesa.
 4. **Mensaje por defecto de una excepción:** se define como valor por defecto del constructor (`string $message = '...'`). Con `protected $message` y `new Excepcion(previous: $e)` el mensaje salía vacío; lo detectó una prueba.
+
+## Reglas que salieron de la revisión del Hito 2
+
+Tres decisiones de Favio (2026-12-02) que cambiaron el servicio de reservas:
+
+1. **Un cliente, una reserva activa por fecha y turno.** Sin esto, alguien podía reservar las 19 mesas de un sábado en un par de minutos (el límite de 10 peticiones por minuto solo frena el ritmo). Hay **dos defensas**, igual que con el choque de mesas:
+   - el servicio mira antes si ya tiene una y lanza `UserAlreadyBooked` con un mensaje amable (HTTP 409);
+   - el índice único `reservas_un_cliente_por_turno_unique` (`user_id`, `fecha_reserva`, `turno_id`, `activa`) lo garantiza aunque dos peticiones lleguen a la vez, porque entre «mirar» e «insertar» siempre hay un instante. Es la misma idea de `activa = NULL` al cancelar, así que cancelar libera al cliente.
+2. **«No se presentó» solo el mismo día y con el turno ya empezado.** Libera la mesa y no se puede deshacer; a las 12:00 la pantalla abre el turno de las 19:00 y un toque equivocado anularía la cena de un cliente. Ahora el servicio lo rechaza (`DomainException`, 409) y la pantalla oculta el botón hasta que empieza el turno.
+3. **Los cambios de estado son un `UPDATE` condicional.** Este es el cambio más técnico:
+   - *El problema* (una «condición de carrera»): dos mozos con la misma pantalla abierta pulsan «Sentar» y «No se presentó» casi a la vez. Las dos peticiones leen «confirmada», las dos pasan la verificación, y cada una escribe lo suyo. Eloquent solo escribe las columnas que cambiaron, así que el resultado podía ser `sentada` con `activa = NULL`: la mesa sale libre mientras hay gente sentada.
+   - *La solución:* `UPDATE reservas SET estado_id = ... WHERE id = ? AND estado_id = <confirmada>` y mirar cuántas filas cambió. Si cambió 0, otra persona se adelantó y se lanza el error (409 o `CancellationTooLate`). Es la base de datos quien decide quién gana, no PHP.
+   - Se prueba sin concurrencia real: se carga una «copia vieja» de la reserva, se cambia su estado con otra instancia y se intenta actuar con la copia (`ReservationServiceTest`, «stale copy»).
 
 ## Cuántas personas admite cada mesa
 
@@ -141,7 +155,8 @@ Cosas que conviene entender:
 3. **PATCH, no POST.** `PATCH` significa «cambiar una parte de algo que ya existe»; aquí, el estado de una reserva. Los formularios HTML solo saben `GET` y `POST`, por eso llevan `@method('PATCH')`: Laravel lo lee de un campo oculto.
 4. **`DomainException` → 409.** Si la reserva ya no está confirmada (alguien la sentó un segundo antes), el servicio lanza `DomainException` y el controlador responde **409** en JSON o vuelve a la pantalla con el aviso.
 5. **Permisos con el middleware `role:personal`.** El administrador pasa siempre; un cliente recibe 403. El enlace «Mesas de hoy» del menú solo se muestra a personal y administrador, pero lo que protege es el servidor, no el enlace.
-6. **Solo se ven las reservas de hoy.** Un `PATCH` armado a mano para una reserva de otro día sí llegaría al servicio (que no revisa la fecha). Para el personal, que es de confianza, se dejó así.
+6. **Solo se ven las reservas de hoy.** «Sentar» no revisa la fecha en el servicio: el personal es de confianza y la pantalla solo lista las de hoy. «No se presentó» sí es estricto (hoy y con el turno empezado), porque no se puede deshacer.
+7. **El botón se desactiva al enviar.** Un doble clic no repite la acción: el formulario usa Alpine (`x-data="{ enviando: false }"`, `x-on:submit="enviando = true"` y `x-bind:disabled="enviando"` en el botón). Sin eso, el segundo envío mostraba un error aunque la acción sí se había hecho.
 
 ## Reglas que ya están decididas (de la revisión de código)
 

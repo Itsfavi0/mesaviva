@@ -50,7 +50,23 @@ function crearReserva(array $datos = []): int
 it('rejects a second active reservation for the same table, date and shift', function () {
     crearReserva();
 
-    expect(fn () => crearReserva())->toThrow(QueryException::class);
+    // Otro cliente: así solo actúa el índice de la mesa.
+    expect(fn () => crearReserva(['user_id' => User::factory()->create()->id]))->toThrow(QueryException::class);
+});
+
+it('rejects a second active reservation of the same client in the same date and shift, even on another table', function () {
+    crearReserva();
+
+    expect(fn () => crearReserva(['mesa_id' => crearMesa(2)]))
+        ->toThrow(QueryException::class, 'reservas_un_cliente_por_turno_unique');
+});
+
+it('allows the same client again after cancelling, and other clients in the same shift', function () {
+    $primera = crearReserva();
+    DB::table('reservas')->where('id', $primera)->update(['estado_id' => $this->canceladaId, 'activa' => null]);
+
+    expect(crearReserva(['mesa_id' => crearMesa(2)]))->toBeInt();                                    // el mismo cliente, tras cancelar
+    expect(crearReserva(['mesa_id' => crearMesa(3), 'user_id' => User::factory()->create()->id]))->toBeInt();   // otro cliente
 });
 
 it('allows a new reservation after the first one is cancelled', function () {
@@ -81,7 +97,8 @@ it('allows the same table and date in a different shift', function () {
 it('allows the same shift and date in a different table', function () {
     crearReserva();
 
-    expect(crearReserva(['mesa_id' => crearMesa(2)]))->toBeInt();
+    // Otro cliente: un mismo cliente no puede tener dos mesas en el mismo turno.
+    expect(crearReserva(['mesa_id' => crearMesa(2), 'user_id' => User::factory()->create()->id]))->toBeInt();
 });
 
 it('allows the same table and shift on a different date', function () {

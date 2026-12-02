@@ -69,7 +69,7 @@ Estas cuatro tareas no dependen del código y alimentan los *seeders* y las pant
 
 **Archivos:** migraciones y *seeders* de `roles`, `zonas`, `turnos`, `dias_atencion`, `estados_reserva`, `estados_pedido`, `alergenos`, `metodos_pago`; `database/seeders/DatabaseSeeder.php`.
 
-**Produce:** columnas `codigo` (única) y `etiqueta` en `roles`, `estados_reserva`, `estados_pedido`, `metodos_pago`; `turnos(nombre, hora_inicio time, hora_fin time, activo)`; `dias_atencion(dia_semana unique 0-6, abierto)` (0 = domingo ... 6 = sábado); `zonas(nombre unique)` con Salón, Ventanal, Barra, Mezzanine y Salón privado (el piso no va en la zona: es una columna de `mesas`; `ZonaSeeder` retira las zonas del diseño anterior que ninguna mesa use); `alergenos(nombre unique)`.
+**Produce:** columnas `codigo` (única) y `etiqueta` en `roles`, `estados_reserva`, `estados_pedido`, `metodos_pago`; `turnos(nombre, hora_inicio time, hora_fin time, activo)`; `dias_atencion(dia_semana unique 0-6, abierto)` (0 = domingo ... 6 = sábado); `zonas(nombre unique)` con Salón, Ventanal, Barra, Mezzanine y Salón privado (el piso no va en la zona: es una columna de `mesas`; la migración `remove_old_zonas` retira las zonas del diseño anterior que ninguna mesa use); `alergenos(nombre unique)`.
 
 - [ ] Prueba `tests/Feature/Database/SeedersTest.php`: `it('seeds the three roles')` espera los `codigo` de `roles` (con `Rol::pluck('codigo')`; en T3 se usa `DB::table('roles')` porque los modelos llegan en T5) iguales a `['cliente','personal','administrador']`; `it('seeds 3 provisional shifts of 90 minutes')`; `it('seeds 7 business days')`.
 - [ ] Ejecutarla y verificar que falla; crear migraciones y *seeders*; ejecutarla y verificar que pasa.
@@ -111,7 +111,7 @@ Estas cuatro tareas no dependen del código y alimentan los *seeders* y las pant
 
 ### Tarea 7: `ReservationService`
 
-**Archivos:** `app/Services/ReservationService.php`; excepciones en `app/Exceptions/Reservation/` (`TableAlreadyBooked`, `InvalidPartySize`, `RestaurantClosed`, `OutsideBookingWindow`, `CancellationTooLate`).
+**Archivos:** `app/Services/ReservationService.php`; excepciones en `app/Exceptions/Reservation/` (`TableAlreadyBooked`, `InvalidPartySize`, `RestaurantClosed`, `OutsideBookingWindow`, `CancellationTooLate`, y `UserAlreadyBooked` añadida tras la revisión del Hito 2).
 
 **Produce:**
 ```php
@@ -121,6 +121,8 @@ public function seat(Reserva $reserva): Reserva;
 public function markNoShow(Reserva $reserva): Reserva;
 ```
 `book` crea la reserva en estado `confirmada` con `activa = 1` y captura el error del índice único para lanzar `TableAlreadyBooked`. `cancel` y `markNoShow` ponen `activa = null`.
+
+Reglas añadidas tras la revisión del Hito 2 (decisiones de Favio, 2026-12-02): (1) **un cliente, una reserva activa por fecha y turno** (`UserAlreadyBooked`; lo garantiza el índice único `reservas_un_cliente_por_turno_unique` y el servicio da el error amable); (2) **`markNoShow` solo para una reserva de hoy y cuando el turno ya empezó** (si no, `DomainException`); (3) **los cambios de estado son un `UPDATE` condicional** (`WHERE estado = confirmada`): una copia vieja de la reserva no puede pisar un estado más nuevo (dos mozos con la pantalla abierta).
 
 - [ ] Pruebas `tests/Feature/ReservationServiceTest.php`: `it('books a free table')`; `it('throws TableAlreadyBooked on the second booking of the same slot')`; `it('frees the slot after cancel')`; `it('cancels at least 2 hours before the shift, otherwise throws CancellationTooLate')`; `it('seat sets hora_llegada and status sentada')`.
 - [ ] **Review Focus:** `it('rejects a shift that already started today or a past date')` espera `OutsideBookingWindow`; `it('rejects a closed business day')` espera `RestaurantClosed`; `it('rejects a party size outside the table range, from capacity minus 1 up to capacity')` espera `InvalidPartySize` (mesa de 2: 1 a 2; de 4: 3 a 4; de 6: 5 a 6; de 8: 7 a 8; la regla vive en `Mesa::admite()`); `it('does not let another user cancel or cancel a seated reservation')` espera `AuthorizationException`/`CancellationTooLate`.
@@ -141,13 +143,13 @@ public function markNoShow(Reserva $reserva): Reserva;
 
 **Archivos:** `app/Http/Controllers/ReservationController.php`, `app/Http/Requests/StoreReservationRequest.php`, `app/Policies/ReservaPolicy.php`, rutas `POST /reservas`, `DELETE /reservas/{reserva}`, `GET /mis-reservas`, con límite de peticiones.
 
-- [ ] Prueba `tests/Feature/ReservationHttpTest.php`: `it('creates a reservation and returns 201')`; `it('returns 409 when the table is already booked')`; `it('returns 422 for an invalid party size')` (incluye un grupo muy chico para la mesa); `it('forbids cancelling another user reservation')` espera 403.
+- [ ] Prueba `tests/Feature/ReservationHttpTest.php`: `it('creates a reservation and returns 201')`; `it('returns 409 when the table is already booked')`; `it('returns 409 when the client already has a reservation in that date and shift')`; `it('returns 422 for an invalid party size')` (incluye un grupo muy chico para la mesa); `it('forbids cancelling another user reservation')` espera 403.
 - [ ] Verificar que falla, implementar, verificar que pasa.
 - [ ] Commit: `feat: reservas por HTTP`.
 
 ### Tarea 10: operaciones del personal
 
-**Archivos:** `app/Http/Controllers/StaffTableController.php`, `resources/views/staff/mesas.blade.php`, rutas `GET /mesas`, `PATCH /reservas/{reserva}/sentar`, `PATCH /reservas/{reserva}/no-presentado`; `AvailabilityService::forStaff` (mesas con la reserva de cada una, sin `no_cabe`). `GET /mesas` muestra las mesas de hoy agrupadas por piso para un turno (`?turno_id=`; por defecto el turno en curso, o el próximo, o el último).
+**Archivos:** `app/Http/Controllers/StaffTableController.php`, `resources/views/staff/mesas.blade.php`, rutas `GET /mesas`, `PATCH /reservas/{reserva}/sentar`, `PATCH /reservas/{reserva}/no-presentado`; `AvailabilityService::forStaff` (mesas con la reserva de cada una, sin `no_cabe`). «No se presentó» solo se ofrece (y el servicio solo lo permite) cuando el turno ya empezó. `GET /mesas` muestra las mesas de hoy agrupadas por piso para un turno (`?turno_id=`; por defecto el turno en curso, o el próximo, o el último).
 
 - [ ] Prueba `tests/Feature/StaffTablesTest.php`: `it('lists today tables with their state for personal')`; `it('seats a confirmed reservation')`; `it('forbids a cliente to seat')` espera 403.
 - [ ] Verificar que falla, implementar, verificar que pasa.

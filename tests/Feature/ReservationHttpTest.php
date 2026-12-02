@@ -15,7 +15,8 @@ beforeEach(function () {
     $this->hoy = CarbonImmutable::parse('2027-01-10 12:00', 'America/Lima');
     $this->travelTo($this->hoy);
 
-    $this->turno = Turno::orderBy('hora_inicio')->first();
+    // Un turno propio de la prueba, con horas fijas: no depende de los turnos que siembre TurnoSeeder.
+    $this->turno = Turno::factory()->create(['hora_inicio' => '19:00:00', 'hora_fin' => '20:30:00']);
     $this->mesa = Mesa::factory()->create(['capacidad' => 2]);
     $this->cliente = User::factory()->cliente()->create();
 
@@ -69,6 +70,18 @@ it('returns 409 when the table is already booked', function () {
         ->postJson('/reservas', ($this->datos)())
         ->assertConflict()
         ->assertJsonPath('message', fn (string $mensaje) => str_contains($mensaje, 'ya está reservada'));
+
+    expect(Reserva::count())->toBe(1);
+});
+
+it('returns 409 when the client already has a reservation in that date and shift', function () {
+    $this->actingAs($this->cliente)->postJson('/reservas', ($this->datos)())->assertCreated();
+    $otraMesa = Mesa::factory()->create(['capacidad' => 2]);
+
+    $this->actingAs($this->cliente)
+        ->postJson('/reservas', ($this->datos)(['mesa_id' => $otraMesa->id]))
+        ->assertConflict()
+        ->assertJsonPath('message', fn (string $mensaje) => str_contains($mensaje, 'Ya tienes una reserva'));
 
     expect(Reserva::count())->toBe(1);
 });

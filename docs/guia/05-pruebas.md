@@ -46,6 +46,10 @@ Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pa
 - **`assertSeeInOrder([...])`** comprueba que varios textos aparecen en ese orden en la página; sirve para ver que «Piso 1» sale antes que «Mesa 1» y «Piso 2» después.
 - **`assertSee` / `assertDontSee`** miran el HTML de la respuesta. `assertDontSee('No se presentó')` comprueba que un botón no se ofrece.
 - **`patch(...)` y `patchJson(...)`:** igual que `post`, pero con el método PATCH. Con el segundo se comprueba la respuesta JSON y con el primero la redirección.
+- **Probar una carrera sin concurrencia real («copia vieja»):** se carga la misma fila en dos variables, se cambia una y se actúa con la otra. Si el código no protege, escribe encima del cambio más nuevo. Es más estable que lanzar dos peticiones a la vez.
+- **Datos de la prueba, no del seeder:** las pruebas del reloj crean sus propios turnos con horas fijas (`Turno::factory()->create(['hora_inicio' => '19:00:00', ...])`). Si usaran los turnos que siembra `TurnoSeeder`, se romperían cuando Renzo entregue los definitivos (R1).
+- **Contador en vez de azar en una factory:** `MesaFactory` numera las mesas con un contador (`private static int $siguienteNumero = 1000`). Con números al azar, una prueba que fija «mesa 31» fallaba una de cada 5.000 corridas: las pruebas que fallan solas de vez en cuando son de las peores.
+- **Probar una migración:** `(require database_path('migrations/archivo.php'))->up();` ejecuta una migración dentro de una prueba (las migraciones son clases anónimas).
 - **Datasets con `->with([...])`**: ejecutan la misma prueba con varios datos (`'mesa de 4' => [4, 3]`) y cada caso aparece por separado, con nombre, en el resultado.
 - **Mensaje en una expectativa:** `expect(...)->toBeTrue('mensaje')` muestra ese texto si falla, útil en bucles.
 - **Ayudantes dentro de `beforeEach`**: se guardan como funciones en `$this` (`$this->mesa = fn (...) => ...`) y se llaman `($this->mesa)(1)`. Así no se declaran funciones globales que puedan chocar con otro archivo de pruebas.

@@ -4,7 +4,7 @@ Estado: **aplicada el 2026-12-02** (después de T9 y antes de T10). Anotada ese 
 
 **Decisiones de Favio (2026-12-02):** el piso va como columna `mesas.piso` (no dentro del nombre de la zona); las zonas nuevas son Salón, Ventanal, Barra, Mezzanine y Salón privado; la forma `rectangular` se añade; se aplica antes de T10.
 
-**Ajustes que salieron de la revisión de esta nota (ya aplicados):** `piso` va después de `zona` en el JSON; `ZonaSeeder` retira las zonas del diseño anterior que ninguna mesa use (con `insertOrIgnore` solas no se borraban); las anotaciones «(mesa del chef)» y «(entrada)» de la columna Zona de la tabla de abajo no son zonas.
+**Ajustes que salieron de la revisión de esta nota (ya aplicados):** `piso` va después de `zona` en el JSON; las zonas del diseño anterior que ninguna mesa use se retiran con la migración `remove_old_zonas` (con `insertOrIgnore` solas no se borraban; en el seeder habrían borrado zonas creadas después, así que va en una migración que corre una sola vez); las anotaciones «(mesa del chef)» y «(entrada)» de la columna Zona de la tabla de abajo no son zonas.
 
 **Resuelta (2026-12-02):** la **capacidad mínima por mesa** que faltaba. Favio decidió: mesa de 2 admite desde 1; de 4, desde 3; de 6, desde 5; de 8, desde 7 (capacidad menos 1 hasta la capacidad). Así una pareja no reserva la mesa de 8 (la del chef o el salón privado). Está en `Mesa::admite()`; ver `docs/guia/04-reglas-del-negocio.md`.
 

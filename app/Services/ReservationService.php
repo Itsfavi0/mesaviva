@@ -7,6 +7,7 @@ use App\Exceptions\Reservation\InvalidPartySize;
 use App\Exceptions\Reservation\OutsideBookingWindow;
 use App\Exceptions\Reservation\RestaurantClosed;
 use App\Exceptions\Reservation\TableAlreadyBooked;
+use App\Exceptions\Reservation\UserAlreadyBooked;
 use App\Models\DiaAtencion;
 use App\Models\EstadoReserva;
 use App\Models\Mesa;
@@ -32,6 +33,9 @@ class ReservationService
     /** Nombre del índice único de la base que impide dos reservas activas en la misma mesa, fecha y turno. */
     private const INDICE_SIN_CHOQUES = 'reservas_sin_choques_unique';
 
+    /** Nombre del índice único que impide dos reservas activas del mismo cliente en la misma fecha y turno. */
+    private const INDICE_UN_CLIENTE_POR_TURNO = 'reservas_un_cliente_por_turno_unique';
+
     public function book(User $user, Mesa $mesa, Turno $turno, CarbonImmutable $date, int $personas): Reserva
     {
         $this->verificarVentana($turno, $date);
@@ -40,6 +44,18 @@ class ReservationService
         // Cada mesa admite desde «capacidad menos 1» hasta su capacidad (ver Mesa::admite).
         if (! $mesa->admite($personas)) {
             throw InvalidPartySize::paraMesa($mesa);
+        }
+
+        // Un cliente, una reserva activa por fecha y turno. Esta comprobación da el error amable;
+        // el índice único de la base lo garantiza aunque dos peticiones lleguen a la vez.
+        $yaTiene = Reserva::where('user_id', $user->id)
+            ->where('fecha_reserva', $date->toDateString())
+            ->where('turno_id', $turno->id)
+            ->where('activa', 1)
+            ->exists();
+
+        if ($yaTiene) {
+            throw new UserAlreadyBooked;
         }
 
         try {
@@ -53,10 +69,14 @@ class ReservationService
                 'activa' => 1,
             ])->load('estado');
         } catch (QueryException $e) {
-            // Solo el choque del índice único significa «mesa ya reservada».
+            // Solo el choque de un índice único de reservas tiene significado de negocio.
             // Cualquier otro error de la base (clave foránea, CHECK...) se deja pasar tal cual.
-            if ($this->esChoqueDeReserva($e)) {
+            if ($this->violaElIndice($e, self::INDICE_SIN_CHOQUES)) {
                 throw new TableAlreadyBooked(previous: $e);
+            }
+
+            if ($this->violaElIndice($e, self::INDICE_UN_CLIENTE_POR_TURNO)) {
+                throw new UserAlreadyBooked(previous: $e);
             }
 
             throw $e;
@@ -85,21 +105,38 @@ class ReservationService
             }
         }
 
-        return $this->cambiarEstado($reserva, 'cancelada', ['activa' => null]);
+        if (! $this->cambiarDesdeConfirmada($reserva, 'cancelada', ['activa' => null])) {
+            throw new CancellationTooLate;
+        }
+
+        return $this->recargar($reserva);
     }
 
     public function seat(Reserva $reserva): Reserva
     {
         $this->exigirConfirmada($reserva, 'sentarse');
 
-        return $this->cambiarEstado($reserva, 'sentada', ['hora_llegada' => now()]);
+        if (! $this->cambiarDesdeConfirmada($reserva, 'sentada', ['hora_llegada' => now()])) {
+            throw $this->yaNoEstaConfirmada('sentarse');
+        }
+
+        return $this->recargar($reserva);
     }
 
+    /**
+     * «No se presentó» libera la mesa y no se puede deshacer, por eso solo se permite para una reserva
+     * de hoy y cuando el turno ya empezó (decisión de Favio, 2026-12-02).
+     */
     public function markNoShow(Reserva $reserva): Reserva
     {
         $this->exigirConfirmada($reserva, 'marcarse como no presentada');
+        $this->exigirTurnoEnCurso($reserva);
 
-        return $this->cambiarEstado($reserva, 'no_presentado', ['activa' => null]);
+        if (! $this->cambiarDesdeConfirmada($reserva, 'no_presentado', ['activa' => null])) {
+            throw $this->yaNoEstaConfirmada('marcarse como no presentada');
+        }
+
+        return $this->recargar($reserva);
     }
 
     private function verificarVentana(Turno $turno, CarbonImmutable $date): void
@@ -137,20 +174,50 @@ class ReservationService
     private function exigirConfirmada(Reserva $reserva, string $accion): void
     {
         if ($reserva->estado->codigo !== 'confirmada') {
-            throw new DomainException("Solo una reserva confirmada puede {$accion}.");
+            throw $this->yaNoEstaConfirmada($accion);
+        }
+    }
+
+    private function yaNoEstaConfirmada(string $accion): DomainException
+    {
+        return new DomainException("Solo una reserva confirmada puede {$accion}.");
+    }
+
+    private function exigirTurnoEnCurso(Reserva $reserva): void
+    {
+        $ahora = CarbonImmutable::now();
+
+        if ($reserva->fecha_reserva->toDateString() !== $ahora->toDateString()) {
+            throw new DomainException('Solo se puede marcar «no se presentó» una reserva de hoy.');
+        }
+
+        if ($ahora->lessThan($this->inicioDelTurno($reserva->turno, $reserva->fecha_reserva->toImmutable()))) {
+            throw new DomainException('Solo se puede marcar «no se presentó» cuando el turno ya empezó.');
         }
     }
 
     /**
-     * Cambia el estado y los demás campos en UN solo UPDATE, para que la reserva
-     * nunca quede, por ejemplo, «cancelada» pero todavía bloqueando la mesa.
+     * Cambia el estado y los demás campos en UN solo UPDATE (para que la reserva nunca quede, por
+     * ejemplo, «cancelada» pero todavía bloqueando la mesa) y SOLO si en la base sigue «confirmada».
+     *
+     * Esa condición evita la carrera: si dos personas actúan a la vez con la pantalla abierta, el
+     * segundo UPDATE no encuentra ninguna fila confirmada y no escribe nada. Sin la condición, el
+     * último en escribir podía dejar «sentada» con `activa = NULL`: mesa libre con gente sentada.
      *
      * @param  array<string, mixed>  $cambios
+     * @return bool `true` si se cambió la reserva, `false` si ya no estaba confirmada
      */
-    private function cambiarEstado(Reserva $reserva, string $codigo, array $cambios): Reserva
+    private function cambiarDesdeConfirmada(Reserva $reserva, string $codigo, array $cambios): bool
     {
-        $reserva->update(['estado_id' => $this->estadoId($codigo)] + $cambios);
+        $filas = Reserva::whereKey($reserva->getKey())
+            ->where('estado_id', $this->estadoId('confirmada'))
+            ->update(['estado_id' => $this->estadoId($codigo)] + $cambios);
 
+        return $filas === 1;
+    }
+
+    private function recargar(Reserva $reserva): Reserva
+    {
         return $reserva->refresh()->load('estado');
     }
 
@@ -159,9 +226,10 @@ class ReservationService
         return EstadoReserva::where('codigo', $codigo)->firstOrFail()->id;
     }
 
-    private function esChoqueDeReserva(QueryException $e): bool
+    /** ¿El error es un «valor duplicado» (1062) de ese índice único en particular? */
+    private function violaElIndice(QueryException $e, string $indice): bool
     {
         return ($e->errorInfo[1] ?? null) === 1062
-            && str_contains($e->getMessage(), self::INDICE_SIN_CHOQUES);
+            && str_contains($e->getMessage(), $indice);
     }
 }

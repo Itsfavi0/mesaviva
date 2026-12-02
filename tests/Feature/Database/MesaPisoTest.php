@@ -43,20 +43,30 @@ it('accepts the rectangular shape and still rejects other shapes', function () {
     expect(fn () => ($this->insertarMesa)(['numero' => 20, 'forma' => 'ovalada']))->toThrow(QueryException::class);
 });
 
-it('replaces the zones of the old design when seeding', function () {
+// La limpieza de las zonas del diseño anterior es una migración (corre una sola vez en cada base),
+// no parte del seeder: así volver a sembrar nunca borra una zona que el administrador cree después.
+it('removes the zones of the old design once, through a migration', function () {
     DB::table('zonas')->insert([['nombre' => 'interior'], ['nombre' => 'terraza']]);
 
-    $this->seed(ZonaSeeder::class);
+    (require database_path('migrations/2026_12_02_130000_remove_old_zonas.php'))->up();
 
     expect(DB::table('zonas')->orderBy('id')->pluck('nombre')->all())
         ->toBe(['Salón', 'Ventanal', 'Barra', 'Mezzanine', 'Salón privado']);
 });
 
-it('keeps an old zone that still has tables', function () {
+it('keeps an old zone that still has tables when the migration runs', function () {
     $idViejo = DB::table('zonas')->insertGetId(['nombre' => 'ventana']);
     ($this->insertarMesa)(['zona_id' => $idViejo]);
 
-    $this->seed(ZonaSeeder::class);
+    (require database_path('migrations/2026_12_02_130000_remove_old_zonas.php'))->up();
 
     expect(DB::table('zonas')->where('nombre', 'ventana')->exists())->toBeTrue();
+});
+
+it('does not delete a zone created later when the seeder runs again', function () {
+    DB::table('zonas')->insert(['nombre' => 'Terraza']);
+
+    $this->seed(ZonaSeeder::class);
+
+    expect(DB::table('zonas')->where('nombre', 'Terraza')->exists())->toBeTrue();
 });

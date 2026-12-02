@@ -69,7 +69,24 @@ Cosas que enseña:
 3. **`down()` en el orden inverso:** primero se quita la restricción y después la columna, porque MySQL no deja borrar una columna que una restricción usa. Y las mesas `rectangular` pasan a `cuadrada` antes de volver a la restricción vieja, o esta fallaría.
 4. **Por qué el piso es una columna y no parte de la zona:** «Ventanal» existe en los dos pisos. Con el piso aparte se puede filtrar y dibujar cada piso. Lo que **no** cambia: reservas, índice único y turnos, porque una mesa se reserva igual esté en el piso que esté.
 
-**Un seeder que usa `insertOrIgnore` agrega, pero no borra.** Al cambiar las zonas (interior, terraza y ventana pasaron a Salón, Ventanal, Barra, Mezzanine y Salón privado), una base ya existente habría quedado con las 8. Por eso `ZonaSeeder` también retira las zonas viejas, pero solo las que ninguna mesa use (`whereNotIn('id', mesas.zona_id)`), así no rompe una clave foránea. Después de esta migración se corre `php artisan migrate --seed`.
+### Un segundo índice único: un cliente, una reserva por turno
+
+`reservas` tiene ahora dos índices únicos con la misma idea (`activa` vale 1 o `NULL`):
+
+| Índice | Garantiza |
+| --- | --- |
+| `reservas_sin_choques_unique` (mesa, fecha, turno, activa) | Una mesa, una reserva viva por turno |
+| `reservas_un_cliente_por_turno_unique` (user, fecha, turno, activa) | Un cliente, una reserva viva por turno |
+
+Cuando una base de datos tiene varios índices únicos, el error 1062 dice cuál se rompió, y así `ReservationService` sabe si lanzar `TableAlreadyBooked` o `UserAlreadyBooked`.
+
+Un detalle de MySQL que apareció al escribir el `down()`: como el índice nuevo empieza por `user_id`, MySQL dejó de usar el índice propio de la clave foránea y usa este. Por eso borrarlo directamente falla («needed in a foreign key constraint»), y el `down()` primero crea un índice normal sobre `user_id` y después quita el único. Es un ejemplo de por qué conviene probar el `migrate:rollback`.
+
+### Datos que cambian: migración o seeder
+
+La limpieza de las zonas viejas (interior, terraza y ventana) está en una **migración** (`remove_old_zonas`) y no en el seeder. Una migración corre **una sola vez en cada base**; un seeder puede correr cuantas veces se quiera. Si la limpieza estuviera en el seeder, volver a sembrar borraría una zona «Terraza» que el administrador creara después (la base ignora mayúsculas y tildes al comparar). Regla práctica: el seeder agrega datos iniciales; lo que corrige datos viejos una vez va en una migración.
+
+**Un seeder que usa `insertOrIgnore` agrega, pero no borra.** Al cambiar las zonas (interior, terraza y ventana pasaron a Salón, Ventanal, Barra, Mezzanine y Salón privado), una base ya existente habría quedado con las 8. Por eso la migración `remove_old_zonas` retira las zonas viejas, pero solo las que ninguna mesa use (`whereNotIn('id', mesas.zona_id)`), así no rompe una clave foránea. Después se corre `php artisan migrate --seed`: la migración limpia y el seeder agrega las nuevas.
 
 ### ¿Por qué tantas restricciones en la base y no solo en PHP?
 

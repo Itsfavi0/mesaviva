@@ -60,16 +60,21 @@
 
                                     @if ($mesa['reserva']['estado'] === 'confirmada')
                                         <div class="flex flex-wrap gap-2 pt-1">
-                                            <form method="POST" action="{{ route('reservas.sentar', $mesa['reserva']['id']) }}">
+                                            {{-- El botón se desactiva al enviar: un doble clic no repite la acción. --}}
+                                            <form method="POST" action="{{ route('reservas.sentar', $mesa['reserva']['id']) }}"
+                                                  x-data="{ enviando: false }" x-on:submit="enviando = true">
                                                 @csrf
                                                 @method('PATCH')
-                                                <x-primary-button>Sentar</x-primary-button>
+                                                <x-primary-button x-bind:disabled="enviando">Sentar</x-primary-button>
                                             </form>
-                                            <form method="POST" action="{{ route('reservas.no-presentado', $mesa['reserva']['id']) }}">
-                                                @csrf
-                                                @method('PATCH')
-                                                <x-secondary-button type="submit">No se presentó</x-secondary-button>
-                                            </form>
+                                            @if ($turnoIniciado)
+                                                <form method="POST" action="{{ route('reservas.no-presentado', $mesa['reserva']['id']) }}"
+                                                      x-data="{ enviando: false }" x-on:submit="enviando = true">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <x-secondary-button type="submit" x-bind:disabled="enviando">No se presentó</x-secondary-button>
+                                                </form>
+                                            @endif
                                         </div>
                                     @endif
                                 @endif

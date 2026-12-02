@@ -137,6 +137,12 @@ it('requires login', function () {
         ->assertUnauthorized();
 });
 
+it('returns 422 for an inactive shift', function () {
+    $inactivo = Turno::factory()->create(['activo' => false]);
+
+    ($this->consultar)(['turno_id' => $inactivo->id])->assertUnprocessable()->assertJsonValidationErrors('turno_id');
+});
+
 it('returns 422 when the query is invalid', function () {
     ($this->consultar)(['fecha' => 'ayer'])->assertUnprocessable()->assertJsonValidationErrors('fecha');
     ($this->consultar)(['turno_id' => 999999])->assertUnprocessable()->assertJsonValidationErrors('turno_id');
