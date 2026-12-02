@@ -31,6 +31,7 @@ Route::middleware('auth')->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::get('/reservas/disponibilidad', AvailabilityController::class)->name('reservas.disponibilidad');
+    Route::get('/reservar', [ReservationController::class, 'create'])->name('reservar');
     Route::get('/mis-reservas', [ReservationController::class, 'index'])->name('reservas.index');
     Route::post('/reservas', [ReservationController::class, 'store'])
         ->middleware('throttle:reservas')

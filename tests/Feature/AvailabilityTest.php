@@ -55,17 +55,18 @@ it('returns the four states for a slot', function () {
     ]);
 });
 
-it('returns JSON with the keys id, numero, zona, piso, capacidad, pos_x, pos_z, estado', function () {
-    $mesa = ($this->mesa)(1, 4, ['pos_x' => 3.5, 'pos_z' => 7.25, 'piso' => 2]);
+it('returns JSON with the keys id, numero, zona, piso, capacidad, forma, pos_x, pos_z, estado', function () {
+    $mesa = ($this->mesa)(1, 4, ['pos_x' => 3.5, 'pos_z' => 7.25, 'piso' => 2, 'forma' => 'rectangular']);
 
     $datos = ($this->consultar)()->assertOk()->json();
 
     expect($datos)->toHaveCount(1)
-        ->and(array_keys($datos[0]))->toBe(['id', 'numero', 'zona', 'piso', 'capacidad', 'pos_x', 'pos_z', 'estado'])
+        ->and(array_keys($datos[0]))->toBe(['id', 'numero', 'zona', 'piso', 'capacidad', 'forma', 'pos_x', 'pos_z', 'estado'])
         ->and($datos[0]['id'])->toBe($mesa->id)
         ->and($datos[0]['zona'])->toBe($mesa->zona->nombre)
         ->and($datos[0]['piso'])->toBe(2)
         ->and($datos[0]['capacidad'])->toBe(4)
+        ->and($datos[0]['forma'])->toBe('rectangular')
         ->and($datos[0]['pos_x'])->toBe(3.5)
         ->and($datos[0]['pos_z'])->toBe(7.25);
 });
@@ -148,4 +149,19 @@ it('returns 422 when the query is invalid', function () {
     ($this->consultar)(['turno_id' => 999999])->assertUnprocessable()->assertJsonValidationErrors('turno_id');
     ($this->consultar)(['personas' => 0])->assertUnprocessable()->assertJsonValidationErrors('personas');
     ($this->consultar)(['personas' => 9])->assertUnprocessable()->assertJsonValidationErrors('personas');
+});
+
+it('rejects a day the restaurant is closed, so the map never paints free tables for it', function () {
+    // 2027-01-11 es lunes (dia_semana = 1).
+    App\Models\DiaAtencion::where('dia_semana', 1)->update(['abierto' => false]);
+    ($this->mesa)(1);
+
+    ($this->consultar)()
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('fecha')
+        ->assertJsonPath('errors.fecha.0', 'El restaurante no atiende ese día.');
+
+    // Otro día de la semana sigue funcionando.
+    App\Models\DiaAtencion::where('dia_semana', 2)->update(['abierto' => true]);
+    ($this->consultar)(['fecha' => '2027-01-12'])->assertOk();
 });

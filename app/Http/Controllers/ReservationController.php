@@ -9,6 +9,7 @@ use App\Exceptions\Reservation\RestaurantClosed;
 use App\Exceptions\Reservation\TableAlreadyBooked;
 use App\Exceptions\Reservation\UserAlreadyBooked;
 use App\Http\Requests\StoreReservationRequest;
+use App\Models\DiaAtencion;
 use App\Models\Mesa;
 use App\Models\Reserva;
 use App\Models\Turno;
@@ -38,6 +39,38 @@ class ReservationController extends Controller
             ->get();
 
         return view('reservas.index', ['reservas' => $reservas]);
+    }
+
+    /**
+     * La página de reservar. Todo lo que el plano necesita saber al abrirse viaja en un solo
+     * objeto JSON (`data-config`): el salón, los turnos, los días abiertos y la ventana de fechas.
+     * Las mesas y su estado no van aquí: las pide el JavaScript a /reservas/disponibilidad.
+     */
+    public function create(): View
+    {
+        $hoy = CarbonImmutable::now();
+
+        return view('reservas.create', ['configuracion' => [
+            'salon' => config('salon'),
+            'turnos' => Turno::where('activo', true)->orderBy('hora_inicio')->get()->map(fn (Turno $turno) => [
+                'id' => $turno->id,
+                'nombre' => $turno->nombre,
+                'inicio' => substr($turno->hora_inicio, 0, 5),
+                'fin' => substr($turno->hora_fin, 0, 5),
+            ])->values(),
+            // 0 = domingo ... 6 = sábado, igual que `getDay()` de JavaScript.
+            'dias_abiertos' => DiaAtencion::where('abierto', true)->orderBy('dia_semana')->pluck('dia_semana')->values(),
+            'fecha_minima' => $hoy->toDateString(),
+            'fecha_maxima' => $hoy->addDays(ReservationService::DIAS_MAXIMOS_ADELANTE)->toDateString(),
+            // Con la hora del servidor la página sabe qué turnos de hoy ya empezaron (el servidor lo vuelve a comprobar).
+            'hora_actual' => $hoy->format('H:i'),
+            // Rutas relativas: el navegador las pide al mismo sitio desde el que abrió la página.
+            'urls' => [
+                'disponibilidad' => route('reservas.disponibilidad', absolute: false),
+                'reservar' => route('reservas.store', absolute: false),
+                'mis_reservas' => route('reservas.index', absolute: false),
+            ],
+        ]]);
     }
 
     public function store(StoreReservationRequest $request): JsonResponse

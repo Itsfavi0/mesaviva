@@ -1,0 +1,48 @@
+<?php
+
+/*
+|--------------------------------------------------------------------------
+| El salón: tamaño, pisos y escalera
+|--------------------------------------------------------------------------
+|
+| Todo en metros, con el origen en la esquina superior izquierda del salón:
+| x crece hacia la derecha y z hacia abajo (la entrada queda abajo). Es la misma
+| convención de las columnas `mesas.pos_x` y `mesas.pos_z`.
+|
+| Este archivo lo leen el plano 2D (T14) y el mapa 3D (T18), así los dos dibujan
+| el mismo salón. Las paredes y la escalera NO están en la base de datos: lo que
+| el administrador mueve desde el panel son las mesas, no el edificio.
+|
+| `MesaRequest` también lo usa: una mesa no puede quedar fuera de estas medidas.
+|
+*/
+
+return [
+
+    // Ancho (eje x) y fondo (eje z) del salón.
+    'ancho' => 26,
+    'fondo' => 18,
+
+    // Cada piso tiene un nombre y una escalera (un rectángulo). La escalera une los dos pisos,
+    // por eso queda en el mismo sitio en ambos.
+    'pisos' => [
+        1 => [
+            'nombre' => 'Salón principal',
+            'escalera' => ['x' => 24.0, 'z' => 10.5, 'ancho' => 1.8, 'largo' => 6.0, 'etiqueta' => 'Sube al piso 2'],
+        ],
+        2 => [
+            'nombre' => 'Mezzanine y salón privado',
+            'escalera' => ['x' => 24.0, 'z' => 10.5, 'ancho' => 1.8, 'largo' => 6.0, 'etiqueta' => 'Baja al piso 1'],
+        ],
+    ],
+
+    // Tamaño base de cada mesa según su capacidad (diámetro si es redonda, lado si es cuadrada).
+    // La rectangular mide ese valor multiplicado por `largo` de un lado y por `ancho` del otro.
+    'proporcion_rectangular' => ['largo' => 1.5, 'ancho' => 0.7],
+
+    'tamano_mesa' => [
+        1 => 0.8, 2 => 0.9, 3 => 1.1, 4 => 1.3,
+        5 => 1.5, 6 => 1.7, 7 => 1.9, 8 => 2.1,
+    ],
+
+];

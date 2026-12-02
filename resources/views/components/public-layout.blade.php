@@ -25,6 +25,7 @@
                         <a href="{{ route('menu') }}" class="text-gray-900">Carta</a>
 
                         @auth
+                            <a href="{{ route('reservar') }}" class="text-gray-600 hover:text-gray-900">Reservar</a>
                             <a href="{{ route('reservas.index') }}" class="text-gray-600 hover:text-gray-900">Mis reservas</a>
                         @else
                             <a href="{{ route('login') }}" class="text-gray-600 hover:text-gray-900">Iniciar sesión</a>

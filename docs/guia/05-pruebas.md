@@ -65,6 +65,10 @@ Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pa
 - **Las reglas se prueban también de punta a punta:** cerrar un día desde el panel y comprobar que `ReservationService::book` lanza `RestaurantClosed` demuestra que las dos mitades están conectadas.
 - **`assertSoftDeleted($modelo)`** comprueba que la fila sigue en la tabla pero con `deleted_at`.
 - **Un seeder con datos propios cambia las demás pruebas:** al agregar `MenuSeeder` al `DatabaseSeeder`, `$this->seed()` empezó a cargar 10 platos y algunas pruebas esperaban un menú vacío. Las pruebas del menú siembran solo lo que necesitan (`$this->seed(AlergenoSeeder::class)`).
+- **Probar lo que se le entrega a JavaScript:** la página mete su configuración en `data-config="..."` (JSON). La prueba la saca con `preg_match`, la decodifica (`html_entity_decode` + `json_decode`) y comprueba el contenido: turnos activos, días abiertos, fechas. Así se prueba el servidor sin abrir un navegador.
+- **`config(['salon.ancho' => 30])` dentro de una prueba** cambia la configuración solo durante esa prueba; sirve para demostrar que un valor sale del archivo y no está escrito a mano.
+- **Probar el borde de un límite:** `26` se acepta y `26.01` se rechaza (el salón mide 26 m). Probar justo en el borde y justo después atrapa los errores de «menor» contra «menor o igual».
+- **Lo que no se prueba con Pest se mira a mano:** el dibujo del plano es JavaScript y no tiene prueba automática. Se verificó en el navegador (dibujo, elegir mesa, reservar, errores) y se anotó qué se vio.
 - **Datasets con `->with([...])`**: ejecutan la misma prueba con varios datos (`'mesa de 4' => [4, 3]`) y cada caso aparece por separado, con nombre, en el resultado.
 - **Mensaje en una expectativa:** `expect(...)->toBeTrue('mensaje')` muestra ese texto si falla, útil en bucles.
 - **Ayudantes dentro de `beforeEach`**: se guardan como funciones en `$this` (`$this->mesa = fn (...) => ...`) y se llaman `($this->mesa)(1)`. Así no se declaran funciones globales que puedan chocar con otro archivo de pruebas.
@@ -89,6 +93,7 @@ Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pa
 | `tests/Feature/UserRoleTest.php` | `tieneRol()` y `esAdministrador()` |
 | `tests/Feature/Admin/PlatoTest.php` | Crear, editar y quitar platos, categorías, fotos, alérgenos y permisos del administrador |
 | `tests/Feature/Database/MenuSeederTest.php` | El menú de demostración y que sus fotos sean WebP reales |
+| `tests/Feature/ReservePageTest.php` | La página de reservar: la ficha que recibe JavaScript (turnos, días abiertos, ventana de fechas) y el archivo `config/salon.php` |
 | `tests/Feature/StaffTablesTest.php` | Mesas de hoy, turno por defecto, sentar, no presentado y permisos del personal |
 | `tests/Feature/ProfileTest.php` | Perfil y eliminar cuenta |
 

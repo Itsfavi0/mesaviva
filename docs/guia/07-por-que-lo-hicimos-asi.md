@@ -49,6 +49,9 @@ Las decisiones del proyecto y sus razones. Para la defensa: «¿por qué esto y 
 | **Permisos en el servidor** (middleware `role`) | Ocultar un botón no protege nada. |
 | **Tres roles** (`cliente`, `personal`, `administrador`) | Los tres papeles reales de un restaurante con reserva; el administrador accede a todo. |
 | **Primero plano 2D (SVG), después 3D** | El 2D garantiza que el producto funcione; el 3D se construye encima sin riesgo. |
+| **Medidas del salón en `config/salon.php`, no en la base** | Paredes y escalera no las cambia el administrador; un archivo lo comparten el plano 2D y el mapa 3D, y se versiona en Git. |
+| **Plano SVG sin librerías, con JavaScript propio** | Son unas 400 líneas legibles y no hay que aprender un framework; el SVG se escala solo a cualquier pantalla. |
+| **Consultar cada 10 s en vez de tiempo real** | Basta para reservar mesas y evita montar WebSockets (Reverb) en un proyecto de dos semanas. |
 
 ## Forma de trabajar
 

@@ -17,7 +17,7 @@ class AvailabilityService
     /**
      * Mapa del cliente: cada mesa activa con su estado para un grupo de `$personas`.
      *
-     * @return Collection<int, array{id: int, numero: int, zona: string, piso: int, capacidad: int, pos_x: float, pos_z: float, estado: string}>
+     * @return Collection<int, array{id: int, numero: int, zona: string, piso: int, capacidad: int, forma: string, pos_x: float, pos_z: float, estado: string}>
      */
     public function forSlot(CarbonImmutable $date, Turno $turno, int $personas): Collection
     {
@@ -27,6 +27,7 @@ class AvailabilityService
             'zona' => $mesa->zona->nombre,
             'piso' => $mesa->piso,
             'capacidad' => $mesa->capacidad,
+            'forma' => $mesa->forma,
             'pos_x' => $mesa->pos_x,
             'pos_z' => $mesa->pos_z,
             // Si el grupo no encaja en la mesa (es más grande que su capacidad o más chico que su

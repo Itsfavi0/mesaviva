@@ -155,10 +155,8 @@ class ReservationService
 
     private function verificarDiaAbierto(CarbonImmutable $date): void
     {
-        $abierto = DiaAtencion::where('dia_semana', $date->dayOfWeek)->value('abierto');
-
         // Si el día no está configurado, se trata como cerrado.
-        if (! $abierto) {
+        if (! DiaAtencion::estaAbierto($date)) {
             throw new RestaurantClosed;
         }
     }

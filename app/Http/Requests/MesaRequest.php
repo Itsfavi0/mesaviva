@@ -34,8 +34,9 @@ class MesaRequest extends FormRequest
             'piso' => ['required', 'integer', 'in:1,2'],
             'capacidad' => ['required', 'integer', 'between:1,8'],
             // Metros desde la esquina superior izquierda del salón (x a la derecha, z hacia abajo).
-            'pos_x' => ['required', 'numeric', 'decimal:0,2', 'between:0,100'],
-            'pos_z' => ['required', 'numeric', 'decimal:0,2', 'between:0,100'],
+            // El límite es el tamaño del salón de config/salon.php: una mesa no puede quedar fuera del plano.
+            'pos_x' => ['required', 'numeric', 'decimal:0,2', 'between:0,'.config('salon.ancho')],
+            'pos_z' => ['required', 'numeric', 'decimal:0,2', 'between:0,'.config('salon.fondo')],
             'forma' => ['required', Rule::in(['redonda', 'cuadrada', 'rectangular'])],
             'activa' => ['boolean'],
         ];

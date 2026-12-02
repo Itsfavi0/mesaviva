@@ -30,12 +30,14 @@ Orden alfabético. Entre paréntesis, dónde se explica.
 | **`NULL`** | «Sin valor» en la base (03). |
 | **ORM** | Traductor entre tablas y objetos (Eloquent) (03). |
 | **Pest** | Herramienta para escribir pruebas legibles (05). |
+| **Polling (consulta periódica)** | La página pregunta al servidor cada cierto tiempo (aquí, cada 10 s) en vez de recibir avisos en vivo (04). |
 | **Relación** | Enlace entre modelos: `belongsTo`, `hasMany`, `belongsToMany` (03). |
 | **`RefreshDatabase`** | Deja la base de pruebas limpia entre pruebas (05). |
 | **Ruta** | Asociación entre una dirección (`/cocina`) y lo que se ejecuta (01). |
 | **Seeder** | Archivo que carga datos iniciales (03). |
 | **Servicio** | Clase con reglas de negocio, usada por los controladores (04). |
 | **Soft delete** | Borrado lógico: se marca `deleted_at`, no se elimina la fila (03). |
+| **SVG y `viewBox`** | Dibujo vectorial hecho con etiquetas. El `viewBox` fija sus unidades (aquí, metros) y el navegador lo escala a cualquier pantalla (04). |
 | **Tailwind** | Estilos con clases pequeñas en el HTML (01). |
 | **Vite** | Compilador del CSS y JS que recarga el navegador al guardar (01). |
 | **Vista** | La pantalla: una plantilla Blade (01). |

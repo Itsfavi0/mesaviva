@@ -17,7 +17,7 @@ mesaviva-app/
 │   └── View/Components/  clases de los layouts de Blade
 ├── bootstrap/            arranque de Laravel
 │   └── app.php           configura rutas y middleware (aquí vive el alias `role`)
-├── config/               configuración por temas (app, auth, database, mail...)
+├── config/               configuración por temas (app, auth, database, mail...); `salon.php` es nuestro: medidas del salón y escalera
 ├── database/
 │   ├── migrations/       crean y modifican las tablas
 │   ├── seeders/          cargan datos iniciales
@@ -28,7 +28,7 @@ mesaviva-app/
 │   ├── images/menu/      fotos de los platos (sí se suben a Git, ya convertidas a WebP)
 │   └── build/            CSS y JS compilados por Vite (no se sube a Git)
 ├── resources/
-│   ├── css/ y js/        código fuente del front-end (Tailwind, Alpine)
+│   ├── css/ y js/        código fuente del front-end (Tailwind, Alpine; `reserve-map-2d.js` dibuja el plano de reservar)
 │   └── views/            plantillas Blade (pantallas)
 ├── routes/
 │   ├── web.php           TODAS nuestras rutas

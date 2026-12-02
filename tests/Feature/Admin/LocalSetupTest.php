@@ -102,6 +102,19 @@ it('rejects invalid table data', function () {
     $this->post(route('admin.local.mesas.store'), ($this->datosMesa)(['pos_x' => 'lejos']))->assertSessionHasErrors('pos_x');
 });
 
+it('keeps every table inside the hall measured in config/salon.php', function () {
+    $this->actingAs($this->admin);
+
+    // El salón mide 26 x 18 m: justo en el borde se acepta; un centímetro más allá, no.
+    $this->post(route('admin.local.mesas.store'), ($this->datosMesa)(['pos_x' => '26', 'pos_z' => '18']))->assertSessionDoesntHaveErrors();
+    $this->post(route('admin.local.mesas.store'), ($this->datosMesa)(['numero' => 901, 'pos_x' => '26.01']))->assertSessionHasErrors('pos_x');
+    $this->post(route('admin.local.mesas.store'), ($this->datosMesa)(['numero' => 902, 'pos_z' => '18.01']))->assertSessionHasErrors('pos_z');
+
+    // Si el administrador agranda el salón en la configuración, el límite se mueve con él.
+    config(['salon.ancho' => 40]);
+    $this->post(route('admin.local.mesas.store'), ($this->datosMesa)(['numero' => 903, 'pos_x' => '39']))->assertSessionDoesntHaveErrors();
+});
+
 it('edits a table, moves it and changes its capacity', function () {
     $this->actingAs($this->admin)
         ->put(route('admin.local.mesas.update', $this->mesa), ($this->datosMesa)(['numero' => $this->mesa->numero, 'capacidad' => 8, 'pos_x' => '20']))

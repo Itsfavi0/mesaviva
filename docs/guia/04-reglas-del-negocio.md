@@ -256,6 +256,31 @@ El aviso dice cuántas son («tiene 2 reservas pendientes. Cancélalas antes»).
 
 Lo que **no** se valida: que dos turnos no se superpongan. Si se superponen, «Mesas de hoy» elige el primero que esté en curso.
 
+## La página de reservar y el plano 2D (T14)
+
+`GET /reservar` es la primera pantalla donde el cliente reserva de punta a punta: elige **fecha, turno y personas**, elige un **piso**, ve el plano del salón y toca una mesa libre.
+
+**Cómo se reparte el trabajo** (un ejemplo con una reserva de la mesa 9):
+
+1. `ReservationController::create` arma la página y le entrega a JavaScript una «ficha» (`data-config`): el tamaño del salón, los turnos activos, los días abiertos, la ventana de fechas y las rutas.
+2. `resources/js/reserve-map-2d.js` lee la ficha y pide a `GET /reservas/disponibilidad` el estado de cada mesa para esa fecha, turno y grupo. Repite la pregunta **cada 10 segundos** (y al volver a la pestaña), así el plano refleja lo que reservan otros.
+3. El cliente toca la mesa 9 → el panel muestra los datos → «Reservar esta mesa» envía `POST /reservas`.
+4. El servidor responde y el plano lo explica: 201 (reservada), 409 (otra persona se la llevó, o ya tienes una reserva en ese turno), 422 (regla rota: día cerrado, fuera de la ventana...), 429 (demasiados intentos).
+
+**Colores y estados:** verde = libre, ámbar = reservada, rojo = ocupada, gris = «no cabe tu grupo», azul = tu elección. Solo las verdes se pueden elegir. Cada mesa también dice su estado en texto (`<title>` y `aria-label`) para quien no distingue colores, y se puede elegir con el teclado (Tab y Enter).
+
+**`config/salon.php`:** el tamaño del salón (26 × 18 m), el nombre de cada piso, la posición de la escalera y el tamaño de las mesas **no están en la base de datos**. Son el edificio, no algo que el administrador cambie a diario. Lo que sí cambia (las mesas y su posición) vive en la tabla `mesas`. El mapa 3D (T18) leerá el mismo archivo para dibujar el mismo salón.
+
+**Reglas nuevas de este paso:**
+
+- **Un día cerrado se rechaza en la disponibilidad** con `422 «El restaurante no atiende ese día.»`. Antes el plano habría pintado todas las mesas libres y el error saldría recién al reservar. La pregunta «¿abre ese día?» vive ahora en `DiaAtencion::estaAbierto($fecha)`, y la usan la reserva y la disponibilidad (una sola regla en un solo lugar).
+- **Una mesa no puede quedar fuera del salón:** `pos_x` va de 0 a `config('salon.ancho')` y `pos_z` de 0 a `config('salon.fondo')`. Si algún día se agranda el salón, el límite se mueve solo.
+- **El JSON de disponibilidad trae la `forma`** de cada mesa (redonda, cuadrada o rectangular), porque el plano la dibuja distinta.
+- **Los turnos de hoy que ya empezaron** salen desactivados en el selector (la página recibe la hora del servidor). El servidor igual lo vuelve a comprobar: lo de la pantalla es comodidad, no seguridad.
+- **Un solo clic cuenta:** el botón se desactiva mientras se envía la reserva, así un doble clic no la repite.
+
+**Qué se aprendió en el navegador:** el SVG está dibujado en **metros** (`viewBox="0 0 26 18"`), así que cualquier medida «en píxeles» se escala unas 28 veces. El contorno de foco que el navegador pone a un elemento enfocado (`outline: auto 4.8px`) se convirtió en una mancha negra que tapaba la mesa. Se le quitó el contorno y se dibujó un foco propio con CSS (`:focus-visible`). En el celular el plano conserva su tamaño (`min-w-[720px]`) y se desliza hacia los lados: así las mesas siguen siendo fáciles de tocar.
+
 ## Reglas que ya están decididas (de la revisión de código)
 
 - Borrar una cuenta que tiene reservas no se permite: se muestra un aviso (las reservas son historial de pagos y reportes).
