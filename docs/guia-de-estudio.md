@@ -40,7 +40,7 @@ php artisan serve              # http://localhost:8000
 npm run dev                    # en otra terminal; compila CSS y JS
 ```
 
-> Nota: `.env.example` todavía trae valores de SQLite y `APP_NAME=Laravel`; hay que cambiarlos a mano como arriba (o corregir la plantilla en una tarea).
+> `.env.example` ya trae MySQL, `APP_NAME=MesaViva`, zona horaria de Lima e idioma español; solo falta poner tu contraseña de MySQL en `DB_PASSWORD`.
 
 ---
 
