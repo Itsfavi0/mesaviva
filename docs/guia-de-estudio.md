@@ -198,6 +198,31 @@ it('rejects a second active reservation ...', function () {
 
 ---
 
+## 8c. El servicio de reservas (T7)
+
+**¿Qué es un servicio?** Una clase que concentra las *reglas de negocio* («¿se puede reservar esto?»). Los controladores (T9) solo reciben la petición y llaman al servicio; así las reglas viven en un solo lugar y se prueban sin pantallas.
+
+`app/Services/ReservationService.php` tiene cuatro métodos:
+
+| Método | Qué hace |
+| --- | --- |
+| `book(...)` | Valida ventana de fechas, día abierto y personas; crea la reserva `confirmada` con `activa = 1` |
+| `cancel(...)` | Solo el dueño o un administrador; con 2 horas de margen (el administrador sin margen); deja `activa = null` |
+| `seat(...)` | Pasa a `sentada` y guarda `hora_llegada` |
+| `markNoShow(...)` | Pasa a `no_presentado` y deja `activa = null` |
+
+**Excepciones propias** (`app/Exceptions/Reservation/`): en vez de devolver `false`, cada regla rota lanza una excepción con nombre y un mensaje en español: `TableAlreadyBooked`, `InvalidPartySize`, `RestaurantClosed`, `OutsideBookingWindow`, `CancellationTooLate`. Así el controlador puede mostrar el mensaje exacto.
+
+**Cosas que conviene entender (y que se preguntan en la defensa):**
+
+1. **La base decide el choque, no PHP.** `book` *intenta* insertar; si el índice único rechaza, lo traducimos a `TableAlreadyBooked`. Comprobar antes con un `if` no bastaría: dos personas podrían reservar a la vez y las dos pasarían el `if`.
+2. **Solo se traduce el error 1062 de nuestro índice** (`reservas_sin_choques_unique`). Cualquier otro error de la base (clave foránea, `CHECK`) se relanza para no disfrazarlo de «mesa ocupada». Hay una prueba que lo comprueba.
+3. **Un solo `UPDATE` al cambiar de estado.** `estado_id` y `activa` cambian juntos; si fueran dos pasos, una caída entre ambos dejaría una reserva «cancelada» bloqueando la mesa.
+4. **El tiempo en las pruebas:** `$this->travelTo(...)` «viaja» a otra fecha y hora, y así se prueban reglas como «2 horas antes» sin esperar.
+5. **Mensaje por defecto de una excepción:** se define como valor por defecto del constructor (`string $message = '...'`). Con `protected $message` y `new Excepcion(previous: $e)` el mensaje salía vacío; lo detectó una prueba.
+
+---
+
 ## 9. Flujo de trabajo del equipo
 
 1. Se toma **una tarjeta de Trello** (T1 a T24 son del plan; R1 a R4 son de Renzo).

@@ -1,0 +1,203 @@
+<?php
+
+use App\Exceptions\Reservation\CancellationTooLate;
+use App\Exceptions\Reservation\InvalidPartySize;
+use App\Exceptions\Reservation\OutsideBookingWindow;
+use App\Exceptions\Reservation\RestaurantClosed;
+use App\Exceptions\Reservation\TableAlreadyBooked;
+use App\Models\DiaAtencion;
+use App\Models\Mesa;
+use App\Models\Reserva;
+use App\Models\Turno;
+use App\Models\User;
+use App\Services\ReservationService;
+use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\QueryException;
+
+// «Hoy» de todas las pruebas: domingo 10 de enero de 2027, 12:00 (hora de Lima).
+// Los turnos se leen de la base, así las pruebas no dependen de las horas definitivas.
+beforeEach(function () {
+    $this->seed();
+
+    $this->travelTo(CarbonImmutable::parse('2027-01-10 12:00', 'America/Lima'));
+
+    $this->service = new ReservationService;
+    $this->turno = Turno::orderBy('hora_inicio')->first();
+    $this->mesa = Mesa::factory()->create(['capacidad' => 4]);
+    $this->cliente = User::factory()->cliente()->create();
+    $this->manana = CarbonImmutable::parse('2027-01-11', 'America/Lima');
+});
+
+it('books a free table', function () {
+    $reserva = $this->service->book($this->cliente, $this->mesa, $this->turno, $this->manana, 2);
+
+    expect($reserva->exists)->toBeTrue()
+        ->and($reserva->estado->codigo)->toBe('confirmada')
+        ->and($reserva->activa)->toBe(1)
+        ->and($reserva->personas)->toBe(2)
+        ->and($reserva->user_id)->toBe($this->cliente->id)
+        ->and($reserva->fecha_reserva->toDateString())->toBe('2027-01-11');
+});
+
+it('throws TableAlreadyBooked on the second booking of the same slot', function () {
+    $this->service->book($this->cliente, $this->mesa, $this->turno, $this->manana, 2);
+    $otro = User::factory()->cliente()->create();
+
+    expect(fn () => $this->service->book($otro, $this->mesa, $this->turno, $this->manana, 2))
+        ->toThrow(TableAlreadyBooked::class, 'ya está reservada');
+
+    expect(Reserva::count())->toBe(1);
+});
+
+it('frees the slot after cancel', function () {
+    $reserva = $this->service->book($this->cliente, $this->mesa, $this->turno, $this->manana, 2);
+
+    $cancelada = $this->service->cancel($reserva, $this->cliente);
+
+    expect($cancelada->estado->codigo)->toBe('cancelada')
+        ->and($cancelada->activa)->toBeNull();
+
+    $otro = User::factory()->cliente()->create();
+    $nueva = $this->service->book($otro, $this->mesa, $this->turno, $this->manana, 2);
+
+    expect($nueva->exists)->toBeTrue();
+});
+
+it('cancels at least 2 hours before the shift, otherwise throws CancellationTooLate', function () {
+    $hoy = CarbonImmutable::parse('2027-01-10', 'America/Lima');
+    $inicio = CarbonImmutable::parse('2027-01-10 '.$this->turno->hora_inicio, 'America/Lima');
+
+    $reserva = $this->service->book($this->cliente, $this->mesa, $this->turno, $hoy, 2);
+
+    $this->travelTo($inicio->subHours(2)->subMinute());
+    $dentroDelMargen = $this->service->cancel($reserva, $this->cliente);
+    expect($dentroDelMargen->estado->codigo)->toBe('cancelada');
+
+    $otraMesa = Mesa::factory()->create(['capacidad' => 4]);
+    $this->travelTo(CarbonImmutable::parse('2027-01-10 12:00', 'America/Lima'));
+    $segunda = $this->service->book($this->cliente, $otraMesa, $this->turno, $hoy, 2);
+
+    $this->travelTo($inicio->subHours(2)->addMinute());
+    expect(fn () => $this->service->cancel($segunda, $this->cliente))
+        ->toThrow(CancellationTooLate::class);
+    expect($segunda->fresh()->activa)->toBe(1);
+});
+
+it('seat sets hora_llegada and status sentada', function () {
+    $reserva = $this->service->book($this->cliente, $this->mesa, $this->turno, $this->manana, 2);
+
+    $sentada = $this->service->seat($reserva);
+
+    expect($sentada->estado->codigo)->toBe('sentada')
+        ->and($sentada->hora_llegada)->not->toBeNull()
+        ->and($sentada->hora_llegada->equalTo(now()))->toBeTrue()
+        ->and($sentada->activa)->toBe(1);
+});
+
+it('rejects a shift that already started today or a past date', function () {
+    $hoy = CarbonImmutable::parse('2027-01-10', 'America/Lima');
+    $ayer = CarbonImmutable::parse('2027-01-09', 'America/Lima');
+    $inicio = CarbonImmutable::parse('2027-01-10 '.$this->turno->hora_inicio, 'America/Lima');
+
+    $this->travelTo($inicio->addMinute());
+    expect(fn () => $this->service->book($this->cliente, $this->mesa, $this->turno, $hoy, 2))
+        ->toThrow(OutsideBookingWindow::class);
+
+    expect(fn () => $this->service->book($this->cliente, $this->mesa, $this->turno, $ayer, 2))
+        ->toThrow(OutsideBookingWindow::class);
+
+    expect(Reserva::count())->toBe(0);
+});
+
+it('rejects a date more than 30 days ahead but accepts day 30', function () {
+    $dia30 = CarbonImmutable::parse('2027-02-09', 'America/Lima');
+    $dia31 = CarbonImmutable::parse('2027-02-10', 'America/Lima');
+
+    expect($this->service->book($this->cliente, $this->mesa, $this->turno, $dia30, 2)->exists)->toBeTrue();
+
+    expect(fn () => $this->service->book($this->cliente, $this->mesa, $this->turno, $dia31, 2))
+        ->toThrow(OutsideBookingWindow::class);
+});
+
+it('rejects a closed business day', function () {
+    DiaAtencion::where('dia_semana', $this->manana->dayOfWeek)->update(['abierto' => false]);
+
+    expect(fn () => $this->service->book($this->cliente, $this->mesa, $this->turno, $this->manana, 2))
+        ->toThrow(RestaurantClosed::class);
+
+    expect(Reserva::count())->toBe(0);
+});
+
+it('rejects party size 0 or above the table capacity', function () {
+    expect(fn () => $this->service->book($this->cliente, $this->mesa, $this->turno, $this->manana, 0))
+        ->toThrow(InvalidPartySize::class);
+
+    expect(fn () => $this->service->book($this->cliente, $this->mesa, $this->turno, $this->manana, 5))
+        ->toThrow(InvalidPartySize::class);
+
+    expect($this->service->book($this->cliente, $this->mesa, $this->turno, $this->manana, 4)->personas)->toBe(4);
+});
+
+it('does not let another user cancel or cancel a seated reservation', function () {
+    $reserva = $this->service->book($this->cliente, $this->mesa, $this->turno, $this->manana, 2);
+    $intruso = User::factory()->cliente()->create();
+
+    expect(fn () => $this->service->cancel($reserva, $intruso))
+        ->toThrow(AuthorizationException::class);
+    expect($reserva->fresh()->activa)->toBe(1);
+
+    $this->service->seat($reserva);
+
+    expect(fn () => $this->service->cancel($reserva->fresh(), $this->cliente))
+        ->toThrow(CancellationTooLate::class);
+    expect($reserva->fresh()->estado->codigo)->toBe('sentada');
+});
+
+it('lets an administrador cancel any reservation even inside the 2 hour margin', function () {
+    $hoy = CarbonImmutable::parse('2027-01-10', 'America/Lima');
+    $inicio = CarbonImmutable::parse('2027-01-10 '.$this->turno->hora_inicio, 'America/Lima');
+    $admin = User::factory()->administrador()->create();
+
+    $reserva = $this->service->book($this->cliente, $this->mesa, $this->turno, $hoy, 2);
+    $this->travelTo($inicio->subMinutes(30));
+
+    $cancelada = $this->service->cancel($reserva, $admin);
+
+    expect($cancelada->estado->codigo)->toBe('cancelada')
+        ->and($cancelada->activa)->toBeNull();
+});
+
+it('marks a no show and frees the slot', function () {
+    $reserva = $this->service->book($this->cliente, $this->mesa, $this->turno, $this->manana, 2);
+
+    $ausente = $this->service->markNoShow($reserva);
+
+    expect($ausente->estado->codigo)->toBe('no_presentado')
+        ->and($ausente->activa)->toBeNull();
+
+    $otro = User::factory()->cliente()->create();
+    expect($this->service->book($otro, $this->mesa, $this->turno, $this->manana, 2)->exists)->toBeTrue();
+});
+
+it('only seats or marks as no show a confirmed reservation', function () {
+    $reserva = $this->service->book($this->cliente, $this->mesa, $this->turno, $this->manana, 2);
+    $this->service->cancel($reserva, $this->cliente);
+
+    expect(fn () => $this->service->seat($reserva->fresh()))->toThrow(DomainException::class);
+
+    $otra = $this->service->book($this->cliente, $this->mesa, $this->turno, $this->manana, 2);
+    $this->service->seat($otra);
+
+    expect(fn () => $this->service->markNoShow($otra->fresh()))->toThrow(DomainException::class);
+    expect($otra->fresh()->estado->codigo)->toBe('sentada')
+        ->and($otra->fresh()->activa)->toBe(1);
+});
+
+it('does not disguise other database errors as TableAlreadyBooked', function () {
+    // Una mesa que no existe en la base rompe la clave foránea (error 1452), no el índice único.
+    $mesaFantasma = Mesa::factory()->make(['id' => 999999, 'capacidad' => 4]);
+
+    expect(fn () => $this->service->book($this->cliente, $mesaFantasma, $this->turno, $this->manana, 2))
+        ->toThrow(QueryException::class);
+});
