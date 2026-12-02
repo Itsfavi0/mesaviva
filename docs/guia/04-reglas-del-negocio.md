@@ -299,6 +299,40 @@ Lo que **no** se valida: que dos turnos no se superpongan. Si se superponen, «M
 
 **Qué se aprendió en el navegador:** el SVG está dibujado en **metros** (`viewBox="0 0 26 18"`), así que cualquier medida «en píxeles» se escala unas 28 veces. El contorno de foco que el navegador pone a un elemento enfocado (`outline: auto 4.8px`) se convirtió en una mancha negra que tapaba la mesa. Se le quitó el contorno y se dibujó un foco propio con CSS (`:focus-visible`). En el celular el plano conserva su tamaño (`min-w-[720px]`) y se desliza hacia los lados: así las mesas siguen siendo fáciles de tocar.
 
+## Pedidos por rondas: `OrderService` (T15)
+
+Un **pedido es una ronda**: la mesa pide entradas, después los fondos, después el postre; cada tanda es un `Pedido` con sus líneas (`items_pedido`). Una reserva puede tener todas las rondas que haga falta. `OrderService` tiene dos métodos, igual que `ReservationService` tiene los suyos:
+
+```php
+place(Reserva $reserva, User $actor, array $items): Pedido   // crear una ronda
+advance(Pedido $pedido): Pedido                              // recibido → preparando → listo → entregado
+```
+
+**Quién puede pedir** (decidido por Favio el 2026-12-02):
+
+| Quien pide | Reserva `confirmada` | Reserva `sentada` | Cancelada, no se presentó o completada |
+| --- | --- | --- | --- |
+| Cliente dueño de la reserva | `ReservationNotSeated` | Sí | `ReservationClosed` |
+| Cliente que NO es el dueño | `AuthorizationException` | `AuthorizationException` | `ReservationClosed` |
+| Personal o administrador | Sí | Sí | `ReservationClosed` |
+
+La lógica está en `verificarQuienPuedePedir`. Ejemplo: Ana reserva la mesa 9. Mientras su reserva sigue «confirmada» (todavía no llegó), el mozo puede tomar el pedido de bebidas pero Ana, desde su celular, no. Cuando el mozo la sienta, Ana ya puede pedir ella misma.
+
+**Qué se valida en el pedido** (`InvalidOrder` y `DishNotAvailable`): al menos una línea; cantidad entre 1 y 20; nota de hasta 255 caracteres (es el largo de la columna: sin esta revisión, la base lanzaría un error genérico); plato que existe, no retirado de la carta (borrado lógico) y marcado como disponible. Los mensajes están en español y dicen el nombre del plato cuando se conoce.
+
+**Todo o nada.** `place` abre una transacción (`DB::transaction`): se crea el pedido y todas sus líneas, o nada. Si el plato 3 de la lista falla, no queda un pedido sin líneas ni con la mitad.
+
+**El precio se copia.** Cada línea guarda `precio_unitario` con el precio del plato **en ese momento**. Si el lomo sube de 58,50 a 70, los pedidos ya hechos siguen valiendo 58,50 y el ticket (T19) no cambia solo.
+
+**Dos protecciones contra carreras** (las mismas ideas del Hito 2):
+
+1. **`lockForUpdate` sobre la reserva.** Dentro de la transacción, `place` vuelve a leer la reserva y la **bloquea** hasta terminar. Si en ese instante alguien la cancela, `cancel()` (un `UPDATE`) espera a que termine el pedido; sin el bloqueo se podía crear un pedido en una reserva que acababa de cancelarse.
+2. **`UPDATE` condicionado en `advance`.** Dos pantallas de cocina tienen el mismo pedido en «recibido»; las dos pulsan «siguiente». La primera lo pasa a «preparando». La segunda ejecuta `UPDATE ... WHERE estado_id = <recibido>`, no encuentra ninguna fila y lanza `InvalidOrderTransition::yaCambio()`: no se salta un paso.
+
+**Solo hacia adelante.** `advance` recorre `SECUENCIA = ['recibido', 'preparando', 'listo', 'entregado']`; desde «entregado» lanza `InvalidOrderTransition::yaEntregado()`. **No existe un estado «cancelado»** (decisión del 2026-12-02): un error se corrige hablando con cocina, y el ticket suma todos los pedidos.
+
+**Lo que `OrderService` no hace:** no revisa permisos HTTP ni quién puede pulsar «siguiente» en cocina (eso es de T16, con el middleware `role:personal`), ni hay rutas ni pantalla todavía.
+
 ## Reglas que ya están decididas (de la revisión de código)
 
 - Borrar una cuenta que tiene reservas no se permite: se muestra un aviso (las reservas son historial de pagos y reportes).

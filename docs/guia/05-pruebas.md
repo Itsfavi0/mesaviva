@@ -69,6 +69,12 @@ Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pa
 - **`config(['salon.ancho' => 30])` dentro de una prueba** cambia la configuración solo durante esa prueba; sirve para demostrar que un valor sale del archivo y no está escrito a mano.
 - **Probar el borde de un límite:** `26` se acepta y `26.01` se rechaza (el salón mide 26 m). Probar justo en el borde y justo después atrapa los errores de «menor» contra «menor o igual».
 - **Lo que no se prueba con Pest se mira a mano:** el dibujo del plano es JavaScript y no tiene prueba automática. Se verificó en el navegador (dibujo, elegir mesa, reservar, errores) y se anotó qué se vio.
+- **Probar «todo o nada»:** se pide una lista con un plato válido y otro no disponible, se espera la excepción y se comprueba que `Pedido::count()` y `ItemPedido::count()` siguen en 0. Si la transacción faltara, quedaría el pedido a medias.
+- **Probar el precio copiado:** se pide, se cambia el precio del plato (`$plato->update(['precio' => 70])`) y se pide otra vez; la primera línea sigue en `'58.50'` y la segunda en `'70.00'`. Los `decimal` llegan como texto con dos decimales.
+- **Probar una tabla de permisos con bucles:** quién pide en qué estado de reserva (cliente, personal, administrador contra confirmada, sentada, cancelada, no se presentó, completada) se escribe con dos `foreach` y una sola afirmación, en vez de repetir quince pruebas.
+- **`toThrow(Clase::class, 'fragmento')`** comprueba la clase **y** que el mensaje contenga ese texto, así la prueba distingue «ya entregado» de «ya cambió», que son la misma excepción con distinto motivo.
+- **Probar el borde de un rango:** `0`, `-1` y `21` se rechazan y `20` se acepta; un mensaje con «1 y 20» confirma que el texto sale de las constantes.
+- **Pruebas que no necesitan un navegador:** `OrderService` se prueba con `new OrderService` y sin rutas; las pantallas llegan en T16 y T17.
 - **Datasets con `->with([...])`**: ejecutan la misma prueba con varios datos (`'mesa de 4' => [4, 3]`) y cada caso aparece por separado, con nombre, en el resultado.
 - **Mensaje en una expectativa:** `expect(...)->toBeTrue('mensaje')` muestra ese texto si falla, útil en bucles.
 - **Ayudantes dentro de `beforeEach`**: se guardan como funciones en `$this` (`$this->mesa = fn (...) => ...`) y se llaman `($this->mesa)(1)`. Así no se declaran funciones globales que puedan chocar con otro archivo de pruebas.
@@ -94,6 +100,7 @@ Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pa
 | `tests/Feature/Admin/PlatoTest.php` | Crear, editar y quitar platos, categorías, fotos, alérgenos y permisos del administrador |
 | `tests/Feature/Database/MenuSeederTest.php` | El menú de demostración y que sus fotos sean WebP reales |
 | `tests/Feature/ReservePageTest.php` | La página de reservar: la ficha que recibe JavaScript (turnos, días abiertos, ventana de fechas) y el archivo `config/salon.php` |
+| `tests/Feature/OrderServiceTest.php` | Pedir (precio copiado, quién puede, validaciones, todo o nada) y avanzar el estado sin saltos ni retrocesos |
 | `tests/Feature/StaffTablesTest.php` | Mesas de hoy, turno por defecto, sentar, no presentado y permisos del personal |
 | `tests/Feature/ProfileTest.php` | Perfil y eliminar cuenta |
 
