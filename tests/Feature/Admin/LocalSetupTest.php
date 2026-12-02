@@ -18,6 +18,9 @@ beforeEach(function () {
 
     $this->travelTo(CarbonImmutable::parse('2027-01-10 12:00', 'America/Lima'));
 
+    // Los siete días abiertos, sin depender de lo que decida R1 para el seeder.
+    DiaAtencion::query()->update(['abierto' => true]);
+
     $this->admin = User::factory()->administrador()->create();
     $this->zona = Zona::where('nombre', 'Salón')->firstOrFail();
     $this->turno = Turno::factory()->create(['hora_inicio' => '19:00:00', 'hora_fin' => '20:30:00']);
@@ -129,6 +132,30 @@ it('refuses to deactivate a table with pending reservations, and allows it after
 
     $this->put(route('admin.local.mesas.update', $this->mesa), ($this->datosMesa)(['numero' => $this->mesa->numero, 'activa' => '0']))
         ->assertSessionDoesntHaveErrors();
+
+    expect($this->mesa->fresh()->activa)->toBeFalse();
+});
+
+it('counts a seated reservation of today as pending and tells to wait for the service to end', function () {
+    ($this->reservar)('2027-01-10', ['estado_id' => App\Models\EstadoReserva::where('codigo', 'sentada')->value('id')]);
+
+    $this->actingAs($this->admin)
+        ->put(route('admin.local.mesas.update', $this->mesa), ($this->datosMesa)(['numero' => $this->mesa->numero, 'activa' => '0']))
+        ->assertSessionHasErrors('activa');
+
+    expect(session('errors')->first('activa'))->toContain('sentada')->toContain('espera a que termine el servicio');
+});
+
+it('does not count a completed reservation as pending, so a closed table can be changed', function () {
+    // Una reserva ya pagada y completada de hoy sigue con activa = 1 hasta la medianoche, pero ya no hay nadie que sentar.
+    Reserva::factory()->completada()->create([
+        'mesa_id' => $this->mesa->id, 'turno_id' => $this->turno->id, 'fecha_reserva' => '2027-01-10', 'personas' => 4,
+    ]);
+    $this->actingAs($this->admin);
+
+    $this->put(route('admin.local.mesas.update', $this->mesa), ($this->datosMesa)(['numero' => $this->mesa->numero, 'activa' => '0']))->assertSessionDoesntHaveErrors();
+    $this->put(route('admin.local.turnos.update', $this->turno), ($this->datosTurno)(['hora_inicio' => '19:00', 'hora_fin' => '20:30', 'activo' => '0']))->assertSessionDoesntHaveErrors();
+    $this->put(route('admin.local.dias.update'), ($this->diasAbiertos)([0]))->assertSessionDoesntHaveErrors();   // el domingo 10 de enero
 
     expect($this->mesa->fresh()->activa)->toBeFalse();
 });
@@ -268,9 +295,13 @@ it('deletes a shift that never had reservations and refuses to delete one that d
 });
 
 it('lists the shifts and shows their forms', function () {
-    $this->actingAs($this->admin)->get(route('admin.local.turnos.index'))->assertOk()->assertSee('19:00')->assertSee('20:30');
-    $this->actingAs($this->admin)->get(route('admin.local.turnos.create'))->assertOk();
+    // Un turno con nombre y horas que ningún seeder usa: si la lista no lo muestra, la prueba falla.
+    $propio = Turno::factory()->create(['nombre' => 'Turno de prueba', 'hora_inicio' => '17:10:00', 'hora_fin' => '18:40:00']);
+
+    $this->actingAs($this->admin)->get(route('admin.local.turnos.index'))->assertOk()->assertSee('Turno de prueba')->assertSee('17:10 a 18:40');
+    $this->actingAs($this->admin)->get(route('admin.local.turnos.edit', $propio))->assertOk()->assertSee('value="17:10"', false);
     $this->actingAs($this->admin)->get(route('admin.local.turnos.edit', $this->turno))->assertOk()->assertSee('19:00');
+    $this->actingAs($this->admin)->get(route('admin.local.turnos.create'))->assertOk();
 });
 
 // ---------------------------------------------------------------- Días de atención

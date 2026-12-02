@@ -184,13 +184,18 @@ Todas con el middleware `role:administrador`: el personal y el cliente reciben 4
 8. **Borrado lógico (`SoftDeletes`).** «Eliminar» pone `deleted_at`: el plato sale del menú, pero un pedido o ticket antiguo lo sigue mostrando (`withTrashed()` en `ItemPedido::plato()`), con el precio que tenía (`precio_unitario`). Hay una prueba que lo comprueba.
 9. **Una categoría con platos no se borra,** ni siquiera si todos sus platos están «borrados»: esas filas siguen en la tabla y la clave foránea las protege. En vez de un error 500, se muestra un aviso para mover los platos antes.
 
+10. **Una seguridad que se aprendió con la revisión: el aviso «¿Borrar...?».** Los botones de borrar llevan `onsubmit="return confirm('...')"` con el nombre del plato dentro. `{{ $nombre }}` escapa el HTML (`'` pasa a `&#039;`), pero el navegador **vuelve a convertirlo en un apóstrofo antes de ejecutar** el JavaScript del atributo. Con un plato llamado `Pisco sour d'Autor` el JavaScript queda roto y el plato se borraba **sin pedir confirmación**; con un nombre armado a propósito se podía ejecutar código en el navegador de otro administrador (XSS). La solución es `@js(...)`: convierte el texto en una cadena de JavaScript segura (el apóstrofo viaja escrito como una barra invertida y `u0027`). Regla: un dato que va **dentro de JavaScript** se escribe con `@js`, no con `{{ }}`. Hay una prueba con un nombre con apóstrofo y otro con código.
+11. **Errores en su propio formulario.** Cada categoría tiene su formulario de edición y la página tiene otro de «Nueva categoría». `validateWithBag("categoria{$id}", ...)` manda los errores a una «bolsa» con nombre; la vista los muestra con `$errors->getBag(...)` solo en el formulario correcto.
+12. **Si no se puede guardar la foto, que avise.** El disco `menu` tiene `'throw' => true`: un permiso que falta lanza un error en vez de guardar un plato que apunta a una foto inexistente.
+13. **Las fotos subidas no van a Git.** Una regla de `.gitignore` ignora `public/images/menu/*` salvo las 10 del menú de demostración (con `!` por cada una). Si se agrega otra foto de demostración, hay que sumarla ahí.
+
 ### El menú de demostración y las fotos
 
 `MenuSeeder` carga 10 platos peruanos en 5 categorías, con nombres y descripciones de la carta de Renzo (R2) y sus fotos (R3).
 
 - **Las fotos se convirtieron.** Renzo entregó 30 fotos de 1408 px que eran en realidad JPEG con extensión `.webP` (36 MB en total). Se tomaron 10, dos por categoría, y se convirtieron a **WebP de verdad de 1200 px**: 580 KB en total. Hay una prueba que abre cada foto y comprueba que es WebP real, de 1200 px o menos y de menos de 400 KB, para que no vuelva a pasar.
 - **Los precios son de ejemplo y los alérgenos son una deducción** a partir de los ingredientes de cada descripción (la carta de Renzo no trae ninguno). El restaurante debe confirmarlos: con alérgenos no hay que adivinar.
-- **El seeder es de datos iniciales:** usa `firstOrCreate`, así que se puede correr varias veces, no pisa lo que el administrador cambió (precio, foto) y no resucita un plato que el administrador borró (`withTrashed()`).
+- **El seeder es de datos iniciales:** solo siembra si todavía no existe ningún plato (`Plato::withTrashed()->exists()`). Así, una vez que el administrador usa el menú, volver a sembrar no pisa su precio o su foto, no resucita un plato que borró y no recrea lo que renombró (buscar por nombre volvería a crear «Lomo saltado de res» si el administrador lo llamó «Lomo saltado»).
 
 ## La carta pública (T12)
 
@@ -203,7 +208,7 @@ Todas con el middleware `role:administrador`: el personal y el cliente reciben 4
 1. **Un formulario con `GET`** pone el filtro en la dirección: `/menu?sin[]=3&sin[]=5`. Así funciona sin JavaScript, se puede copiar el enlace y el botón «atrás» del navegador se comporta bien. (Un formulario que *cambia* algo usa `POST`; uno que solo *consulta* usa `GET`.)
 2. **`whereDoesntHave`** pide «los platos que NO tengan ninguno de estos alérgenos»: `->whereDoesntHave('alergenos', fn ($a) => $a->whereIn('alergenos.id', $sin))`. Es el contrario de `whereHas`.
 3. **Condiciones dentro de `with`.** `with(['platos' => fn ($q) => $q->where('disponible', true)...])` carga las categorías **y solo los platos que cumplen**, en pocas consultas. Hay una prueba que cuenta las consultas (`DB::enableQueryLog()`) y comprueba que no crecen con el número de platos (no hay «N+1»).
-4. **No se confía en lo que llega en la dirección.** Cualquiera puede escribir `?sin[]=abc` a mano. El controlador se queda solo con lo que es un número (`ctype_digit`) e ignora el resto, así que la página nunca falla por un filtro raro.
+4. **No se confía en lo que llega en la dirección.** Cualquiera puede escribir lo que quiera en `?sin[]=...`. El controlador se queda solo con cadenas de dígitos (`is_string` y `ctype_digit`) que además sean ids de alérgenos que existen (`intersect`), así que la página nunca falla por un filtro raro. La revisión encontró un caso que daba error 500 sin iniciar sesión: `?sin[0][]=1` (un arreglo dentro del arreglo) hacía que `ctype_digit` recibiera un arreglo. Moraleja: validar el **tipo** antes del contenido.
 5. **Una plantilla propia para páginas públicas** (`resources/views/components/public-layout.blade.php`). La plantilla de Breeze (`x-app-layout`) muestra el menú del usuario con sesión y fallaría sin ella. Es un *componente anónimo* de Blade: un archivo en `resources/views/components/` ya se usa como `<x-public-layout>`, y lo que se escribe dentro llega como `{{ $slot }}`. Muestra «Iniciar sesión» o «Mis reservas» según haya sesión (`@auth` / `@else`).
 6. **Detalles para que cargue rápido y se lea bien en el celular:** las fotos llevan `loading="lazy"` (el navegador las baja al acercarse) y `width`/`height` (reservan su espacio y la página no «salta» al cargar), y la cuadrícula pasa de 1 a 2 y 3 columnas según el ancho (`sm:grid-cols-2 lg:grid-cols-3`).
 7. **Aviso de alergias.** La carta dice «Si tienes una alergia grave, avísale al personal al reservar». Los alérgenos del menú de demostración son una deducción; la información real debe confirmarla el restaurante.
@@ -220,7 +225,7 @@ El administrador maneja el local desde «Local» en el menú, con tres pestañas
 
 ### La idea central: no cambiar nada «debajo» de una reserva
 
-Si el administrador desactivara una mesa que tiene reservas, esas reservas desaparecerían de «Mesas de hoy» (que solo lista mesas activas) y nadie podría sentarlas. Por eso `LocalService` **bloquea** estos cambios mientras haya reservas *pendientes* (vivas, es decir con `activa = 1`, y de hoy en adelante):
+Si el administrador desactivara una mesa que tiene reservas, esas reservas desaparecerían de «Mesas de hoy» (que solo lista mesas activas) y nadie podría sentarlas. Por eso `LocalService` **bloquea** estos cambios mientras haya reservas *pendientes*: de hoy en adelante y todavía en juego, es decir `confirmada` (falta que lleguen) o `sentada` (están comiendo). Una reserva `completada` (ya pagada) **no** cuenta: sigue con `activa = 1` hasta la medianoche, pero ya no hay nadie a quien sentar, y contarla dejaría al administrador bloqueado sin salida (solo se pueden cancelar las confirmadas).
 
 | Cambio | Se bloquea si... |
 | --- | --- |
@@ -231,7 +236,9 @@ Si el administrador desactivara una mesa que tiene reservas, esas reservas desap
 | Cerrar un día de la semana | hay reservas pendientes en ese día de la semana |
 | Borrar una mesa o un turno | tuvo **alguna** reserva, aunque sea antigua o cancelada (son historial y la clave foránea las protege); se puede desactivar en su lugar |
 
-El aviso dice cuántas son («tiene 2 reservas pendientes. Cancélalas antes»). Después de cancelarlas, el cambio se permite.
+El aviso dice cuántas son («tiene 2 reservas pendientes. Cancélalas antes»). Si alguna está sentada, dice que hay que esperar a que termine el servicio, porque a una mesa con gente comiendo no se la cancela. Después de resolverlas, el cambio se permite.
+
+**Limitación conocida:** estas reglas leen y después escriben, sin bloquear la fila. Si un cliente reserva en el mismo instante (cuestión de milisegundos) en que el administrador desactiva esa mesa, la reserva podría quedar en una mesa inactiva. La solución completa es una transacción con `lockForUpdate` tanto en `LocalService` como en `ReservationService::book`; se dejó fuera a propósito (decisión de Favio, 2026-12-02) porque la probabilidad es muy baja y el efecto es leve.
 
 **Conceptos que conviene entender:**
 
@@ -244,6 +251,8 @@ El aviso dice cuántas son («tiene 2 reservas pendientes. Cancélalas antes»).
 7. **`User::tieneRol(...)`** (y `esAdministrador()`) reemplazó la comparación `rol?->codigo === 'administrador'` que estaba repetida en cuatro sitios (`EnsureRole`, `ReservaPolicy`, `ReservationService` y el menú). Es la regla de «una sola regla en un solo lugar» aplicada a los roles: `$user->tieneRol('personal', 'administrador')`.
 8. **`Route::redirect('/', '/admin/local/mesas')`** declara un redireccionamiento sin escribir un controlador.
 9. **`withCount` con condición:** la lista de turnos usa `withCount(['reservas as pendientes' => fn ($q) => $q->pendientes()])` para traer, en una sola consulta, cuántas reservas pendientes tiene cada turno.
+
+10. **Los seeders no deben pisar lo que el administrador configuró.** `TurnoSeeder` solo siembra si no hay ningún turno y `DiaAtencionSeeder` usa `insertOrIgnore`. Antes usaban `updateOrInsert`, que habría devuelto los turnos a las 19:00 y reabierto los lunes en cada `db:seed` (por ejemplo en el despliegue), pasando por encima de las reglas de este servicio. Regla práctica: un seeder pone datos **iniciales**, no restablece nada.
 
 Lo que **no** se valida: que dos turnos no se superpongan. Si se superponen, «Mesas de hoy» elige el primero que esté en curso.
 

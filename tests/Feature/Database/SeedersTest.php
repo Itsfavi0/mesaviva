@@ -56,6 +56,21 @@ it('seeds the payment methods', function () {
         ->toBe(['efectivo', 'tarjeta', 'billetera']);
 });
 
+it('does not overwrite the shifts or the business days the administrator changed when seeding again', function () {
+    // El administrador mueve y renombra el primer turno, y cierra los lunes (T13).
+    DB::table('turnos')->where('nombre', 'Primer turno')->update(['nombre' => 'Cena temprana', 'hora_inicio' => '18:30:00', 'hora_fin' => '20:00:00', 'activo' => false]);
+    DB::table('dias_atencion')->where('dia_semana', 1)->update(['abierto' => false]);
+
+    $this->seed(Database\Seeders\TurnoSeeder::class);
+    $this->seed(Database\Seeders\DiaAtencionSeeder::class);
+
+    expect(DB::table('turnos')->count())->toBe(3)                                            // no se creó un «Primer turno» duplicado
+        ->and(DB::table('turnos')->where('nombre', 'Cena temprana')->value('hora_inicio'))->toBe('18:30:00')
+        ->and((bool) DB::table('turnos')->where('nombre', 'Cena temprana')->value('activo'))->toBeFalse()
+        ->and((bool) DB::table('dias_atencion')->where('dia_semana', 1)->value('abierto'))->toBeFalse()
+        ->and(DB::table('dias_atencion')->count())->toBe(7);
+});
+
 it('seeds the zones', function () {
     expect(DB::table('zonas')->orderBy('id')->pluck('nombre')->all())
         ->toBe(['Salón', 'Ventanal', 'Barra', 'Mezzanine', 'Salón privado']);

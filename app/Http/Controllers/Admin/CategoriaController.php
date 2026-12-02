@@ -23,7 +23,8 @@ class CategoriaController extends Controller
 
     public function update(Request $request, Categoria $categoria): RedirectResponse
     {
-        $categoria->update($request->validate($this->reglas($categoria)));
+        // Los errores van a una «bolsa» propia de esta categoría: si no, aparecerían en el formulario «Nueva categoría».
+        $categoria->update($request->validateWithBag("categoria{$categoria->id}", $this->reglas($categoria)));
 
         return redirect()->route('admin.menu.index')->with('status', 'Categoría actualizada.');
     }

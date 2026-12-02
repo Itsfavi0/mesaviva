@@ -50,7 +50,7 @@
                                         Editar
                                     </a>
                                     <form method="POST" action="{{ route('admin.local.mesas.destroy', $mesa) }}"
-                                          onsubmit="return confirm('¿Borrar la mesa {{ $mesa->numero }}?')">
+                                          onsubmit="return confirm(@js('¿Borrar la mesa '.$mesa->numero.'?'))">
                                         @csrf
                                         @method('DELETE')
                                         <x-danger-button>Borrar</x-danger-button>

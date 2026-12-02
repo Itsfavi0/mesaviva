@@ -54,7 +54,9 @@ return [
             'root' => public_path('images/menu'),
             'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/images/menu',
             'visibility' => 'public',
-            'throw' => false,
+            // `true`: si no se puede guardar una foto (permisos, disco de solo lectura), se lanza un error en vez de
+            // guardar un plato que apunta a un archivo que no existe.
+            'throw' => true,
             'report' => false,
         ],
 

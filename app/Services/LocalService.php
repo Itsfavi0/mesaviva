@@ -7,6 +7,7 @@ use App\Models\DiaAtencion;
 use App\Models\Mesa;
 use App\Models\Reserva;
 use App\Models\Turno;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -14,7 +15,13 @@ use Illuminate\Support\Facades\DB;
  *
  * Idea central: el administrador no puede cambiar algo «debajo» de una reserva que ya depende de eso. Si
  * desactivara una mesa con reservas, esas reservas desaparecerían de «Mesas de hoy» y nadie podría sentarlas.
- * Por eso se bloquea mientras haya reservas PENDIENTES (vivas y de hoy en adelante); hay que cancelarlas antes.
+ * Por eso se bloquea mientras haya reservas PENDIENTES (confirmadas o sentadas, de hoy en adelante;
+ * ver Reserva::scopePendientes). Hay que cancelarlas, o esperar a que termine el servicio si están sentadas.
+ *
+ * Limitación conocida: estas reglas leen y después escriben sin bloquear la fila. Si un cliente reserva en el
+ * mismo instante (cuestión de milisegundos) en que el administrador desactiva esa mesa, la reserva podría
+ * quedar en una mesa inactiva. Se dejó así a propósito (decisión de Favio, 2026-12-02); la solución completa
+ * sería una transacción con `lockForUpdate` tanto aquí como en ReservationService::book.
  */
 class LocalService
 {
@@ -23,10 +30,10 @@ class LocalService
      */
     public function actualizarMesa(Mesa $mesa, array $datos): Mesa
     {
-        $pendientes = $mesa->reservas()->pendientes()->get();
+        $pendientes = $mesa->reservas()->pendientes()->with('estado')->get();
 
         if ($mesa->activa && ! $datos['activa'] && $pendientes->isNotEmpty()) {
-            throw new LocalChangeBlocked('activa', "No se puede desactivar la mesa: tiene {$this->cuantas($pendientes->count())}. Cancélalas antes.");
+            throw new LocalChangeBlocked('activa', "No se puede desactivar la mesa: tiene {$this->cuantas($pendientes->count())}. {$this->queHacer($pendientes)}");
         }
 
         // La capacidad define cuántas personas admite la mesa; las reservas pendientes deben seguir encajando.
@@ -35,7 +42,7 @@ class LocalService
             $noEncajan = $pendientes->reject(fn (Reserva $reserva) => $conLaNueva->admite($reserva->personas));
 
             if ($noEncajan->isNotEmpty()) {
-                throw new LocalChangeBlocked('capacidad', "Con esa capacidad la mesa admitiría {$conLaNueva->rangoDePersonas()} y {$this->cuantas($noEncajan->count())} ya no encajaría. Cancélalas o cámbialas antes.");
+                throw new LocalChangeBlocked('capacidad', "Con esa capacidad la mesa admitiría {$conLaNueva->rangoDePersonas()} y {$this->cuantas($noEncajan->count())} ya no encajaría. {$this->queHacer($noEncajan)}");
             }
         }
 
@@ -59,16 +66,16 @@ class LocalService
      */
     public function actualizarTurno(Turno $turno, array $datos): Turno
     {
-        $pendientes = $turno->reservas()->pendientes()->count();
+        $pendientes = $turno->reservas()->pendientes()->with('estado')->get();
 
-        if ($pendientes > 0) {
+        if ($pendientes->isNotEmpty()) {
             if ($turno->activo && ! $datos['activo']) {
-                throw new LocalChangeBlocked('activo', "No se puede desactivar el turno: tiene {$this->cuantas($pendientes)}. Cancélalas antes.");
+                throw new LocalChangeBlocked('activo', "No se puede desactivar el turno: tiene {$this->cuantas($pendientes->count())}. {$this->queHacer($pendientes)}");
             }
 
             // Mover la hora de inicio cambiaría, en silencio, la hora de todas esas reservas.
             if (substr($turno->hora_inicio, 0, 5) !== substr($datos['hora_inicio'], 0, 5)) {
-                throw new LocalChangeBlocked('hora_inicio', "No se puede cambiar la hora de inicio: el turno tiene {$this->cuantas($pendientes)} a la hora actual. Cancélalas antes.");
+                throw new LocalChangeBlocked('hora_inicio', "No se puede cambiar la hora de inicio: el turno tiene {$this->cuantas($pendientes->count())} a la hora actual. {$this->queHacer($pendientes)}");
             }
         }
 
@@ -102,10 +109,13 @@ class LocalService
             }
 
             // DAYOFWEEK de MySQL va de 1 (domingo) a 7 (sábado): `dia_semana + 1`.
-            $pendientes = Reserva::pendientes()->whereRaw('DAYOFWEEK(fecha_reserva) = ?', [$dia->dia_semana + 1])->count();
+            $pendientes = Reserva::pendientes()
+                ->whereRaw('DAYOFWEEK(fecha_reserva) = ?', [$dia->dia_semana + 1])
+                ->with('estado')
+                ->get();
 
-            if ($pendientes > 0) {
-                throw new LocalChangeBlocked('abierto', "No se puede cerrar el {$dia->nombre()}: hay {$this->cuantas($pendientes)} en un {$dia->nombre()}. Cancélalas antes.");
+            if ($pendientes->isNotEmpty()) {
+                throw new LocalChangeBlocked('abierto', "No se puede cerrar el {$dia->nombre()}: hay {$this->cuantas($pendientes->count())} en un {$dia->nombre()}. {$this->queHacer($pendientes)}");
             }
         }
 
@@ -120,5 +130,18 @@ class LocalService
     private function cuantas(int $n): string
     {
         return $n === 1 ? '1 reserva pendiente' : "{$n} reservas pendientes";
+    }
+
+    /**
+     * Qué puede hacer el administrador para salir del bloqueo. Una reserva sentada no se cancela: hay gente
+     * comiendo, así que se espera a que termine el servicio.
+     *
+     * @param  Collection<int, Reserva>  $reservas  con su estado cargado
+     */
+    private function queHacer(Collection $reservas): string
+    {
+        return $reservas->contains(fn (Reserva $reserva) => $reserva->estado->codigo === 'sentada')
+            ? 'Hay una reserva sentada: espera a que termine el servicio (y cancela las demás).'
+            : 'Cancélalas antes.';
     }
 }

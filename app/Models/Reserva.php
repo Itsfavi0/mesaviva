@@ -31,12 +31,19 @@ class Reserva extends Model
     }
 
     /**
-     * Reservas «pendientes»: vivas (`activa = 1`) y de hoy en adelante. Son las que dependen de que la mesa,
-     * el turno y el día sigan como están, así que el administrador no puede cambiarlos debajo de ellas.
+     * Reservas «pendientes»: de hoy en adelante y todavía en juego, es decir, `confirmada` (falta que lleguen)
+     * o `sentada` (están comiendo). Son las que dependen de que la mesa, el turno y el día sigan como están,
+     * así que el administrador no puede cambiarlos debajo de ellas.
+     *
+     * Una reserva `completada` (ya pagada) sigue con `activa = 1` hasta la medianoche, pero ya no hay nadie
+     * a quien sentar ni nada que cancelar: no cuenta, o el administrador quedaría bloqueado sin salida.
      */
     public function scopePendientes(Builder $consulta): Builder
     {
-        return $consulta->where('activa', 1)->where('fecha_reserva', '>=', CarbonImmutable::now()->toDateString());
+        return $consulta
+            ->where('activa', 1)
+            ->where('fecha_reserva', '>=', CarbonImmutable::now()->toDateString())
+            ->whereHas('estado', fn ($estado) => $estado->whereIn('codigo', ['confirmada', 'sentada']));
     }
 
     public function user(): BelongsTo

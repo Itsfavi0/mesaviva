@@ -114,6 +114,31 @@ it('soft deletes a dish without breaking old order items', function () {
         ->and($item->cantidad)->toBe(2);
 });
 
+it('writes the delete confirmation so that a name with quotes cannot break or inject code', function () {
+    $categoria = Categoria::factory()->create(['nombre' => "Entradas d'Autor", 'orden' => 9]);
+    Plato::factory()->create(['categoria_id' => $categoria->id, 'nombre' => "Pisco sour d'Autor"]);
+    Plato::factory()->create(['categoria_id' => $categoria->id, 'nombre' => "x');alert(document.cookie);('"]);
+
+    $html = $this->actingAs($this->admin)->get(route('admin.menu.index'))->assertOk()->getContent();
+
+    // Cada «onsubmit» con confirm(...): ninguno debe llevar un apóstrofo sin escapar dentro de la cadena de JavaScript.
+    preg_match_all('/onsubmit="return confirm\((.*?)\)"/s', $html, $coincidencias);
+
+    expect($coincidencias[1])->not->toBeEmpty();
+
+    foreach ($coincidencias[1] as $argumento) {
+        $cadena = substr($argumento, 1, -1);   // lo de dentro de las comillas simples de JavaScript
+
+        expect($argumento)->toStartWith("'")->toEndWith("'")
+            ->and($cadena)->not->toContain("'")            // ningún apóstrofo sin escapar
+            ->and($cadena)->not->toContain('&#039;')       // el HTML escapado de un apóstrofo vuelve a ser ' en el navegador
+            ->and($cadena)->not->toContain('"');
+    }
+
+    // El apóstrofo viaja escrito como barra invertida + u0027 (JavaScript lo lee como un apóstrofo, el HTML no lo confunde).
+    expect($html)->toContain(chr(92).'u0027');
+});
+
 it('forbids personal and cliente', function () {
     $plato = Plato::factory()->create(['categoria_id' => $this->categoria->id]);
 
@@ -198,6 +223,19 @@ it('rejects a repeated or empty category name', function () {
     $this->post(route('admin.menu.categorias.store'), ['nombre' => 'Fondos', 'orden' => 1])->assertSessionHasErrors('nombre');
     $this->post(route('admin.menu.categorias.store'), ['nombre' => '', 'orden' => 1])->assertSessionHasErrors('nombre');
     $this->put(route('admin.menu.categorias.update', $this->categoria), ['nombre' => 'Fondos', 'orden' => 9])->assertSessionDoesntHaveErrors();
+});
+
+it('shows the error of renaming a category in its own form and not in the new category form', function () {
+    $dulces = Categoria::factory()->create(['nombre' => 'Dulces', 'orden' => 8]);
+
+    $this->actingAs($this->admin)
+        ->from(route('admin.menu.index'))
+        ->put(route('admin.menu.categorias.update', $dulces), ['nombre' => 'Fondos', 'orden' => 8])   // «Fondos» ya existe
+        ->assertRedirect(route('admin.menu.index'))
+        ->assertSessionHasErrorsIn('categoria'.$dulces->id, 'nombre')
+        ->assertSessionDoesntHaveErrors('nombre');                                                  // el formulario «Nueva categoría» queda limpio
+
+    expect($dulces->fresh()->nombre)->toBe('Dulces');
 });
 
 it('does not delete a category that has dishes, not even deleted ones, and says why', function () {

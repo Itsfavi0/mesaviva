@@ -14,8 +14,10 @@ use Illuminate\Database\Seeder;
  * Los PRECIOS y los ALÉRGENOS son provisionales: R2 no los trae. Los precios son de ejemplo y los
  * alérgenos se dedujeron de los ingredientes de cada descripción; el restaurante debe confirmarlos.
  *
- * Es de datos iniciales: se puede sembrar varias veces, no pisa lo que el administrador cambió
- * (precio, foto...) y no resucita un plato que el administrador borró.
+ * Es de datos iniciales: solo siembra si todavía no existe ningún plato (contando los borrados). Una vez que el
+ * administrador empieza a usar el menú, volver a sembrar no pisa sus cambios (precio, foto...), no resucita un
+ * plato que borró y no recrea lo que renombró (buscar por nombre volvería a crear «Lomo saltado de res»
+ * si el administrador lo llamó «Lomo saltado»).
  */
 class MenuSeeder extends Seeder
 {
@@ -54,6 +56,10 @@ class MenuSeeder extends Seeder
 
     public function run(): void
     {
+        if (Plato::withTrashed()->exists()) {
+            return;
+        }
+
         foreach (self::CATEGORIAS as $nombre => $orden) {
             Categoria::firstOrCreate(['nombre' => $nombre], ['orden' => $orden]);
         }

@@ -28,25 +28,30 @@
                         </div>
 
                         <div class="flex flex-wrap items-center gap-3">
-                            <details class="text-sm">
+                            {{-- Los errores de editar esta categoría viajan en su propia «bolsa» (categoria{id}), así no salen en «Nueva categoría». --}}
+                            @php($bolsa = 'categoria'.$categoria->id)
+                            @php($conError = $errors->hasBag($bolsa))
+                            <details class="text-sm" @if ($conError) open @endif>
                                 <summary class="cursor-pointer text-indigo-600 hover:text-indigo-800">Editar categoría</summary>
                                 <form method="POST" action="{{ route('admin.menu.categorias.update', $categoria) }}" class="mt-3 flex flex-wrap items-end gap-3">
                                     @csrf
                                     @method('PUT')
                                     <div>
                                         <x-input-label :for="'nombre-'.$categoria->id" value="Nombre" />
-                                        <x-text-input :id="'nombre-'.$categoria->id" name="nombre" type="text" class="mt-1 block" :value="$categoria->nombre" required />
+                                        <x-text-input :id="'nombre-'.$categoria->id" name="nombre" type="text" class="mt-1 block" :value="$conError ? old('nombre') : $categoria->nombre" required />
+                                        <x-input-error :messages="$errors->getBag($bolsa)->get('nombre')" class="mt-2" />
                                     </div>
                                     <div>
                                         <x-input-label :for="'orden-'.$categoria->id" value="Orden" />
-                                        <x-text-input :id="'orden-'.$categoria->id" name="orden" type="number" min="0" class="mt-1 block w-24" :value="$categoria->orden" required />
+                                        <x-text-input :id="'orden-'.$categoria->id" name="orden" type="number" min="0" class="mt-1 block w-24" :value="$conError ? old('orden') : $categoria->orden" required />
+                                        <x-input-error :messages="$errors->getBag($bolsa)->get('orden')" class="mt-2" />
                                     </div>
                                     <x-primary-button>Guardar</x-primary-button>
                                 </form>
                             </details>
 
                             <form method="POST" action="{{ route('admin.menu.categorias.destroy', $categoria) }}"
-                                  onsubmit="return confirm('¿Borrar la categoría {{ $categoria->nombre }}?')">
+                                  onsubmit="return confirm(@js('¿Borrar la categoría '.$categoria->nombre.'?'))">
                                 @csrf
                                 @method('DELETE')
                                 <x-secondary-button type="submit">Borrar categoría</x-secondary-button>
@@ -87,7 +92,7 @@
                                             Editar
                                         </a>
                                         <form method="POST" action="{{ route('admin.menu.platos.destroy', $plato) }}"
-                                              onsubmit="return confirm('¿Quitar «{{ $plato->nombre }}» del menú?')">
+                                              onsubmit="return confirm(@js('¿Quitar «'.$plato->nombre.'» del menú?'))">
                                             @csrf
                                             @method('DELETE')
                                             <x-danger-button>Eliminar</x-danger-button>

@@ -51,7 +51,7 @@
                                 Editar
                             </a>
                             <form method="POST" action="{{ route('admin.local.turnos.destroy', $turno) }}"
-                                  onsubmit="return confirm('¿Borrar el turno {{ $turno->nombre }}?')">
+                                  onsubmit="return confirm(@js('¿Borrar el turno '.$turno->nombre.'?'))">
                                 @csrf
                                 @method('DELETE')
                                 <x-danger-button>Borrar</x-danger-button>

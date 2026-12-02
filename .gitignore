@@ -13,6 +13,19 @@
 /.zed
 /auth.json
 /node_modules
+# Fotos del menú: se ignoran las que suba el administrador y se conservan las 10 del menú de demostración
+# (que ya están en el repositorio). Si se agrega otra foto de demostración, hay que sumarla aquí.
+/public/images/menu/*
+!/public/images/menu/aji-de-gallina-tradicional.webp
+!/public/images/menu/anticuchos-de-corazon-de-res.webp
+!/public/images/menu/arroz-con-pato-al-cilantro.webp
+!/public/images/menu/ceviche-clasico-de-pesca-del-dia.webp
+!/public/images/menu/chupe-de-camarones-de-rio.webp
+!/public/images/menu/empanaditas-de-aji-de-gallina.webp
+!/public/images/menu/lomo-saltado-de-res.webp
+!/public/images/menu/picarones-con-miel-de-chancaca.webp
+!/public/images/menu/suspiro-a-la-limena.webp
+!/public/images/menu/tiradito-de-atun-ahumado.webp
 /public/build
 /public/hot
 /public/storage

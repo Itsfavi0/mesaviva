@@ -128,6 +128,21 @@ it('ignores values of the filter that are not allergen ids', function () {
         ->assertSee('Anticuchos');
 });
 
+it('does not fail with a filter that is not a flat list of numbers', function () {
+    ($this->plato)($this->entradas, 'Anticuchos');
+
+    // Un arreglo dentro del arreglo, una cadena en vez de lista y muchísimos valores: ninguno debe dar error 500.
+    $this->get('/menu?sin[0][]=1')->assertOk()->assertSee('Anticuchos');
+    $this->get('/menu?sin=abc')->assertOk()->assertSee('Anticuchos');
+    $this->get('/menu?'.http_build_query(['sin' => range(1, 800)]))->assertOk()->assertSee('Anticuchos');
+});
+
+it('only counts the allergens that exist as a filter', function () {
+    ($this->plato)($this->entradas, 'Anticuchos');
+
+    $this->get('/menu?sin[]=999999')->assertOk()->assertDontSee('Quitar filtros');
+});
+
 it('is open to guests and to every role', function () {
     ($this->plato)($this->entradas, 'Anticuchos');
 

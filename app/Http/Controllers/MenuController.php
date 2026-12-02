@@ -17,10 +17,13 @@ class MenuController extends Controller
     {
         $alergenos = Alergeno::orderBy('nombre')->get();
 
-        // `?sin[]=3&sin[]=5`: ids de alérgenos a evitar. Lo que no sea un número se ignora.
+        // `?sin[]=3&sin[]=5`: ids de alérgenos a evitar. Cualquiera puede escribir lo que quiera en la dirección,
+        // así que solo se aceptan cadenas con dígitos (un arreglo dentro del arreglo daría error 500) y, de esas,
+        // solo los ids que existen (así nadie manda miles de valores a la consulta).
         $sin = collect($request->array('sin'))
-            ->filter(fn ($id) => ctype_digit((string) $id))
+            ->filter(fn ($id) => is_string($id) && ctype_digit($id))
             ->map(fn ($id) => (int) $id)
+            ->intersect($alergenos->pluck('id'))
             ->unique()
             ->values();
 

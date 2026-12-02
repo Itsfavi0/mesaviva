@@ -59,6 +59,20 @@ it('can be seeded again without duplicating anything', function () {
     expect(Plato::count())->toBe($platos)->and(Categoria::count())->toBe($categorias);
 });
 
+it('does not bring back what the administrator renamed', function () {
+    Plato::where('nombre', 'Lomo saltado de res')->firstOrFail()->update(['nombre' => 'Lomo saltado']);
+    Categoria::where('nombre', 'Postres')->firstOrFail()->update(['nombre' => 'Dulces']);
+    $platos = Plato::count();
+    $categorias = Categoria::count();
+
+    $this->seed(MenuSeeder::class);
+
+    expect(Plato::count())->toBe($platos)
+        ->and(Categoria::count())->toBe($categorias)
+        ->and(Plato::where('nombre', 'Lomo saltado de res')->exists())->toBeFalse()
+        ->and(Categoria::where('nombre', 'Postres')->exists())->toBeFalse();
+});
+
 it('does not bring back a dish that the administrator deleted', function () {
     Plato::where('nombre', 'Suspiro a la limeña')->firstOrFail()->delete();
 
