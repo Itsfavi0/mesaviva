@@ -52,6 +52,27 @@ Así el controlador puede mostrar el mensaje exacto con `catch`.
 3. **Un solo `UPDATE` al cambiar de estado.** `estado_id` y `activa` cambian juntos; si fueran dos pasos, una caída entre ambos dejaría una reserva «cancelada» bloqueando la mesa.
 4. **Mensaje por defecto de una excepción:** se define como valor por defecto del constructor (`string $message = '...'`). Con `protected $message` y `new Excepcion(previous: $e)` el mensaje salía vacío; lo detectó una prueba.
 
+## Disponibilidad de mesas (T8)
+
+`AvailabilityService::forSlot(fecha, turno, personas)` devuelve, para cada mesa activa, su estado en ese día y turno. La ruta `GET /reservas/disponibilidad` (exige sesión) lo entrega en JSON; la usarán el plano 2D (T14) y el mapa 3D (T18). Ejemplo de consulta: `/reservas/disponibilidad?fecha=2027-01-11&turno_id=1&personas=4`.
+
+Cada elemento trae exactamente `id`, `numero`, `zona`, `capacidad`, `pos_x`, `pos_z` y `estado`. El estado **no se guarda**: se deriva de las reservas activas de ese turno.
+
+| Estado | Cuándo | Prioridad |
+| --- | --- | --- |
+| `no_cabe` | La capacidad es menor que las personas pedidas | 1.ª: manda sobre todo |
+| `ocupada` | Reserva activa `sentada` (o `completada`: sigue bloqueando el turno) | 2.ª |
+| `apartada` | Reserva activa `confirmada` | 3.ª |
+| `libre` | Sin reserva activa | |
+
+Cosas que conviene entender:
+
+1. **Una sola consulta para todas las mesas.** `with(['zona', 'reservas' => ...])` es *eager loading*: Laravel trae las mesas, sus zonas y sus reservas del turno en pocas consultas. Sin eso haría una consulta por mesa (el problema «N+1»), que se nota con 30 mesas y refrescando cada 10 segundos.
+2. **Por qué `libre` es «no hay reserva activa».** Las canceladas y las «no presentado» tienen `activa = NULL`, así que el filtro `where('activa', 1)` ya las deja fuera. La misma columna que garantiza «sin choques» sirve para calcular el color del mapa.
+3. **Validación en el controlador.** `$request->validate([...])` revisa `fecha` (`Y-m-d`), `turno_id` (debe existir en `turnos`) y `personas` (1 a 8); si algo falla responde **422** con el detalle de los errores en JSON.
+4. **Controlador de una sola acción.** `AvailabilityController` usa `__invoke`, así la ruta se declara solo con la clase.
+5. La consulta no aplica el margen de 30 días ni el turno ya iniciado: eso lo valida `book`. Aquí solo se muestra el estado.
+
 ## Reglas que ya están decididas (de la revisión de código)
 
 - Borrar una cuenta que tiene reservas no se permite: se muestra un aviso (las reservas son historial de pagos y reportes).

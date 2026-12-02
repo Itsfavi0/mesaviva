@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AvailabilityController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 
@@ -16,6 +17,10 @@ Route::middleware('auth')->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
+
+Route::get('/reservas/disponibilidad', AvailabilityController::class)
+    ->middleware('auth')
+    ->name('reservas.disponibilidad');
 
 // Rutas provisionales: las pantallas reales llegan en T11 (menú) y T16 (cocina).
 Route::middleware(['auth', 'role:administrador'])->group(function () {

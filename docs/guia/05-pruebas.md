@@ -40,6 +40,8 @@ Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pa
 - **Factories con estados**: `User::factory()->administrador()->create()` crea un usuario con ese rol.
 - **`actingAs($usuario)`**: simula que ese usuario inició sesión.
 - **`assertForbidden()`, `assertRedirect(...)`, `assertOk()`**: comprueban la respuesta HTTP (403, 302, 200).
+- **`getJson(...)` y `assertJsonValidationErrors('campo')`**: piden una ruta como lo haría JavaScript y comprueban que el 422 nombre el campo con error. Sin sesión, `getJson` recibe **401** (con `get` normal sería una redirección al login).
+- **Ayudantes dentro de `beforeEach`**: se guardan como funciones en `$this` (`$this->mesa = fn (...) => ...`) y se llaman `($this->mesa)(1)`. Así no se declaran funciones globales que puedan chocar con otro archivo de pruebas.
 - **Comprobar el error esperado**: `toThrow(Clase::class, 'texto del mensaje')`.
 
 ## Dónde están
@@ -52,6 +54,7 @@ Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pa
 | `tests/Feature/Models/RelationshipsTest.php` | Relaciones entre modelos |
 | `tests/Feature/RolesTest.php` | Permisos por rol |
 | `tests/Feature/ReservationServiceTest.php` | Reglas de reserva |
+| `tests/Feature/AvailabilityTest.php` | Estado de cada mesa y el JSON del mapa |
 | `tests/Feature/ProfileTest.php` | Perfil y eliminar cuenta |
 
 ## Detalle técnico: las pruebas no tocan tus datos

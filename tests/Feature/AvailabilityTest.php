@@ -1,0 +1,131 @@
+<?php
+
+use App\Models\Mesa;
+use App\Models\Reserva;
+use App\Models\Turno;
+use App\Models\User;
+use App\Services\AvailabilityService;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
+
+const FECHA_DISPONIBILIDAD = '2027-01-11';
+
+beforeEach(function () {
+    $this->seed();
+
+    $this->turno = Turno::orderBy('hora_inicio')->first();
+    $this->otroTurno = Turno::orderBy('hora_inicio')->skip(1)->first();
+    $this->cliente = User::factory()->cliente()->create();
+
+    $this->mesa = fn (int $numero, int $capacidad = 4, array $extra = []) => Mesa::factory()->create(
+        ['numero' => $numero, 'capacidad' => $capacidad] + $extra
+    );
+
+    // 'confirmada' es el estado por defecto de la factory; los demás son estados con nombre.
+    $this->reservar = function (Mesa $mesa, string $estado = 'confirmada', array $extra = []) {
+        $factory = Reserva::factory();
+
+        if ($estado !== 'confirmada') {
+            $factory = $factory->{$estado}();
+        }
+
+        return $factory->create(
+            ['mesa_id' => $mesa->id, 'turno_id' => $this->turno->id, 'fecha_reserva' => FECHA_DISPONIBILIDAD] + $extra
+        );
+    };
+
+    $this->consultar = fn (array $query = []) => $this->actingAs($this->cliente)->getJson('/reservas/disponibilidad?'.http_build_query(
+        $query + ['fecha' => FECHA_DISPONIBILIDAD, 'turno_id' => $this->turno->id, 'personas' => 2]
+    ));
+});
+
+it('returns the four states for a slot', function () {
+    ($this->mesa)(1);
+    ($this->reservar)(($this->mesa)(2), 'confirmada');
+    ($this->reservar)(($this->mesa)(3), 'sentada');
+    ($this->mesa)(4, 2);
+
+    $respuesta = ($this->consultar)(['personas' => 4])->assertOk();
+
+    expect(collect($respuesta->json())->pluck('estado', 'numero')->all())->toBe([
+        1 => 'libre',
+        2 => 'apartada',
+        3 => 'ocupada',
+        4 => 'no_cabe',
+    ]);
+});
+
+it('returns JSON with the keys id, numero, zona, capacidad, pos_x, pos_z, estado', function () {
+    $mesa = ($this->mesa)(1, 4, ['pos_x' => 3.5, 'pos_z' => 7.25]);
+
+    $datos = ($this->consultar)()->assertOk()->json();
+
+    expect($datos)->toHaveCount(1)
+        ->and(array_keys($datos[0]))->toBe(['id', 'numero', 'zona', 'capacidad', 'pos_x', 'pos_z', 'estado'])
+        ->and($datos[0]['id'])->toBe($mesa->id)
+        ->and($datos[0]['zona'])->toBe($mesa->zona->nombre)
+        ->and($datos[0]['capacidad'])->toBe(4)
+        ->and($datos[0]['pos_x'])->toBe(3.5)
+        ->and($datos[0]['pos_z'])->toBe(7.25);
+});
+
+it('gives no_cabe priority over a reservation', function () {
+    ($this->reservar)(($this->mesa)(1, 2), 'sentada');
+
+    $estado = ($this->consultar)(['personas' => 4])->json('0.estado');
+
+    expect($estado)->toBe('no_cabe');
+});
+
+it('ignores cancelled and no show reservations', function () {
+    ($this->reservar)(($this->mesa)(1), 'cancelada');
+    ($this->reservar)(($this->mesa)(2), 'noPresentado');
+
+    $estados = collect(($this->consultar)()->json())->pluck('estado')->all();
+
+    expect($estados)->toBe(['libre', 'libre']);
+});
+
+it('counts a completed reservation as ocupada because it still blocks the slot', function () {
+    ($this->reservar)(($this->mesa)(1), 'completada');
+
+    expect(($this->consultar)()->json('0.estado'))->toBe('ocupada');
+});
+
+it('only looks at the chosen date and shift', function () {
+    $mesa = ($this->mesa)(1);
+    Reserva::factory()->create(['mesa_id' => $mesa->id, 'turno_id' => $this->otroTurno->id, 'fecha_reserva' => FECHA_DISPONIBILIDAD]);
+    Reserva::factory()->create(['mesa_id' => $mesa->id, 'turno_id' => $this->turno->id, 'fecha_reserva' => '2027-01-12']);
+
+    expect(($this->consultar)()->json('0.estado'))->toBe('libre');
+    expect(($this->consultar)(['turno_id' => $this->otroTurno->id])->json('0.estado'))->toBe('apartada');
+});
+
+it('leaves out inactive tables and orders the rest by number', function () {
+    ($this->mesa)(3);
+    ($this->mesa)(1);
+    ($this->mesa)(2, 4, ['activa' => false]);
+
+    expect(collect(($this->consultar)()->json())->pluck('numero')->all())->toBe([1, 3]);
+});
+
+it('builds the list in the service as a Collection', function () {
+    ($this->reservar)(($this->mesa)(1), 'sentada');
+
+    $lista = (new AvailabilityService)->forSlot(CarbonImmutable::parse(FECHA_DISPONIBILIDAD), $this->turno, 2);
+
+    expect($lista)->toBeInstanceOf(Collection::class)
+        ->and($lista->first()['estado'])->toBe('ocupada');
+});
+
+it('requires login', function () {
+    $this->getJson('/reservas/disponibilidad?fecha='.FECHA_DISPONIBILIDAD.'&turno_id='.$this->turno->id.'&personas=2')
+        ->assertUnauthorized();
+});
+
+it('returns 422 when the query is invalid', function () {
+    ($this->consultar)(['fecha' => 'ayer'])->assertUnprocessable()->assertJsonValidationErrors('fecha');
+    ($this->consultar)(['turno_id' => 999999])->assertUnprocessable()->assertJsonValidationErrors('turno_id');
+    ($this->consultar)(['personas' => 0])->assertUnprocessable()->assertJsonValidationErrors('personas');
+    ($this->consultar)(['personas' => 9])->assertUnprocessable()->assertJsonValidationErrors('personas');
+});
