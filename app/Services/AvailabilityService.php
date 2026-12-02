@@ -47,8 +47,9 @@ class AvailabilityService
 
     private function estadoDe(Mesa $mesa, int $personas): string
     {
-        // Si el grupo no cabe, ese estado manda sobre cualquier reserva.
-        if ($mesa->capacidad < $personas) {
+        // Si el grupo no encaja en la mesa (es más grande que su capacidad o más chico que su
+        // mínimo), ese estado manda sobre cualquier reserva.
+        if (! $mesa->admite($personas)) {
             return 'no_cabe';
         }
 

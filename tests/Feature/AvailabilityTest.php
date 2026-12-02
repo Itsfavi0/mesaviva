@@ -35,7 +35,7 @@ beforeEach(function () {
     };
 
     $this->consultar = fn (array $query = []) => $this->actingAs($this->cliente)->getJson('/reservas/disponibilidad?'.http_build_query(
-        $query + ['fecha' => FECHA_DISPONIBILIDAD, 'turno_id' => $this->turno->id, 'personas' => 2]
+        $query + ['fecha' => FECHA_DISPONIBILIDAD, 'turno_id' => $this->turno->id, 'personas' => 4]
     ));
 });
 
@@ -68,6 +68,19 @@ it('returns JSON with the keys id, numero, zona, piso, capacidad, pos_x, pos_z, 
         ->and($datos[0]['capacidad'])->toBe(4)
         ->and($datos[0]['pos_x'])->toBe(3.5)
         ->and($datos[0]['pos_z'])->toBe(7.25);
+});
+
+it('marks a table no_cabe when the group is too small or too big for it', function () {
+    foreach ([2, 4, 6, 8] as $indice => $capacidad) {
+        ($this->mesa)($indice + 1, $capacidad);
+    }
+
+    // Cada mesa admite de «capacidad menos 1» a su capacidad: un grupo de 3 solo encaja en la de 4.
+    $estados = fn (int $personas) => collect(($this->consultar)(['personas' => $personas])->json())->pluck('estado', 'capacidad')->all();
+
+    expect($estados(3))->toBe([2 => 'no_cabe', 4 => 'libre', 6 => 'no_cabe', 8 => 'no_cabe']);
+    expect($estados(2))->toBe([2 => 'libre', 4 => 'no_cabe', 6 => 'no_cabe', 8 => 'no_cabe']);
+    expect($estados(7))->toBe([2 => 'no_cabe', 4 => 'no_cabe', 6 => 'no_cabe', 8 => 'libre']);
 });
 
 it('gives no_cabe priority over a reservation', function () {
@@ -113,7 +126,7 @@ it('leaves out inactive tables and orders the rest by number', function () {
 it('builds the list in the service as a Collection', function () {
     ($this->reservar)(($this->mesa)(1), 'sentada');
 
-    $lista = (new AvailabilityService)->forSlot(CarbonImmutable::parse(FECHA_DISPONIBILIDAD), $this->turno, 2);
+    $lista = (new AvailabilityService)->forSlot(CarbonImmutable::parse(FECHA_DISPONIBILIDAD), $this->turno, 4);
 
     expect($lista)->toBeInstanceOf(Collection::class)
         ->and($lista->first()['estado'])->toBe('ocupada');

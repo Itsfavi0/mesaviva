@@ -123,7 +123,7 @@ public function markNoShow(Reserva $reserva): Reserva;
 `book` crea la reserva en estado `confirmada` con `activa = 1` y captura el error del índice único para lanzar `TableAlreadyBooked`. `cancel` y `markNoShow` ponen `activa = null`.
 
 - [ ] Pruebas `tests/Feature/ReservationServiceTest.php`: `it('books a free table')`; `it('throws TableAlreadyBooked on the second booking of the same slot')`; `it('frees the slot after cancel')`; `it('cancels at least 2 hours before the shift, otherwise throws CancellationTooLate')`; `it('seat sets hora_llegada and status sentada')`.
-- [ ] **Review Focus:** `it('rejects a shift that already started today or a past date')` espera `OutsideBookingWindow`; `it('rejects a closed business day')` espera `RestaurantClosed`; `it('rejects party size 0 or above the table capacity')` espera `InvalidPartySize`; `it('does not let another user cancel or cancel a seated reservation')` espera `AuthorizationException`/`CancellationTooLate`.
+- [ ] **Review Focus:** `it('rejects a shift that already started today or a past date')` espera `OutsideBookingWindow`; `it('rejects a closed business day')` espera `RestaurantClosed`; `it('rejects a party size outside the table range, from capacity minus 1 up to capacity')` espera `InvalidPartySize` (mesa de 2: 1 a 2; de 4: 3 a 4; de 6: 5 a 6; de 8: 7 a 8; la regla vive en `Mesa::admite()`); `it('does not let another user cancel or cancel a seated reservation')` espera `AuthorizationException`/`CancellationTooLate`.
 - [ ] Verificar que falla, implementar, verificar que pasa.
 - [ ] Commit: `feat: ReservationService con reglas de reserva`.
 
@@ -131,7 +131,7 @@ public function markNoShow(Reserva $reserva): Reserva;
 
 **Archivos:** `app/Services/AvailabilityService.php`, `app/Http/Controllers/AvailabilityController.php`, ruta `GET /reservas/disponibilidad`.
 
-**Produce:** `AvailabilityService::forSlot(CarbonImmutable $date, Turno $turno, int $personas): Collection` con elementos `{id, numero, zona, piso, capacidad, pos_x, pos_z, estado}`; `estado` es `libre`, `apartada` (reserva `confirmada`), `ocupada` (reserva `sentada`) o `no_cabe` (capacidad menor que `personas`, tiene prioridad).
+**Produce:** `AvailabilityService::forSlot(CarbonImmutable $date, Turno $turno, int $personas): Collection` con elementos `{id, numero, zona, piso, capacidad, pos_x, pos_z, estado}`; `estado` es `libre`, `apartada` (reserva `confirmada`), `ocupada` (reserva `sentada`) o `no_cabe` (el grupo no encaja: `personas` es mayor que la capacidad o menor que su mínimo, capacidad menos 1; tiene prioridad).
 
 - [ ] Prueba `tests/Feature/AvailabilityTest.php`: `it('returns the four states for a slot')` y `it('returns JSON with the keys id, numero, zona, piso, capacidad, pos_x, pos_z, estado')`.
 - [ ] Verificar que falla, implementar, verificar que pasa.
@@ -141,7 +141,7 @@ public function markNoShow(Reserva $reserva): Reserva;
 
 **Archivos:** `app/Http/Controllers/ReservationController.php`, `app/Http/Requests/StoreReservationRequest.php`, `app/Policies/ReservaPolicy.php`, rutas `POST /reservas`, `DELETE /reservas/{reserva}`, `GET /mis-reservas`, con límite de peticiones.
 
-- [ ] Prueba `tests/Feature/ReservationHttpTest.php`: `it('creates a reservation and returns 201')`; `it('returns 409 when the table is already booked')`; `it('returns 422 for an invalid party size')`; `it('forbids cancelling another user reservation')` espera 403.
+- [ ] Prueba `tests/Feature/ReservationHttpTest.php`: `it('creates a reservation and returns 201')`; `it('returns 409 when the table is already booked')`; `it('returns 422 for an invalid party size')` (incluye un grupo muy chico para la mesa); `it('forbids cancelling another user reservation')` espera 403.
 - [ ] Verificar que falla, implementar, verificar que pasa.
 - [ ] Commit: `feat: reservas por HTTP`.
 

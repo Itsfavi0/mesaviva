@@ -16,7 +16,7 @@ beforeEach(function () {
     $this->travelTo($this->hoy);
 
     $this->turno = Turno::orderBy('hora_inicio')->first();
-    $this->mesa = Mesa::factory()->create(['capacidad' => 4]);
+    $this->mesa = Mesa::factory()->create(['capacidad' => 2]);
     $this->cliente = User::factory()->cliente()->create();
 
     $this->datos = fn (array $cambios = []) => $cambios + [
@@ -79,13 +79,27 @@ it('returns 422 for an invalid party size', function () {
         ->assertUnprocessable()
         ->assertJsonValidationErrors('personas');
 
-    // Más personas que la capacidad de la mesa (4): lo decide el servicio.
+    // Más personas que la capacidad de la mesa (2): lo decide el servicio.
     $this->actingAs($this->cliente)
-        ->postJson('/reservas', ($this->datos)(['personas' => 5]))
+        ->postJson('/reservas', ($this->datos)(['personas' => 3]))
         ->assertUnprocessable()
         ->assertJsonPath('message', fn (string $mensaje) => str_contains($mensaje, 'personas'));
 
     expect(Reserva::count())->toBe(0);
+});
+
+it('returns 422 when the group is too small for the table', function () {
+    $mesaDe4 = Mesa::factory()->create(['capacidad' => 4]);
+
+    // La mesa de 4 es para 3 o 4 personas: una pareja no la puede reservar.
+    $this->actingAs($this->cliente)
+        ->postJson('/reservas', ($this->datos)(['mesa_id' => $mesaDe4->id, 'personas' => 2]))
+        ->assertUnprocessable()
+        ->assertJsonPath('message', fn (string $mensaje) => str_contains($mensaje, 'de 3 a 4 personas'));
+
+    $this->actingAs($this->cliente)
+        ->postJson('/reservas', ($this->datos)(['mesa_id' => $mesaDe4->id, 'personas' => 3]))
+        ->assertCreated();
 });
 
 it('returns 422 for a closed day and for a date outside the booking window', function () {

@@ -37,8 +37,9 @@ class ReservationService
         $this->verificarVentana($turno, $date);
         $this->verificarDiaAbierto($date);
 
-        if ($personas < 1 || $personas > $mesa->capacidad) {
-            throw new InvalidPartySize;
+        // Cada mesa admite desde «capacidad menos 1» hasta su capacidad (ver Mesa::admite).
+        if (! $mesa->admite($personas)) {
+            throw InvalidPartySize::paraMesa($mesa);
         }
 
         try {

@@ -111,13 +111,13 @@ erDiagram
 **Reglas clave**
 
 - **Sin choques:** índice único sobre (`mesa_id`, `fecha_reserva`, `turno_id`, `activa`). `activa` vale 1 mientras la reserva está viva y pasa a `NULL` al cancelarla o marcarla como no presentada. MySQL permite varios `NULL`, así que la mesa vuelve a estar libre. La segunda inserción simultánea falla y el servicio responde «mesa ya tomada».
-- **Estado de mesa derivado:** las mesas no guardan estado. El color del mapa sale de las reservas de la fecha y el turno elegidos: libre, apartada (confirmada), ocupada (sentada), o gris si el grupo no cabe.
+- **Estado de mesa derivado:** las mesas no guardan estado. El color del mapa sale de las reservas de la fecha y el turno elegidos: libre, apartada (confirmada), ocupada (sentada), o gris (`no_cabe`) si el grupo no encaja en la mesa (más grande que su capacidad o más chico que su mínimo).
 - **Todo pedido nace de una reserva.** Una reserva puede tener varias rondas (`pedidos`).
 - **El ticket y el reporte se calculan** sumando `items_pedido` (sin pedidos cancelados). No hay tablas de tickets.
 - **Integridad:** claves foráneas con restricciones, migraciones para toda la estructura y *seeders* para turnos, estados, roles, menú de demostración, mesas y usuarios de prueba.
 - **Fotos del menú en el repositorio** (carpeta `public`), cargadas por los *seeders*, para no depender de un disco persistente.
 
-**Parámetros por defecto:** los turnos (cantidad y horas) **se definen más adelante**; mientras tanto los *seeders* usan 3 turnos de 90 minutos como valor provisional, editables por el administrador; reservas hasta 30 días hacia adelante; el cliente puede cancelar hasta 2 horas antes del turno; el cliente solo puede pedir desde su celular cuando la reserva está en estado «sentada»; el personal puede pedir en cualquier momento.
+**Parámetros por defecto:** los turnos (cantidad y horas) **se definen más adelante**; mientras tanto los *seeders* usan 3 turnos de 90 minutos como valor provisional, editables por el administrador; reservas hasta 30 días hacia adelante; cada mesa admite grupos desde su capacidad menos 1 hasta su capacidad (mesa de 2: 1 a 2; de 4: 3 a 4; de 6: 5 a 6; de 8: 7 a 8; decisión de Favio, 2026-12-02), así una pareja no ocupa una mesa de 8; el cliente puede cancelar hasta 2 horas antes del turno; el cliente solo puede pedir desde su celular cuando la reserva está en estado «sentada»; el personal puede pedir en cualquier momento.
 
 ## 7. Arquitectura (MVC con servicios)
 

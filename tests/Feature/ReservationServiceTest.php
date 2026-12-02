@@ -24,7 +24,7 @@ beforeEach(function () {
 
     $this->service = new ReservationService;
     $this->turno = Turno::orderBy('hora_inicio')->first();
-    $this->mesa = Mesa::factory()->create(['capacidad' => 4]);
+    $this->mesa = Mesa::factory()->create(['capacidad' => 2]);
     $this->cliente = User::factory()->cliente()->create();
     $this->manana = CarbonImmutable::parse('2027-01-11', 'America/Lima');
 });
@@ -74,7 +74,7 @@ it('cancels at least 2 hours before the shift, otherwise throws CancellationTooL
     $dentroDelMargen = $this->service->cancel($reserva, $this->cliente);
     expect($dentroDelMargen->estado->codigo)->toBe('cancelada');
 
-    $otraMesa = Mesa::factory()->create(['capacidad' => 4]);
+    $otraMesa = Mesa::factory()->create(['capacidad' => 2]);
     $this->travelTo(CarbonImmutable::parse('2027-01-10 12:00', 'America/Lima'));
     $segunda = $this->service->book($this->cliente, $otraMesa, $this->turno, $hoy, 2);
 
@@ -129,14 +129,30 @@ it('rejects a closed business day', function () {
     expect(Reserva::count())->toBe(0);
 });
 
-it('rejects party size 0 or above the table capacity', function () {
-    expect(fn () => $this->service->book($this->cliente, $this->mesa, $this->turno, $this->manana, 0))
-        ->toThrow(InvalidPartySize::class);
+it('rejects a party size outside the table range, from capacity minus 1 up to capacity', function () {
+    $mesaDe4 = Mesa::factory()->create(['capacidad' => 4]);
 
-    expect(fn () => $this->service->book($this->cliente, $this->mesa, $this->turno, $this->manana, 5))
-        ->toThrow(InvalidPartySize::class);
+    // La mesa de 4 admite 3 o 4: 0, 2 y 5 se rechazan (mínimo, grupo muy chico, y más que la capacidad).
+    foreach ([0, 2, 5] as $personas) {
+        expect(fn () => $this->service->book($this->cliente, $mesaDe4, $this->turno, $this->manana, $personas))
+            ->toThrow(InvalidPartySize::class);
+    }
 
-    expect($this->service->book($this->cliente, $this->mesa, $this->turno, $this->manana, 4)->personas)->toBe(4);
+    expect($this->service->book($this->cliente, $mesaDe4, $this->turno, $this->manana, 3)->personas)->toBe(3);
+
+    // La mesa de 2 (la de estas pruebas) admite 1 o 2.
+    expect(fn () => $this->service->book($this->cliente, $this->mesa, $this->turno, $this->manana, 3))
+        ->toThrow(InvalidPartySize::class);
+    expect($this->service->book($this->cliente, $this->mesa, $this->turno, $this->manana, 1)->personas)->toBe(1);
+
+    expect(Reserva::count())->toBe(2);
+});
+
+it('says the range of the table in the error message', function () {
+    $mesaDe6 = Mesa::factory()->create(['capacidad' => 6]);
+
+    expect(fn () => $this->service->book($this->cliente, $mesaDe6, $this->turno, $this->manana, 2))
+        ->toThrow(InvalidPartySize::class, 'de 5 a 6 personas');
 });
 
 it('does not let another user cancel or cancel a seated reservation', function () {
@@ -196,7 +212,7 @@ it('only seats or marks as no show a confirmed reservation', function () {
 
 it('does not disguise other database errors as TableAlreadyBooked', function () {
     // Una mesa que no existe en la base rompe la clave foránea (error 1452), no el índice único.
-    $mesaFantasma = Mesa::factory()->make(['id' => 999999, 'capacidad' => 4]);
+    $mesaFantasma = Mesa::factory()->make(['id' => 999999, 'capacidad' => 2]);
 
     expect(fn () => $this->service->book($this->cliente, $mesaFantasma, $this->turno, $this->manana, 2))
         ->toThrow(QueryException::class);

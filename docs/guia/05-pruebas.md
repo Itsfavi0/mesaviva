@@ -43,6 +43,8 @@ Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pa
 - **`getJson(...)` y `assertJsonValidationErrors('campo')`**: piden una ruta como lo haría JavaScript y comprueban que el 422 nombre el campo con error. Sin sesión, `getJson` recibe **401** (con `get` normal sería una redirección al login).
 - **`postJson`, `deleteJson` y los `assert...`**: `assertCreated` (201), `assertConflict` (409), `assertUnprocessable` (422), `assertForbidden` (403), `assertTooManyRequests` (429). Para JSON se puede mirar un campo con `assertJsonPath('estado', 'confirmada')`.
 - **Probar el límite de peticiones:** repetir la petición 10 veces y comprobar que la 11.ª da 429. Las peticiones fallidas también cuentan.
+- **Datasets con `->with([...])`**: ejecutan la misma prueba con varios datos (`'mesa de 4' => [4, 3]`) y cada caso aparece por separado, con nombre, en el resultado.
+- **Mensaje en una expectativa:** `expect(...)->toBeTrue('mensaje')` muestra ese texto si falla, útil en bucles.
 - **Ayudantes dentro de `beforeEach`**: se guardan como funciones en `$this` (`$this->mesa = fn (...) => ...`) y se llaman `($this->mesa)(1)`. Así no se declaran funciones globales que puedan chocar con otro archivo de pruebas.
 - **Comprobar el error esperado**: `toThrow(Clase::class, 'texto del mensaje')`.
 
@@ -55,6 +57,7 @@ Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pa
 | `tests/Feature/Database/ReservationUniquenessTest.php` | Índice único y `CHECK` de la base |
 | `tests/Feature/Database/MesaPisoTest.php` | Piso 1 o 2, forma rectangular y el reemplazo de zonas del `ZonaSeeder` |
 | `tests/Feature/Models/RelationshipsTest.php` | Relaciones entre modelos |
+| `tests/Feature/Models/MesaCapacityTest.php` | Cuántas personas admite cada mesa (capacidad menos 1 a capacidad) |
 | `tests/Feature/RolesTest.php` | Permisos por rol |
 | `tests/Feature/ReservationServiceTest.php` | Reglas de reserva |
 | `tests/Feature/AvailabilityTest.php` | Estado de cada mesa y el JSON del mapa |

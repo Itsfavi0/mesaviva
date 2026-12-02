@@ -29,7 +29,7 @@ Una clase que concentra las *reglas de negocio* («¿se puede reservar esto?»).
 | `seat(...)` | Pasa a `sentada` y guarda `hora_llegada` |
 | `markNoShow(...)` | Pasa a `no_presentado` y deja `activa = null` |
 
-Reglas de reserva: grupo de 1 hasta la capacidad de la mesa; fecha entre hoy y 30 días; no un turno que ya empezó; solo días con `abierto = true` (un día sin configurar cuenta como cerrado). `seat` y `markNoShow` solo se aplican a una reserva `confirmada`.
+Reglas de reserva: el grupo debe estar entre «capacidad menos 1» y la capacidad de la mesa (ver más abajo); fecha entre hoy y 30 días; no un turno que ya empezó; solo días con `abierto = true` (un día sin configurar cuenta como cerrado). `seat` y `markNoShow` solo se aplican a una reserva `confirmada`.
 
 ### Excepciones propias
 
@@ -38,7 +38,7 @@ En vez de devolver `false`, cada regla rota lanza una excepción con nombre y un
 | Excepción | Cuándo |
 | --- | --- |
 | `TableAlreadyBooked` | La mesa ya tiene reserva activa en ese turno |
-| `InvalidPartySize` | 0 personas o más que la capacidad |
+| `InvalidPartySize` | El grupo no está entre el mínimo y la capacidad de la mesa (el mensaje dice el rango, por ejemplo «de 3 a 4 personas») |
 | `RestaurantClosed` | Día cerrado |
 | `OutsideBookingWindow` | Fecha pasada, turno ya empezado o más de 30 días |
 | `CancellationTooLate` | Faltan menos de 2 horas, o la reserva ya no está confirmada |
@@ -52,6 +52,27 @@ Así el controlador puede mostrar el mensaje exacto con `catch`.
 3. **Un solo `UPDATE` al cambiar de estado.** `estado_id` y `activa` cambian juntos; si fueran dos pasos, una caída entre ambos dejaría una reserva «cancelada» bloqueando la mesa.
 4. **Mensaje por defecto de una excepción:** se define como valor por defecto del constructor (`string $message = '...'`). Con `protected $message` y `new Excepcion(previous: $e)` el mensaje salía vacío; lo detectó una prueba.
 
+## Cuántas personas admite cada mesa
+
+Regla de Favio (2026-12-02): cada mesa admite desde **su capacidad menos 1** hasta su capacidad.
+
+| Mesa | Admite |
+| --- | --- |
+| de 2 | 1 a 2 |
+| de 4 | 3 a 4 |
+| de 6 | 5 a 6 |
+| de 8 | 7 a 8 |
+
+El efecto es que **cada tamaño de grupo tiene un solo tipo de mesa** (hay una prueba que lo comprueba para 1 a 8). Una pareja no puede reservar la mesa del chef ni el salón privado, que son de 8. La otra cara: si todas las mesas de 2 están tomadas, una pareja no puede usar una de 4.
+
+Cómo está hecho:
+
+1. **Una sola regla, en el modelo.** `Mesa::capacidadMinima()` calcula `max(1, capacidad - 1)` y `Mesa::admite($personas)` dice si el grupo encaja. Los dos servicios la usan: `ReservationService.book` (lanza `InvalidPartySize`) y `AvailabilityService` (pinta la mesa `no_cabe`). Si la regla cambia, se cambia en un solo sitio.
+2. **El mínimo se calcula, no se guarda.** No hay una columna nueva: si el administrador cambia la capacidad de una mesa en T13, su mínimo se ajusta solo. Si algún día hace falta una excepción por mesa, se agrega la columna entonces.
+3. **El estado se sigue llamando `no_cabe`** aunque ahora también cubra «sobra mesa» (un grupo muy chico). Para el mapa son lo mismo: la mesa gris no se puede elegir para ese grupo.
+4. **El mensaje de error dice el rango:** `InvalidPartySize::paraMesa($mesa)` arma «Esta mesa admite de 3 a 4 personas.» (un *constructor con nombre*: un método estático que crea la excepción ya con su texto).
+5. La base **no** impone esta regla (no sería un `CHECK` simple porque depende de la capacidad de la mesa y de las personas de otra tabla). Sigue habiendo `CHECK` de 1 a 8 personas.
+
 ## Disponibilidad de mesas (T8)
 
 `AvailabilityService::forSlot(fecha, turno, personas)` devuelve, para cada mesa activa, su estado en ese día y turno. La ruta `GET /reservas/disponibilidad` (exige sesión) lo entrega en JSON; la usarán el plano 2D (T14) y el mapa 3D (T18). Ejemplo de consulta: `/reservas/disponibilidad?fecha=2027-01-11&turno_id=1&personas=4`.
@@ -60,7 +81,7 @@ Cada elemento trae exactamente `id`, `numero`, `zona`, `piso`, `capacidad`, `pos
 
 | Estado | Cuándo | Prioridad |
 | --- | --- | --- |
-| `no_cabe` | La capacidad es menor que las personas pedidas | 1.ª: manda sobre todo |
+| `no_cabe` | El grupo no encaja: es más grande que la capacidad o más chico que el mínimo de la mesa | 1.ª: manda sobre todo |
 | `ocupada` | Reserva activa `sentada` (o `completada`: sigue bloqueando el turno) | 2.ª |
 | `apartada` | Reserva activa `confirmada` | 3.ª |
 | `libre` | Sin reserva activa | |

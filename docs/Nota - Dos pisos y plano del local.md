@@ -6,7 +6,9 @@ Estado: **aplicada el 2026-12-02** (después de T9 y antes de T10). Anotada ese 
 
 **Ajustes que salieron de la revisión de esta nota (ya aplicados):** `piso` va después de `zona` en el JSON; `ZonaSeeder` retira las zonas del diseño anterior que ninguna mesa use (con `insertOrIgnore` solas no se borraban); las anotaciones «(mesa del chef)» y «(entrada)» de la columna Zona de la tabla de abajo no son zonas.
 
-**Decisiones abiertas:** (1) una **capacidad mínima por mesa**, porque hoy una pareja puede reservar la mesa de 8 (la del chef o el salón privado); (2) de dónde salen las **paredes, la escalera y el tamaño del salón** en T14 y T18 (propuesta: un archivo de configuración compartido por el plano 2D y el mapa 3D).
+**Resuelta (2026-12-02):** la **capacidad mínima por mesa** que faltaba. Favio decidió: mesa de 2 admite desde 1; de 4, desde 3; de 6, desde 5; de 8, desde 7 (capacidad menos 1 hasta la capacidad). Así una pareja no reserva la mesa de 8 (la del chef o el salón privado). Está en `Mesa::admite()`; ver `docs/guia/04-reglas-del-negocio.md`.
+
+**Decisión abierta:** de dónde salen las **paredes, la escalera y el tamaño del salón** en T14 y T18 (propuesta: un archivo de configuración compartido por el plano 2D y el mapa 3D).
 
 ## De dónde sale
 
