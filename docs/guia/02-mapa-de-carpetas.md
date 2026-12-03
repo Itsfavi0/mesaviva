@@ -28,7 +28,7 @@ mesaviva-app/
 │   ├── images/menu/      fotos de los platos (sí se suben a Git, ya convertidas a WebP)
 │   └── build/            CSS y JS compilados por Vite (no se sube a Git)
 ├── resources/
-│   ├── css/ y js/        código fuente del front-end (Tailwind, Alpine; `reserve-map-2d.js` dibuja el plano de reservar)
+│   ├── css/ y js/        código fuente del front-end (Tailwind, Alpine; `reserve-map-2d.js` dibuja el plano de reservar y `kitchen.js` la pantalla de cocina)
 │   └── views/            plantillas Blade (pantallas)
 ├── routes/
 │   ├── web.php           TODAS nuestras rutas

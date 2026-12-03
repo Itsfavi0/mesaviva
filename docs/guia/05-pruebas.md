@@ -75,6 +75,11 @@ Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pa
 - **`toThrow(Clase::class, 'fragmento')`** comprueba la clase **y** que el mensaje contenga ese texto, así la prueba distingue «ya entregado» de «ya cambió», que son la misma excepción con distinto motivo.
 - **Probar el borde de un rango:** `0`, `-1` y `21` se rechazan y `20` se acepta; un mensaje con «1 y 20» confirma que el texto sale de las constantes.
 - **Pruebas que no necesitan un navegador:** `OrderService` se prueba con `new OrderService` y sin rutas; las pantallas llegan en T16 y T17.
+- **Probar la «pantalla vieja» por HTTP:** se hace un `PATCH` con `desde: recibido` (funciona) y otro igual (devuelve 422 y el pedido sigue en «preparando»). Así se reproduce con dos peticiones lo que ocurre con dos pantallas, sin navegador.
+- **Probar el orden de una lista:** se crean los pedidos en desorden (hace 2, 30 y 10 minutos) y se comprueba con `assertJsonPath('0.id', ...)` quién queda primero. Cuidado con confundirse: el más antiguo va primero.
+- **Mirar los datos de la vista en vez del HTML:** `$respuesta->viewData('configuracion')` devuelve lo que el controlador le pasó a la vista. Sirve cuando el HTML esconde el dato (el JSON de `data-config` lleva las tildes escapadas y `assertSee('clásico')` no lo encontraría).
+- **Probar permisos de tres rutas a la vez:** una prueba recorre la pantalla, el JSON y el `PATCH` con un cliente (403) y con un visitante (redirección o 401 si pide JSON).
+- **Escribir un script para `tinker`:** para crear datos de prueba en la base local se guarda un archivo `.php` y se incluye con `php artisan tinker --execute="include '...';"`; evita problemas de comillas en la terminal.
 - **Datasets con `->with([...])`**: ejecutan la misma prueba con varios datos (`'mesa de 4' => [4, 3]`) y cada caso aparece por separado, con nombre, en el resultado.
 - **Mensaje en una expectativa:** `expect(...)->toBeTrue('mensaje')` muestra ese texto si falla, útil en bucles.
 - **Ayudantes dentro de `beforeEach`**: se guardan como funciones en `$this` (`$this->mesa = fn (...) => ...`) y se llaman `($this->mesa)(1)`. Así no se declaran funciones globales que puedan chocar con otro archivo de pruebas.
@@ -100,6 +105,7 @@ Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pa
 | `tests/Feature/Admin/PlatoTest.php` | Crear, editar y quitar platos, categorías, fotos, alérgenos y permisos del administrador |
 | `tests/Feature/Database/MenuSeederTest.php` | El menú de demostración y que sus fotos sean WebP reales |
 | `tests/Feature/ReservePageTest.php` | La página de reservar: la ficha que recibe JavaScript (turnos, días abiertos, ventana de fechas) y el archivo `config/salon.php` |
+| `tests/Feature/KitchenTest.php` | La pantalla de cocina: lista abierta por orden de llegada, avanzar el estado, 422 con pantalla vieja, permisos y enlace del menú |
 | `tests/Feature/OrderServiceTest.php` | Pedir (precio copiado, quién puede, validaciones, todo o nada) y avanzar el estado sin saltos ni retrocesos |
 | `tests/Feature/StaffTablesTest.php` | Mesas de hoy, turno por defecto, sentar, no presentado y permisos del personal |
 | `tests/Feature/ProfileTest.php` | Perfil y eliminar cuenta |

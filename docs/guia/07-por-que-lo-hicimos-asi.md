@@ -49,6 +49,9 @@ Las decisiones del proyecto y sus razones. Para la defensa: «¿por qué esto y 
 | **Permisos en el servidor** (middleware `role`) | Ocultar un botón no protege nada. |
 | **Tres roles** (`cliente`, `personal`, `administrador`) | Los tres papeles reales de un restaurante con reserva; el administrador accede a todo. |
 | **Primero plano 2D (SVG), después 3D** | El 2D garantiza que el producto funcione; el 3D se construye encima sin riesgo. |
+| **La cocina muestra solo pedidos abiertos de hoy, sin canceladas** | Un cocinero no debe preparar un pedido de una mesa que ya canceló. Al entregarse, la tarjeta se va: la pantalla es de trabajo, no un historial. |
+| **El botón manda `desde` (el estado que la pantalla veía)** | Con dos pantallas, la segunda no empuja el pedido otro paso: el servidor lo rechaza con 422 y la pantalla se refresca. |
+| **Cocina en JavaScript simple, igual que el plano 2D** | Un solo patrón de pantallas que consultan cada 10 s; sin librerías nuevas. |
 | **Un pedido es una ronda y una reserva tiene varias** | Así se refleja cómo se come en un restaurante fino (entradas, fondos, postre) y cocina recibe tandas pequeñas. |
 | **Sin estado «cancelado» en los pedidos** | Menos estados y menos código; un error se resuelve hablando con cocina. El ticket suma todos los pedidos. |
 | **`place` en una transacción y bloqueando la reserva** | Un pedido nunca queda a medias ni se crea sobre una reserva que se cancela en ese instante. |

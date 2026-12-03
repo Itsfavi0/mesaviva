@@ -35,11 +35,13 @@ Orden alfabético. Entre paréntesis, dónde se explica.
 | **`RefreshDatabase`** | Deja la base de pruebas limpia entre pruebas (05). |
 | **Ruta** | Asociación entre una dirección (`/cocina`) y lo que se ejecuta (01). |
 | **Bloqueo de fila (`lockForUpdate`)** | Hace que la base reserve una fila hasta terminar la transacción; los demás esperan su turno (04). |
+| **Estado esperado (`desde`)** | El estado que la pantalla veía al pulsar el botón; el servidor lo compara con el real para no saltarse un paso (04). |
 | **Seeder** | Archivo que carga datos iniciales (03). |
 | **Ronda** | Un pedido: una tanda de platos que la mesa pide a la vez (04). |
 | **Servicio** | Clase con reglas de negocio, usada por los controladores (04). |
 | **Soft delete** | Borrado lógico: se marca `deleted_at`, no se elimina la fila (03). |
 | **SVG y `viewBox`** | Dibujo vectorial hecho con etiquetas. El `viewBox` fija sus unidades (aquí, metros) y el navegador lo escala a cualquier pantalla (04). |
+| **XSS** | Una página que ejecuta código escrito por otra persona (por ejemplo, en una nota de pedido). Se evita escribiendo los textos con `textContent`, no como HTML (04). |
 | **Tailwind** | Estilos con clases pequeñas en el HTML (01). |
 | **Vite** | Compilador del CSS y JS que recarga el navegador al guardar (01). |
 | **Transacción** | Un grupo de cambios en la base que se guardan todos o ninguno (`DB::transaction`) (04). |

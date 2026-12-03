@@ -333,6 +333,35 @@ La lógica está en `verificarQuienPuedePedir`. Ejemplo: Ana reserva la mesa 9. 
 
 **Lo que `OrderService` no hace:** no revisa permisos HTTP ni quién puede pulsar «siguiente» en cocina (eso es de T16, con el middleware `role:personal`), ni hay rutas ni pantalla todavía.
 
+## La pantalla de cocina (T16)
+
+`GET /cocina` muestra una **tarjeta por pedido abierto**, del que llegó primero al último. La ven el personal y el administrador (grupo `role:personal`); un cliente recibe 403 y quien no inició sesión va al login. `KitchenController` no tiene reglas de negocio: pide los datos, llama a `OrderService` y traduce el resultado a JSON.
+
+| Ruta | Para qué |
+| --- | --- |
+| `GET /cocina` | La pantalla. La primera carga ya trae los pedidos dentro de `data-config` (no arranca vacía). |
+| `GET /cocina/pedidos` | La misma lista en JSON; `resources/js/kitchen.js` la pide cada 10 segundos. |
+| `PATCH /pedidos/{pedido}/estado` | El botón «Pasar a: …». Llama a `OrderService::advance`. |
+
+**Qué pedidos aparecen** (decidido por Favio el 2026-12-02): los que **no están entregados**, de reservas **de hoy** y que **no estén canceladas ni marcadas como «no se presentó»**. Una reserva `confirmada` de hoy a la que el personal ya le tomó un pedido sí cuenta. Al pasar a «entregado» la tarjeta desaparece; no hay historial en esta pantalla.
+
+**Qué lleva cada tarjeta:** mesa, piso y zona; hora de llegada y «hace N min»; los platos con su cantidad y su nota en negrita (el cocinero no debe pasarla por alto); la etiqueta del estado; y el botón con el estado al que va a pasar (`Pasar a: Listo`). Desde **15 minutos** esperando, la tarjeta se marca con borde rojo **y** con el texto «lleva N min esperando» (no solo color).
+
+**El caso de las dos pantallas.** `OrderService::advance` ya se protegía con un `UPDATE` condicionado, pero eso solo cubre una *copia vieja del pedido dentro de PHP*. Por HTTP, el controlador siempre carga el pedido fresco de la base: si dos pantallas ven «recibido» y las dos pulsan «siguiente», la segunda petición encontraría «preparando» y lo pasaría a «listo», saltándose un paso. Por eso el botón manda también **`desde`: el estado que la pantalla veía**. El controlador pone ese estado en la copia del pedido antes de llamar a `advance`, y el `UPDATE ... WHERE estado_id = <desde>` comprueba de forma atómica que nadie lo movió:
+
+```php
+$pedido->estado_id = EstadoPedido::where('codigo', $datos['desde'])->value('id'); // «como lo vio la pantalla»
+$pedido = $this->pedidos->advance($pedido);                                     // UPDATE condicionado
+```
+
+Si el estado ya cambió, responde **422** «El estado de este pedido ya cambió (alguien más lo avanzó). Actualiza la pantalla.» y la pantalla muestra ese aviso y se refresca sola. Un pedido ya entregado también devuelve 422. Los dos casos usan 422, como pide el plan.
+
+**El texto de los clientes se escribe como texto, nunca como HTML.** Las notas ("sin ají") las escribe un cliente. En `kitchen.js` todo se pone con `textContent`, así que una nota como `<b>hola</b>` se ve tal cual y no se interpreta (si se usara `innerHTML` se podría ejecutar código en la pantalla de cocina, un XSS). Se comprobó a mano en el navegador.
+
+**Detalles de la pantalla:** el botón se desactiva mientras viaja la petición; una respuesta vieja se descarta con un contador de consultas; si la sesión vence (401/419) se detiene la consulta y avisa; el contador «N pedidos abiertos» se anuncia con `aria-live`. Además, `tailwind.config.js` ahora también mira `resources/js/` para generar las clases que `kitchen.js` escribe en el DOM (si no, Tailwind no las vería y la tarjeta saldría sin estilos).
+
+**Límites conocidos:** nadie puede crear pedidos desde la web todavía (llega en T17), así que por ahora se prueban con datos creados a mano; no suena ni parpadea al llegar un pedido nuevo; `PATCH /pedidos/{id}/estado` no comprueba que la reserva siga abierta (la pantalla ya no muestra pedidos de reservas canceladas, pero una petición directa sí podría avanzarlos).
+
 ## Reglas que ya están decididas (de la revisión de código)
 
 - Borrar una cuenta que tiene reservas no se permite: se muestra un aviso (las reservas son historial de pagos y reportes).

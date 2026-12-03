@@ -28,6 +28,9 @@
                         <x-nav-link :href="route('mesas.index')" :active="request()->routeIs('mesas.index')">
                             Mesas de hoy
                         </x-nav-link>
+                        <x-nav-link :href="route('cocina')" :active="request()->routeIs('cocina')">
+                            Cocina
+                        </x-nav-link>
                     @endif
                     @if (Auth::user()->esAdministrador())
                         <x-nav-link :href="route('admin.menu.index')" :active="request()->routeIs('admin.menu.*')">
@@ -104,6 +107,9 @@
             @if (Auth::user()->tieneRol('personal', 'administrador'))
                 <x-responsive-nav-link :href="route('mesas.index')" :active="request()->routeIs('mesas.index')">
                     Mesas de hoy
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('cocina')" :active="request()->routeIs('cocina')">
+                    Cocina
                 </x-responsive-nav-link>
             @endif
             @if (Auth::user()->esAdministrador())

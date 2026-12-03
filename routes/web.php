@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\MesaController;
 use App\Http\Controllers\Admin\PlatoController;
 use App\Http\Controllers\Admin\TurnoController;
 use App\Http\Controllers\AvailabilityController;
+use App\Http\Controllers\KitchenController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReservationController;
@@ -56,8 +57,10 @@ Route::middleware(['auth', 'role:administrador'])->prefix('admin/local')->name('
 });
 
 Route::middleware(['auth', 'role:personal'])->group(function () {
-    // Ruta provisional: la pantalla real llega en T16.
-    Route::get('/cocina', fn () => 'Pantalla de cocina')->name('cocina');
+    // Cocina (T16): la pantalla, la lista en JSON (se consulta cada 10 s) y el botón «siguiente estado».
+    Route::get('/cocina', [KitchenController::class, 'index'])->name('cocina');
+    Route::get('/cocina/pedidos', [KitchenController::class, 'pedidos'])->name('cocina.pedidos');
+    Route::patch('/pedidos/{pedido}/estado', [KitchenController::class, 'avanzar'])->name('pedidos.estado');
 
     Route::get('/mesas', [StaffTableController::class, 'index'])->name('mesas.index');
     Route::patch('/reservas/{reserva}/sentar', [StaffTableController::class, 'sentar'])->name('reservas.sentar');

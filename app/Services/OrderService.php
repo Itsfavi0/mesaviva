@@ -108,25 +108,37 @@ class OrderService
     {
         $ids = EstadoPedido::pluck('id', 'codigo');
         $actual = $ids->search($pedido->estado_id);
-        $posicion = array_search($actual, self::SECUENCIA, true);
 
-        if ($posicion === false) {
+        if (! in_array($actual, self::SECUENCIA, true)) {
             throw new InvalidOrderTransition('Este pedido tiene un estado que no se reconoce.');
         }
 
-        if (! isset(self::SECUENCIA[$posicion + 1])) {
+        $siguiente = $this->siguiente($actual);
+
+        if ($siguiente === null) {
             throw InvalidOrderTransition::yaEntregado();
         }
 
         $filas = Pedido::whereKey($pedido->getKey())
             ->where('estado_id', $pedido->estado_id)
-            ->update(['estado_id' => $ids[self::SECUENCIA[$posicion + 1]]]);
+            ->update(['estado_id' => $ids[$siguiente]]);
 
         if ($filas !== 1) {
             throw InvalidOrderTransition::yaCambio();
         }
 
         return $pedido->refresh()->load('estado');
+    }
+
+    /**
+     * El código del estado que viene después de `$codigo`, o null si ya es el último («entregado»).
+     * La pantalla de cocina lo usa para escribir en el botón a dónde va a pasar el pedido.
+     */
+    public function siguiente(string $codigo): ?string
+    {
+        $posicion = array_search($codigo, self::SECUENCIA, true);
+
+        return $posicion === false ? null : (self::SECUENCIA[$posicion + 1] ?? null);
     }
 
     /**
