@@ -1,3 +1,336 @@
+/* Letras del sitio: se sirven desde el propio proyecto (funcionan sin internet). */
+@import '@fontsource-variable/jost';
+@import '@fontsource/cormorant-garamond/500.css';
+@import '@fontsource/cormorant-garamond/600.css';
+@import '@fontsource/cormorant-garamond/500-italic.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/*
+ * Identidad visual de MesaViva (paleta de Casa Alba en modo claro y oscuro).
+ *
+ * Cada color tiene dos valores crudos (--l-* claro, --d-* oscuro) y un color
+ * final (--c-*) que elige uno según el `color-scheme` de la página con
+ * light-dark(). El esquema sale del dispositivo, salvo que la persona use el
+ * botón de tema: eso cambia <meta name="color-scheme"> (ver resources/js/theme.js).
+ * Tailwind lee los --c-* (tailwind.config.js), por eso en las vistas se escribe
+ * bg-surface, text-fg, border-line, etc. y no hace falta ninguna clase dark:.
+ */
+:root {
+    --l-canvas: #f7f2ee;   --d-canvas: #120b0d;
+    --l-surface: #fffcfa;  --d-surface: #1c1114;
+    --l-surface2: #efe7e1; --d-surface2: #271820;
+    --l-line: #d9cbc3;     --d-line: #3a2d24;
+    --l-line-strong: #8f7f78; --d-line-strong: #8c7650;
+    --l-fg: #1c1215;       --d-fg: #f2e8d5;
+    --l-muted: #66575a;    --d-muted: #b0a18d;
+    --l-primary: #6b1d2e;  --d-primary: #c9a45c;
+    --l-on-primary: #fbf4ea; --d-on-primary: #120b0d;
+    --l-primary-hover: #55162a; --d-primary-hover: #d6b36a;
+    --l-primary-tint: #efd9dc; --d-primary-tint: #3a2a14;
+    --l-brass: #9a7a31;    --d-brass: #c9a45c;
+    --l-link: #6b1d2e;     --d-link: #d6b36a;
+    --l-focus: #6b1d2e;    --d-focus: #d6b36a;
+    --l-libre: #25724a;    --d-libre: #7fcba0;
+    --l-libre-bg: #dff1e6; --d-libre-bg: #16291f;
+    --l-apartada: #8a5a00; --d-apartada: #e0b050;
+    --l-apartada-bg: #f6e7c6; --d-apartada-bg: #2c2210;
+    --l-ocupada: #a3283d;  --d-ocupada: #e07a8d;
+    --l-ocupada-bg: #f6dadd; --d-ocupada-bg: #351820;
+    --l-nocabe: #5b5b61;   --d-nocabe: #a79f94;
+    --l-nocabe-bg: #e6e3e3; --d-nocabe-bg: #25201f;
+    --l-scrim: #1c121599;  --d-scrim: #000000b3;
+
+    /* Navegadores sin light-dark(): se usa el tema del dispositivo. */
+    --c-canvas: var(--l-canvas);
+    --c-surface: var(--l-surface);
+    --c-surface2: var(--l-surface2);
+    --c-line: var(--l-line);
+    --c-line-strong: var(--l-line-strong);
+    --c-fg: var(--l-fg);
+    --c-muted: var(--l-muted);
+    --c-primary: var(--l-primary);
+    --c-on-primary: var(--l-on-primary);
+    --c-primary-hover: var(--l-primary-hover);
+    --c-primary-tint: var(--l-primary-tint);
+    --c-brass: var(--l-brass);
+    --c-link: var(--l-link);
+    --c-focus: var(--l-focus);
+    --c-libre: var(--l-libre);
+    --c-libre-bg: var(--l-libre-bg);
+    --c-apartada: var(--l-apartada);
+    --c-apartada-bg: var(--l-apartada-bg);
+    --c-ocupada: var(--l-ocupada);
+    --c-ocupada-bg: var(--l-ocupada-bg);
+    --c-nocabe: var(--l-nocabe);
+    --c-nocabe-bg: var(--l-nocabe-bg);
+    --c-scrim: var(--l-scrim);
+
+    color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --c-canvas: var(--d-canvas);
+        --c-surface: var(--d-surface);
+        --c-surface2: var(--d-surface2);
+        --c-line: var(--d-line);
+        --c-line-strong: var(--d-line-strong);
+        --c-fg: var(--d-fg);
+        --c-muted: var(--d-muted);
+        --c-primary: var(--d-primary);
+        --c-on-primary: var(--d-on-primary);
+        --c-primary-hover: var(--d-primary-hover);
+        --c-primary-tint: var(--d-primary-tint);
+        --c-brass: var(--d-brass);
+        --c-link: var(--d-link);
+        --c-focus: var(--d-focus);
+        --c-libre: var(--d-libre);
+        --c-libre-bg: var(--d-libre-bg);
+        --c-apartada: var(--d-apartada);
+        --c-apartada-bg: var(--d-apartada-bg);
+        --c-ocupada: var(--d-ocupada);
+        --c-ocupada-bg: var(--d-ocupada-bg);
+        --c-nocabe: var(--d-nocabe);
+        --c-nocabe-bg: var(--d-nocabe-bg);
+        --c-scrim: var(--d-scrim);
+    }
+}
+
+/* Navegadores con light-dark(): siguen al color-scheme, también al que fija el botón de tema. */
+@supports (color: light-dark(white, black)) {
+    :root {
+        --c-canvas: light-dark(var(--l-canvas), var(--d-canvas));
+        --c-surface: light-dark(var(--l-surface), var(--d-surface));
+        --c-surface2: light-dark(var(--l-surface2), var(--d-surface2));
+        --c-line: light-dark(var(--l-line), var(--d-line));
+        --c-line-strong: light-dark(var(--l-line-strong), var(--d-line-strong));
+        --c-fg: light-dark(var(--l-fg), var(--d-fg));
+        --c-muted: light-dark(var(--l-muted), var(--d-muted));
+        --c-primary: light-dark(var(--l-primary), var(--d-primary));
+        --c-on-primary: light-dark(var(--l-on-primary), var(--d-on-primary));
+        --c-primary-hover: light-dark(var(--l-primary-hover), var(--d-primary-hover));
+        --c-primary-tint: light-dark(var(--l-primary-tint), var(--d-primary-tint));
+        --c-brass: light-dark(var(--l-brass), var(--d-brass));
+        --c-link: light-dark(var(--l-link), var(--d-link));
+        --c-focus: light-dark(var(--l-focus), var(--d-focus));
+        --c-libre: light-dark(var(--l-libre), var(--d-libre));
+        --c-libre-bg: light-dark(var(--l-libre-bg), var(--d-libre-bg));
+        --c-apartada: light-dark(var(--l-apartada), var(--d-apartada));
+        --c-apartada-bg: light-dark(var(--l-apartada-bg), var(--d-apartada-bg));
+        --c-ocupada: light-dark(var(--l-ocupada), var(--d-ocupada));
+        --c-ocupada-bg: light-dark(var(--l-ocupada-bg), var(--d-ocupada-bg));
+        --c-nocabe: light-dark(var(--l-nocabe), var(--d-nocabe));
+        --c-nocabe-bg: light-dark(var(--l-nocabe-bg), var(--d-nocabe-bg));
+        --c-scrim: light-dark(var(--l-scrim), var(--d-scrim));
+    }
+}
+
+/* El botón de tema cambia <meta name="color-scheme">; aquí se refleja en el CSS. */
+:root:has(> head > meta[name='color-scheme'][content='dark']) {
+    color-scheme: dark;
+}
+:root:has(> head > meta[name='color-scheme'][content='light']) {
+    color-scheme: light;
+}
+
+@layer base {
+    html {
+        scrollbar-color: var(--c-line-strong) var(--c-surface2);
+        accent-color: var(--c-primary);
+    }
+
+    body {
+        background-color: var(--c-canvas);
+        color: var(--c-fg);
+        /* Las cifras de la Cormorant son «de texto» (el 1 parece una I): se fuerzan alineadas. */
+        font-variant-numeric: lining-nums;
+    }
+
+    h1, h2, h3 {
+        text-wrap: balance;
+    }
+
+    ::selection {
+        background-color: var(--c-primary);
+        color: var(--c-on-primary);
+    }
+
+    ::placeholder {
+        color: var(--c-muted);
+        opacity: 1;
+    }
+
+    :focus-visible {
+        outline: 3px solid var(--c-focus);
+        outline-offset: 2px;
+    }
+
+    /* Los campos ya dibujan su propio foco (borde + anillo). */
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible {
+        outline: none;
+    }
+
+    /* @tailwindcss/forms pinta los campos de blanco: se re-pintan con la paleta. */
+    [type='text'], [type='email'], [type='url'], [type='password'], [type='number'],
+    [type='date'], [type='datetime-local'], [type='month'], [type='search'], [type='tel'],
+    [type='time'], [type='week'], [multiple], textarea, select {
+        background-color: var(--c-surface);
+        border-color: var(--c-line-strong);
+        color: var(--c-fg);
+    }
+    [type='checkbox'], [type='radio'] {
+        background-color: var(--c-surface);
+        border-color: var(--c-line-strong);
+        color: var(--c-primary);
+    }
+    [type='checkbox']:focus, [type='radio']:focus {
+        --tw-ring-color: var(--c-focus);
+    }
+}
+
+@layer components {
+    /* Títulos de página y de bloque: Cormorant, con cifras alineadas. */
+    .titulo {
+        font-family: theme('fontFamily.display');
+        font-weight: 600;
+        line-height: 1.1;
+        font-variant-numeric: lining-nums tabular-nums;
+        font-feature-settings: 'lnum' 1, 'tnum' 1;
+    }
+
+    /* Sello de mesa: el número dentro de un anillo (firma visual del sitio). */
+    .sello {
+        display: inline-grid;
+        place-items: center;
+        flex: none;
+        width: 2.75rem;
+        height: 2.75rem;
+        border-radius: 9999px;
+        border: 3px solid var(--c-brass);
+        font-family: theme('fontFamily.display');
+        font-weight: 600;
+        font-size: 1.35rem;
+        line-height: 1;
+        font-variant-numeric: lining-nums tabular-nums;
+        font-feature-settings: 'lnum' 1, 'tnum' 1;
+        color: var(--c-fg);
+    }
+
+    /* Etiquetas de estado: color de fondo + texto + punto con forma propia. */
+    .etiqueta {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        border-radius: 9999px;
+        padding: 0.15rem 0.75rem;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        line-height: 1.4;
+    }
+    .etiqueta-libre { background-color: var(--c-libre-bg); color: var(--c-libre); }
+    .etiqueta-apartada { background-color: var(--c-apartada-bg); color: var(--c-apartada); }
+    .etiqueta-ocupada { background-color: var(--c-ocupada-bg); color: var(--c-ocupada); }
+    .etiqueta-nocabe { background-color: var(--c-nocabe-bg); color: var(--c-nocabe); }
+    .etiqueta-elegida { background-color: var(--c-primary-tint); color: var(--c-fg); }
+
+
+    /* Botones: un solo tamaño cómodo para el dedo (44 px de alto). */
+    .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        min-height: 2.75rem;
+        padding: 0 1.25rem;
+        border: 1px solid transparent;
+        border-radius: 0.625rem;
+        font-weight: 600;
+        font-size: 0.9375rem;
+        line-height: 1.2;
+        text-decoration: none;
+        cursor: pointer;
+    }
+    .btn:disabled, .btn[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background-color: var(--c-primary); color: var(--c-on-primary); }
+    .btn-primary:hover:not(:disabled) { background-color: var(--c-primary-hover); }
+    .btn-secondary { background-color: transparent; color: var(--c-fg); border-color: var(--c-line-strong); }
+    .btn-secondary:hover:not(:disabled) { background-color: var(--c-surface2); }
+    .btn-danger { background-color: var(--c-ocupada); color: var(--c-on-primary); }
+    .btn-danger:hover:not(:disabled) { filter: brightness(1.1); }
+    @media (prefers-reduced-motion: no-preference) {
+        .btn { transition: background-color 0.15s ease-out, filter 0.15s ease-out; }
+    }
+
+    /* Botón redondo de tema: la luna se ve en claro y el sol en oscuro. */
+    .tema-btn {
+        display: inline-grid;
+        place-items: center;
+        flex: none;
+        width: 2.75rem;
+        height: 2.75rem;
+        border-radius: 9999px;
+        border: 1px solid var(--c-line-strong);
+        background-color: transparent;
+        color: var(--c-fg);
+        cursor: pointer;
+    }
+    .tema-btn:hover { background-color: var(--c-surface2); }
+    .tema-sol { display: none; }
+    @media (prefers-color-scheme: dark) {
+        .tema-luna { display: none; }
+        .tema-sol { display: inline; }
+    }
+    :root:has(> head > meta[name='color-scheme'][content='dark']) .tema-luna { display: none; }
+    :root:has(> head > meta[name='color-scheme'][content='dark']) .tema-sol { display: inline; }
+    :root:has(> head > meta[name='color-scheme'][content='light']) .tema-luna { display: inline; }
+    :root:has(> head > meta[name='color-scheme'][content='light']) .tema-sol { display: none; }
+
+
+    /* Plano 2D (resources/js/reserve-map-2d.js): colores del plano con la paleta. Además del color,
+       cada estado tiene su propio borde (fino, punteado, grueso) puesto desde el JS. */
+    .mesa-libre { fill: var(--c-libre-bg); stroke: var(--c-libre); }
+    .mesa-apartada { fill: var(--c-apartada-bg); stroke: var(--c-apartada); }
+    .mesa-ocupada { fill: var(--c-ocupada-bg); stroke: var(--c-ocupada); }
+    .mesa-nocabe { fill: var(--c-nocabe-bg); stroke: var(--c-nocabe); }
+    .mesa-elegida { fill: var(--c-primary-tint); stroke: var(--c-primary); }
+    .mesa-numero {
+        fill: var(--c-fg);
+        font-family: theme('fontFamily.display');
+        font-weight: 600;
+        font-variant-numeric: lining-nums tabular-nums;
+        font-feature-settings: 'lnum' 1, 'tnum' 1;
+    }
+    .plano-pared { fill: var(--c-surface2); stroke: var(--c-line-strong); }
+    .plano-escalera { fill: var(--c-surface); stroke: var(--c-line-strong); stroke-dasharray: 0.3 0.2; }
+    .plano-peldano { stroke: var(--c-line-strong); }
+    .plano-rotulo { fill: var(--c-muted); }
+
+
+    /* Punto de la etiqueta: libre = anillo, reservada = anillo punteado, ocupada = lleno (otra señal además del color). */
+    .punto {
+        display: inline-block;
+        width: 0.7rem;
+        height: 0.7rem;
+        border: 2px solid currentColor;
+        border-radius: 9999px;
+    }
+    .punto-apartada { border-style: dashed; }
+    .punto-ocupada { background-color: currentColor; }
+
+    /* Contenedores: tarjeta y panel de trabajo. */
+    .tarjeta {
+        background-color: var(--c-surface);
+        border: 1px solid var(--c-line);
+        border-radius: 0.75rem;
+    }
+}
+
+@media (forced-colors: active) {
+    .sello { border-color: CanvasText; }
+    .mesa-libre, .mesa-apartada, .mesa-ocupada, .mesa-nocabe, .mesa-elegida { stroke: CanvasText; }
+}

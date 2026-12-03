@@ -15,6 +15,7 @@ Para **Favio y Renzo**: qué es cada cosa del proyecto, por qué está así y c�
 | 5 | [05-pruebas.md](05-pruebas.md) | Pest y el ciclo rojo → verde |
 | 6 | [06-herramientas-y-flujo.md](06-herramientas-y-flujo.md) | Arrancar el proyecto, Git, Trello y comandos útiles |
 | 7 | [07-por-que-lo-hicimos-asi.md](07-por-que-lo-hicimos-asi.md) | Las decisiones y sus razones |
+| 8 | [08-identidad-visual.md](08-identidad-visual.md) | Colores, tema claro/oscuro, letras y las piezas visuales que se repiten |
 | - | [glosario.md](glosario.md) | Términos, una línea cada uno |
 
 ## Si solo tienes 10 minutos
@@ -25,4 +26,4 @@ Para **Favio y Renzo**: qué es cada cosa del proyecto, por qué está así y c�
 
 ## Qué cubre hoy
 
-Tareas T1 a T7 (proyecto base, base de datos, modelos, roles y servicio de reservas). Lo que viene (disponibilidad, vistas, pedidos, cocina, ticket, mapa 3D) se añade al terminar cada tarea.
+Tareas T1 a T16 y la identidad visual (T16b): proyecto base, base de datos, modelos, roles, reservas, plano, menú, local, pedidos y cocina. Lo que viene (disponibilidad, vistas, pedidos, cocina, ticket, mapa 3D) se añade al terminar cada tarea.

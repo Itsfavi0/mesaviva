@@ -4,14 +4,14 @@
 
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+        <h2 class="titulo text-3xl text-fg">
             {{ $editando ? 'Editar el turno' : 'Nuevo turno' }}
         </h2>
     </x-slot>
 
     <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            <div class="p-4 sm:p-8 bg-white shadow sm:rounded-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="tarjeta p-4 sm:p-8">
                 <form method="POST" class="max-w-xl space-y-6"
                       action="{{ $editando ? route('admin.local.turnos.update', $turno) : route('admin.local.turnos.store') }}"
                       x-data="{ enviando: false }" x-on:submit="enviando = true">
@@ -39,12 +39,12 @@
                             <x-input-error :messages="$errors->get('hora_fin')" class="mt-2" />
                         </div>
                     </div>
-                    <p class="-mt-3 text-sm text-gray-500">Un turno empieza y termina el mismo día: no puede cruzar la medianoche.</p>
+                    <p class="-mt-3 text-sm text-muted">Un turno empieza y termina el mismo día: no puede cruzar la medianoche.</p>
 
                     <div>
-                        <label class="inline-flex items-center gap-2 text-sm text-gray-700">
+                        <label class="inline-flex items-center gap-2 text-sm text-fg">
                             <input type="checkbox" name="activo" value="1"
-                                   class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500"
+                                   class="rounded border-line-strong text-link shadow-sm focus:ring-focus"
                                    @checked(old('activo', $turno->activo))>
                             Activo (se puede reservar)
                         </label>
@@ -53,7 +53,7 @@
 
                     <div class="flex items-center gap-4">
                         <x-primary-button x-bind:disabled="enviando">{{ $editando ? 'Guardar cambios' : 'Crear turno' }}</x-primary-button>
-                        <a href="{{ route('admin.local.turnos.index') }}" class="text-sm text-gray-600 hover:text-gray-900">Cancelar</a>
+                        <a href="{{ route('admin.local.turnos.index') }}" class="text-sm text-muted hover:text-fg">Cancelar</a>
                     </div>
                 </form>
             </div>

@@ -59,6 +59,18 @@ Las decisiones del proyecto y sus razones. Para la defensa: «¿por qué esto y 
 | **Plano SVG sin librerías, con JavaScript propio** | Son unas 400 líneas legibles y no hay que aprender un framework; el SVG se escala solo a cualquier pantalla. |
 | **Consultar cada 10 s en vez de tiempo real** | Basta para reservar mesas y evita montar WebSockets (Reverb) en un proyecto de dos semanas. |
 
+## Pantallas y estilo
+
+| Decisión | Razón |
+| --- | --- |
+| **Front y back en un solo repositorio** | Es una app Laravel clásica: las pantallas son vistas Blade que el servidor arma, con sus permisos y su sesión. Separar el front obligaría a construir una API con tokens y a repetir validaciones, semanas que no hay. La separación existe dentro del repo: `resources/` (lo que se ve) y `app/`, `database/` (reglas y datos). Si hiciera falta una app móvil, las reglas ya están en los servicios y bastaría con exponerlas. |
+| **Colores con nombre y dos valores (claro y oscuro)** | Las vistas dicen `text-muted` o `bg-surface`; el tema elige el valor. Cambiar un color es editar un par de líneas en `app.css`, y no hay clases `dark:` repartidas por 40 archivos. |
+| **Tema inicial: el del dispositivo, con botón que recuerda la elección** | Quien tiene el celular en oscuro lo ve oscuro sin hacer nada; quien quiera otra cosa la elige y se guarda. |
+| **Estados con forma además de color** | No todos distinguen verde, ámbar y rojo; cada estado lleva su propio borde y siempre su texto. |
+| **Letras servidas desde el proyecto (`@fontsource`), no desde una CDN** | La demostración funciona sin internet y no se envían datos a un tercero. |
+| **`laravel-lang` solo para desarrollo** | Trae los mensajes de Laravel en español ya traducidos (validación, contraseñas); sus archivos quedan en `lang/` y se suben al repo, así producción no necesita el paquete. |
+| **Nombre visible «MesaViva»** (decisión de Favio) | Casa Alba queda como base de la paleta y las letras, no como nombre. |
+
 ## Forma de trabajar
 
 | Decisión | Razón |

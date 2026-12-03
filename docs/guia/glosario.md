@@ -36,6 +36,9 @@ Orden alfabético. Entre paréntesis, dónde se explica.
 | **Ruta** | Asociación entre una dirección (`/cocina`) y lo que se ejecuta (01). |
 | **Bloqueo de fila (`lockForUpdate`)** | Hace que la base reserve una fila hasta terminar la transacción; los demás esperan su turno (04). |
 | **Estado esperado (`desde`)** | El estado que la pantalla veía al pulsar el botón; el servidor lo compara con el real para no saltarse un paso (04). |
+| **Token de diseño** | Un color (o medida) con nombre, como `--c-fg`; las vistas usan el nombre y el tema decide el valor (08). |
+| **`light-dark()`** | Función de CSS que elige entre dos colores según el tema claro u oscuro de la página (08). |
+| **Sello de mesa** | El número de la mesa dentro de un anillo latón; es la firma visual de MesaViva (08). |
 | **Seeder** | Archivo que carga datos iniciales (03). |
 | **Ronda** | Un pedido: una tanda de platos que la mesa pide a la vez (04). |
 | **Servicio** | Clase con reglas de negocio, usada por los controladores (04). |

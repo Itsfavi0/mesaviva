@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T00:00:00.000Z",
+  "title": "Design System: MesaViva",
+  "extensions": {
+    "colorMeta": {
+      "vino": { "role": "primary", "displayName": "Vino de Casa Alba", "canonical": "#6b1d2e", "tonalRamp": ["#2a0b13", "#3f1220", "#55162a", "#6b1d2e", "#8a3a4a", "#a96574", "#cf9ea8", "#efd9dc"] },
+      "laton": { "role": "secondary", "displayName": "Latón", "canonical": "#9a7a31", "tonalRamp": ["#3a2d10", "#5a461a", "#7a6125", "#9a7a31", "#b8963f", "#c9a45c", "#dfc58f", "#f1e4c4"] },
+      "marfil": { "role": "neutral", "displayName": "Marfil", "canonical": "#f7f2ee", "tonalRamp": ["#1c1215", "#66575a", "#8f7f78", "#d9cbc3", "#efe7e1", "#f7f2ee", "#fbf8f5", "#fffcfa"] },
+      "noche": { "role": "neutral", "displayName": "Noche (modo oscuro)", "canonical": "#120b0d", "tonalRamp": ["#120b0d", "#1c1114", "#271820", "#3a2d24", "#8c7650", "#b0a18d", "#f2e8d5", "#fbf4ea"] },
+      "libre": { "role": "state", "displayName": "Libre", "canonical": "#25724a", "tonalRamp": ["#0f2e1e", "#16291f", "#1b4d33", "#25724a", "#4a9a70", "#7fcba0", "#b9e3cb", "#dff1e6"] },
+      "apartada": { "role": "state", "displayName": "Reservada", "canonical": "#8a5a00", "tonalRamp": ["#2c2210", "#4a3507", "#6b4600", "#8a5a00", "#b88219", "#e0b050", "#efd08f", "#f6e7c6"] },
+      "ocupada": { "role": "state", "displayName": "Ocupada", "canonical": "#a3283d", "tonalRamp": ["#351820", "#5a1a28", "#7d2032", "#a3283d", "#c9566a", "#e07a8d", "#efb0bb", "#f6dadd"] },
+      "no-cabe": { "role": "state", "displayName": "No cabe tu grupo", "canonical": "#5b5b61", "tonalRamp": ["#25201f", "#3a3a3e", "#4a4a4f", "#5b5b61", "#7f7a7a", "#a79f94", "#cbc7c5", "#e6e3e3"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Título del inicio. Cormorant Garamond 600." },
+      "headline": { "displayName": "Headline", "purpose": "Título de cada página." },
+      "title": { "displayName": "Title", "purpose": "Bloques, Piso N, Mesa N, sello de mesa." },
+      "body": { "displayName": "Body", "purpose": "Texto corrido en Jost." },
+      "label": { "displayName": "Label", "purpose": "Etiquetas de estado." },
+      "button": { "displayName": "Button", "purpose": "Texto de botones." }
+    },
+    "shadows": [],
+    "motion": [
+      { "name": "btn-transition", "value": "background-color 0.15s ease-out, filter 0.15s ease-out", "purpose": "Botones; solo con prefers-reduced-motion: no-preference." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "lg", "value": "1024px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Boton principal",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Acción principal: reservar, confirmar.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Reservar una mesa</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:2.75rem;padding:0 1.25rem;border:1px solid transparent;border-radius:.625rem;font-weight:600;font-size:.9375rem;line-height:1.2;cursor:pointer;font-family:'Jost Variable',Jost,sans-serif;transition:background-color .15s ease-out} .ds-btn-primary{background:var(--c-primary,#6b1d2e);color:var(--c-on-primary,#fbf4ea)} .ds-btn-primary:hover{background:var(--c-primary-hover,#55162a)} .ds-btn:focus-visible{outline:3px solid var(--c-focus,#6b1d2e);outline-offset:2px}"
+    },
+    {
+      "name": "Boton secundario",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Acción alternativa: ver la carta, cambiar de piso.",
+      "html": "<button class=\"ds-btn ds-btn-secondary\">Ver la carta</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;min-height:2.75rem;padding:0 1.25rem;border:1px solid transparent;border-radius:.625rem;font-weight:600;font-size:.9375rem;cursor:pointer;font-family:'Jost Variable',Jost,sans-serif} .ds-btn-secondary{background:transparent;color:var(--c-fg,#1c1215);border-color:var(--c-line-strong,#8f7f78)} .ds-btn-secondary:hover{background:var(--c-surface2,#efe7e1)} .ds-btn:focus-visible{outline:3px solid var(--c-focus,#6b1d2e);outline-offset:2px}"
+    },
+    {
+      "name": "Campo de texto",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Campo de formulario de 44 px.",
+      "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"Nombre\">",
+      "css": ".ds-input{min-height:2.75rem;padding:0 .75rem;border-radius:.75rem;border:1px solid var(--c-line-strong,#8f7f78);background:var(--c-surface,#fffcfa);color:var(--c-fg,#1c1215);font-family:'Jost Variable',Jost,sans-serif;font-size:1rem} .ds-input::placeholder{color:var(--c-muted,#66575a)} .ds-input:focus{outline:none;border-color:var(--c-focus,#6b1d2e);box-shadow:0 0 0 2px var(--c-focus,#6b1d2e)}"
+    },
+    {
+      "name": "Enlace de navegacion",
+      "kind": "nav",
+      "refersTo": "nav-link",
+      "description": "Enlace del menú; el activo lleva subrayado interior de latón.",
+      "html": "<a class=\"ds-nav ds-nav-active\" href=\"#\">Reservar</a> <a class=\"ds-nav\" href=\"#\">Carta</a>",
+      "css": ".ds-nav{display:inline-flex;align-items:center;min-height:2.75rem;padding:0 .75rem;border-radius:.5rem;font-size:.875rem;font-weight:500;color:var(--c-muted,#66575a);text-decoration:none;font-family:'Jost Variable',Jost,sans-serif} .ds-nav:hover{background:var(--c-surface2,#efe7e1);color:var(--c-fg,#1c1215)} .ds-nav-active{background:var(--c-surface2,#efe7e1);color:var(--c-fg,#1c1215);box-shadow:inset 0 -2px 0 var(--c-brass,#9a7a31)} .ds-nav:focus-visible{outline:3px solid var(--c-focus,#6b1d2e);outline-offset:2px}"
+    },
+    {
+      "name": "Etiquetas de estado",
+      "kind": "chip",
+      "refersTo": "etiqueta-libre",
+      "description": "Libre = anillo, reservada = punteado, ocupada = lleno; siempre con texto.",
+      "html": "<span class=\"ds-tag ds-libre\"><i class=\"ds-dot\"></i>Libre</span> <span class=\"ds-tag ds-apartada\"><i class=\"ds-dot ds-dot-dash\"></i>Reservada</span> <span class=\"ds-tag ds-ocupada\"><i class=\"ds-dot ds-dot-fill\"></i>Ocupada</span>",
+      "css": ".ds-tag{display:inline-flex;align-items:center;gap:.4rem;border-radius:9999px;padding:.15rem .75rem;font-size:.8125rem;font-weight:600;line-height:1.4;font-family:'Jost Variable',Jost,sans-serif} .ds-dot{display:inline-block;width:.7rem;height:.7rem;border:2px solid currentColor;border-radius:9999px} .ds-dot-dash{border-style:dashed} .ds-dot-fill{background:currentColor} .ds-libre{background:var(--c-libre-bg,#dff1e6);color:var(--c-libre,#25724a)} .ds-apartada{background:var(--c-apartada-bg,#f6e7c6);color:var(--c-apartada,#8a5a00)} .ds-ocupada{background:var(--c-ocupada-bg,#f6dadd);color:var(--c-ocupada,#a3283d)}"
+    },
+    {
+      "name": "Tarjeta",
+      "kind": "card",
+      "refersTo": "tarjeta",
+      "description": "Contenedor plano con borde fino.",
+      "html": "<div class=\"ds-card\"><p class=\"ds-card-title\">Piso 1</p><p>Diez mesas libres hoy.</p></div>",
+      "css": ".ds-card{background:var(--c-surface,#fffcfa);border:1px solid var(--c-line,#d9cbc3);border-radius:.75rem;padding:1rem;color:var(--c-fg,#1c1215);font-family:'Jost Variable',Jost,sans-serif} .ds-card-title{margin:0 0 .25rem;font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:1.5rem;line-height:1.1}"
+    },
+    {
+      "name": "Sello de mesa",
+      "kind": "custom",
+      "refersTo": "sello-de-mesa",
+      "description": "Firma visual: número de mesa dentro de un anillo de latón.",
+      "html": "<span class=\"ds-sello\">12</span>",
+      "css": ".ds-sello{display:inline-grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:9999px;border:3px solid var(--c-brass,#9a7a31);font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:1.35rem;line-height:1;font-feature-settings:'lnum' 1,'tnum' 1;color:var(--c-fg,#1c1215)}"
+    },
+    {
+      "name": "Boton de tema",
+      "kind": "custom",
+      "refersTo": "boton-tema",
+      "description": "Botón redondo de 44 px que guarda la elección de tema.",
+      "html": "<button class=\"ds-tema\" aria-label=\"Cambiar tema\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z\"/></svg></button>",
+      "css": ".ds-tema{display:inline-grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:9999px;border:1px solid var(--c-line-strong,#8f7f78);background:transparent;color:var(--c-fg,#1c1215);cursor:pointer} .ds-tema:hover{background:var(--c-surface2,#efe7e1)} .ds-tema:focus-visible{outline:3px solid var(--c-focus,#6b1d2e);outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "La mesa de Casa Alba",
+    "overview": "MesaViva se siente como una sala de restaurante fino con la luz baja: marfil y tinta de día, vino y latón de noche, con títulos en una serif de carta (Cormorant Garamond) y texto en una sans geométrica y limpia (Jost). El adorno es poco y casi todo es funcional: el anillo de latón con el número de mesa es a la vez el dato principal de la pantalla. Dos densidades: más aire en inicio, carta y reserva; modo «Operate» en cocina, mesas de hoy y administración. El estado nunca se dice solo con color.",
+    "keyCharacteristics": [
+      "Paleta vino, latón, marfil y tinta con gemela oscura completa; tema inicial del dispositivo y botón redondo para fijarlo.",
+      "Cormorant Garamond solo para títulos, números de mesa y marca; Jost para todo lo demás.",
+      "Plano de tonos: superficies con borde fino, sin sombras.",
+      "Sello de mesa como firma visual.",
+      "Estados por color más texto más forma de trazo.",
+      "Objetivos táctiles de 44 px."
+    ],
+    "rules": [
+      { "name": "The Brass Is Not Text Rule", "body": "El latón claro (#9a7a31) no se usa como texto sobre marfil por contraste; solo línea y relleno.", "section": "colors" },
+      { "name": "The Never Color Alone Rule", "body": "Un estado se lee por texto, forma de trazo y color.", "section": "colors" },
+      { "name": "The Pair Rule", "body": "Cada color existe en claro y oscuro y las vistas usan nombres semánticos; sin clases dark: ni hex.", "section": "colors" },
+      { "name": "The Lining Figures Rule", "body": "Todo número en serif lleva lnum y tnum.", "section": "typography" },
+      { "name": "The Serif Is For Names Rule", "body": "Cormorant solo para títulos, marca y números de mesa.", "section": "typography" },
+      { "name": "The Flat Tonal Rule", "body": "La jerarquía se hace con tono y borde; sin sombras en tarjetas ni botones.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do usar los nombres semánticos (bg-canvas, bg-surface, text-fg, text-muted, border-line, bg-primary) y dejar que el tema cambie solo.",
+      "Do dar a cada estado de mesa o reserva color, texto y forma de trazo.",
+      "Do mantener objetivos táctiles de 44 px y foco visible de 3 px.",
+      "Do usar .titulo (o lnum tnum) en cualquier número en Cormorant.",
+      "Do en pantallas de cocina, sala y administración priorizar lectura rápida; en inicio, carta y reserva dar más aire.",
+      "Do cargar texto escrito por clientes con textContent cuando el DOM se arma en JS."
+    ],
+    "donts": [
+      "Don't usar latón claro (#9a7a31) como texto sobre marfil.",
+      "Don't señalar estados solo por color.",
+      "Don't poner sombras decorativas ni clases dark: o hex fijos en las vistas.",
+      "Don't usar Cormorant en párrafos, formularios o botones.",
+      "Don't animar sin respetar prefers-reduced-motion."
+    ]
+  }
+}

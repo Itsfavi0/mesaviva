@@ -8,8 +8,8 @@
         <a href="{{ route($ruta) }}"
            @class([
                'inline-flex items-center px-4 py-2 rounded-md border text-sm font-medium',
-               'bg-gray-800 border-gray-800 text-white' => request()->routeIs($patron),
-               'bg-white border-gray-300 text-gray-700 hover:bg-gray-50' => ! request()->routeIs($patron),
+               'bg-primary border-line-strong text-on-primary' => request()->routeIs($patron),
+               'bg-surface border-line-strong text-fg hover:bg-surface2' => ! request()->routeIs($patron),
            ])>{{ $nombre }}</a>
     @endforeach
 </nav>

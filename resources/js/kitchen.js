@@ -13,9 +13,9 @@ const CADA_CUANTO = 10000; // milisegundos entre consultas
 
 // Cada estado tiene su color y también su texto (la etiqueta siempre se escribe en la tarjeta).
 const ESTILOS = {
-    recibido: 'bg-gray-100 text-gray-800',
-    preparando: 'bg-amber-100 text-amber-800',
-    listo: 'bg-green-100 text-green-800',
+    recibido: 'etiqueta etiqueta-nocabe',
+    preparando: 'etiqueta etiqueta-apartada',
+    listo: 'etiqueta etiqueta-libre',
 };
 
 const raiz = document.getElementById('kitchen');
@@ -61,7 +61,7 @@ function iniciar(raiz) {
             return;
         }
 
-        zonaAviso.classList.add(tipo === 'error' ? 'text-red-600' : 'text-gray-700');
+        zonaAviso.classList.add(tipo === 'error' ? 'text-ocupada' : 'text-fg');
         zonaAviso.textContent = texto;
     }
 
@@ -78,46 +78,49 @@ function iniciar(raiz) {
     function tarjeta(pedido) {
         const articulo = el(
             'article',
-            'p-4 bg-white shadow sm:rounded-lg border-2 space-y-3 '
-                + (pedido.espera_larga ? 'border-red-500' : 'border-transparent'),
+            'tarjeta flex flex-col items-start gap-3 border-2 p-4 '
+                + (pedido.espera_larga ? 'border-ocupada' : ''),
         );
 
-        const cabecera = el('div', 'flex items-start justify-between gap-2');
-        const titulo = el('div', '');
+        // Sello con el número de mesa (se lee de lejos), nombre del sitio y estado con texto.
+        const cabecera = el('div', 'flex w-full items-center gap-3');
+        const titulo = el('div', 'min-w-0 flex-1');
         titulo.append(
-            el('p', 'text-lg font-semibold text-gray-900', `Mesa ${pedido.mesa.numero}`),
-            el('p', 'text-sm text-gray-500', `Piso ${pedido.mesa.piso} · ${pedido.mesa.zona}`),
+            el('p', 'titulo text-2xl text-fg', `Mesa ${pedido.mesa.numero}`),
+            el('p', 'text-sm text-muted', `Piso ${pedido.mesa.piso} · ${pedido.mesa.zona}`),
         );
         cabecera.append(
+            el('span', 'sello', String(pedido.mesa.numero)),
             titulo,
-            el('span', `inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold ${ESTILOS[pedido.estado.codigo] ?? ESTILOS.recibido}`, pedido.estado.etiqueta),
+            el('span', ESTILOS[pedido.estado.codigo] ?? ESTILOS.recibido, pedido.estado.etiqueta),
         );
         articulo.append(cabecera);
 
-        const tiempo = el('p', 'text-sm text-gray-700', `Llegó a las ${pedido.hora} · ${minutosTexto(pedido.minutos)}`);
-        if (pedido.espera_larga) {
-            tiempo.append(el('span', 'ml-1 font-semibold text-red-700', `· lleva ${pedido.minutos} min esperando`));
-        }
+        const tiempo = el('p', 'text-sm text-fg', `Llegó a las ${pedido.hora} · ${minutosTexto(pedido.minutos)}`);
         articulo.append(tiempo);
+        if (pedido.espera_larga) {
+            // Además del borde rojo, la espera larga se dice con texto (el color solo no basta).
+            articulo.append(el('p', 'text-sm font-semibold text-ocupada', `Lleva ${pedido.minutos} min esperando`));
+        }
 
-        const platos = el('ul', 'space-y-1');
+        const platos = el('ul', 'grid gap-2 text-lg');
         for (const item of pedido.items) {
-            const linea = el('li', 'text-gray-900');
+            const linea = el('li', 'text-fg');
             linea.append(el('span', 'font-semibold', `${item.cantidad} × `), document.createTextNode(item.nombre));
             if (item.notas) {
-                linea.append(el('p', 'text-sm font-bold text-gray-700', item.notas));
+                linea.append(el('p', 'text-base font-bold text-muted', item.notas));
             }
             platos.append(linea);
         }
         articulo.append(platos);
 
         if (pedido.notas) {
-            articulo.append(el('p', 'text-sm font-bold text-gray-700', `Nota del pedido: ${pedido.notas}`));
+            articulo.append(el('p', 'text-base font-bold text-fg', `Nota del pedido: ${pedido.notas}`));
         }
 
         const boton = el(
             'button',
-            'inline-flex items-center px-4 py-2 bg-gray-800 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:opacity-50',
+            'btn btn-primary',
             `Pasar a: ${pedido.siguiente.etiqueta}`,
         );
         boton.type = 'button';

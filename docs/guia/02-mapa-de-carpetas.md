@@ -23,13 +23,14 @@ mesaviva-app/
 │   ├── seeders/          cargan datos iniciales
 │   └── factories/        fabrican datos falsos para pruebas
 ├── docs/                 diseño, plan y esta guía
+├── lang/                 textos en español (`es.json` y `es/`), del paquete laravel-lang
 ├── public/               lo único accesible desde el navegador
 │   ├── index.php         puerta de entrada de todas las peticiones
 │   ├── images/menu/      fotos de los platos (sí se suben a Git, ya convertidas a WebP)
 │   └── build/            CSS y JS compilados por Vite (no se sube a Git)
 ├── resources/
-│   ├── css/ y js/        código fuente del front-end (Tailwind, Alpine; `reserve-map-2d.js` dibuja el plano de reservar y `kitchen.js` la pantalla de cocina)
-│   └── views/            plantillas Blade (pantallas)
+│   ├── css/ y js/        código fuente del front-end (Tailwind, Alpine; `reserve-map-2d.js` dibuja el plano de reservar y `kitchen.js` la pantalla de cocina y `theme.js` el botón de tema; los colores y piezas visuales están en `css/app.css`, ver `08`)
+│   └── views/            plantillas Blade (pantallas); `partials/head` es la cabecera común, `components/` las piezas (logo, botones, etiquetas)
 ├── routes/
 │   ├── web.php           TODAS nuestras rutas
 │   ├── auth.php          rutas de login y registro (de Breeze)

@@ -14,13 +14,15 @@ const CADA_CUANTO = 10000; // milisegundos entre consultas
 
 // El estado no depende solo del color (no todos distinguen verde, ámbar y rojo): cada uno también
 // tiene su propio borde. Libre: fino. Reservada: punteado. Ocupada: grueso. No cabe: fino y apagado.
+// Los colores no están aquí: cada estado lleva una clase (mesa-libre, mesa-apartada...) que se define en
+// resources/css/app.css con la paleta, así el plano cambia solo entre tema claro y oscuro.
 const ESTADOS = {
-    libre: { fondo: '#dcfce7', borde: '#16a34a', etiqueta: 'Libre', grosor: 0.1, trazo: null, opacidad: 1 },
-    apartada: { fondo: '#fef3c7', borde: '#b45309', etiqueta: 'Reservada', grosor: 0.14, trazo: '0.28 0.16', opacidad: 1 },
-    ocupada: { fondo: '#fee2e2', borde: '#b91c1c', etiqueta: 'Ocupada', grosor: 0.26, trazo: null, opacidad: 1 },
-    no_cabe: { fondo: '#f3f4f6', borde: '#6b7280', etiqueta: 'No cabe tu grupo', grosor: 0.08, trazo: null, opacidad: 0.7 },
+    libre: { clase: 'mesa-libre', chip: 'etiqueta-libre', punto: '', etiqueta: 'Libre', grosor: 0.1, trazo: null, opacidad: 1 },
+    apartada: { clase: 'mesa-apartada', chip: 'etiqueta-apartada', punto: 'punto-apartada', etiqueta: 'Reservada', grosor: 0.14, trazo: '0.28 0.16', opacidad: 1 },
+    ocupada: { clase: 'mesa-ocupada', chip: 'etiqueta-ocupada', punto: 'punto-ocupada', etiqueta: 'Ocupada', grosor: 0.26, trazo: null, opacidad: 1 },
+    no_cabe: { clase: 'mesa-nocabe', chip: 'etiqueta-nocabe', punto: '', etiqueta: 'No cabe tu grupo', grosor: 0.08, trazo: null, opacidad: 0.7 },
 };
-const SELECCIONADA = { fondo: '#e0e7ff', borde: '#4f46e5', grosor: 0.2, trazo: null, opacidad: 1 };
+const SELECCIONADA = { clase: 'mesa-elegida', chip: 'etiqueta-elegida', punto: '', grosor: 0.2, trazo: null, opacidad: 1 };
 
 const raiz = document.getElementById('reserve-map');
 
@@ -81,7 +83,7 @@ function iniciar(raiz) {
             return elemento;
         }
 
-        elemento.classList.add({ ok: 'text-green-700', error: 'text-red-600', info: 'text-gray-700' }[tipo]);
+        elemento.classList.add({ ok: 'text-libre', error: 'text-ocupada', info: 'text-fg' }[tipo]);
         elemento.textContent = texto;
         return elemento;
     }
@@ -266,7 +268,7 @@ function iniciar(raiz) {
             style: (libre ? 'cursor: pointer' : 'cursor: not-allowed') + '; outline: none',
         });
 
-        const atributos = { fill: colores.fondo, stroke: colores.borde, 'stroke-width': colores.grosor, opacity: colores.opacidad };
+        const atributos = { class: colores.clase, 'stroke-width': colores.grosor, opacity: colores.opacidad };
         if (colores.trazo) {
             atributos['stroke-dasharray'] = colores.trazo;
         }
@@ -286,7 +288,7 @@ function iniciar(raiz) {
 
         grupo.append(svg('text', {
             x, y: z, 'text-anchor': 'middle', 'dominant-baseline': 'central',
-            'font-size': 0.65, 'font-weight': 600, fill: '#111827', 'pointer-events': 'none',
+            'font-size': 0.7, class: 'mesa-numero', 'pointer-events': 'none',
         }, String(mesa.numero)));
 
         grupo.append(svg('title', {}, `Mesa ${mesa.numero} · ${nombreEstado} · ${rango(mesa)} · ${mesa.zona}`));
@@ -307,19 +309,19 @@ function iniciar(raiz) {
         });
 
         // Paredes.
-        dibujo.append(svg('rect', { x: 0.1, y: 0.1, width: ancho - 0.2, height: fondo - 0.2, fill: '#fafaf9', stroke: '#374151', 'stroke-width': 0.2 }));
+        dibujo.append(svg('rect', { x: 0.1, y: 0.1, width: ancho - 0.2, height: fondo - 0.2, class: 'plano-pared', 'stroke-width': 0.2 }));
 
         // Escalera: un rectángulo con peldaños y su cartel.
         const e = piso.escalera;
-        dibujo.append(svg('rect', { x: e.x, y: e.z, width: e.ancho, height: e.largo, fill: '#e5e7eb', stroke: '#6b7280', 'stroke-width': 0.08 }));
+        dibujo.append(svg('rect', { x: e.x, y: e.z, width: e.ancho, height: e.largo, class: 'plano-escalera', 'stroke-width': 0.08 }));
         for (let peldano = e.z + 0.5; peldano < e.z + e.largo; peldano += 0.5) {
-            dibujo.append(svg('line', { x1: e.x, y1: peldano, x2: e.x + e.ancho, y2: peldano, stroke: '#9ca3af', 'stroke-width': 0.05 }));
+            dibujo.append(svg('line', { x1: e.x, y1: peldano, x2: e.x + e.ancho, y2: peldano, class: 'plano-peldano', 'stroke-width': 0.05 }));
         }
-        dibujo.append(svg('text', { x: e.x + e.ancho, y: e.z - 0.3, 'text-anchor': 'end', 'font-size': 0.5, fill: '#6b7280' }, e.etiqueta));
+        dibujo.append(svg('text', { x: e.x + e.ancho, y: e.z - 0.3, 'text-anchor': 'end', 'font-size': 0.5, class: 'plano-rotulo' }, e.etiqueta));
 
         // La entrada del restaurante está en el piso 1.
         if (estado.piso === 1) {
-            dibujo.append(svg('text', { x: ancho / 2, y: fondo - 0.4, 'text-anchor': 'middle', 'font-size': 0.55, fill: '#6b7280' }, '▼ Entrada'));
+            dibujo.append(svg('text', { x: ancho / 2, y: fondo - 0.4, 'text-anchor': 'middle', 'font-size': 0.55, class: 'plano-rotulo' }, '▼ Entrada'));
         }
 
         for (const mesa of estado.mesas.filter((m) => m.piso === estado.piso)) {
@@ -343,9 +345,7 @@ function iniciar(raiz) {
             const activo = numero === estado.piso;
 
             boton.setAttribute('aria-pressed', activo ? 'true' : 'false');
-            boton.className = 'px-4 py-2 rounded-md border text-sm font-medium ' + (activo
-                ? 'bg-gray-800 border-gray-800 text-white'
-                : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50');
+            boton.className = 'btn ' + (activo ? 'btn-primary' : 'btn-secondary');
 
             const libres = estado.mesas.filter((mesa) => mesa.piso === numero && mesa.estado === 'libre').length;
             $(`[data-libres="${numero}"]`).textContent = estado.mesas.length ? `· ${libres} ${libres === 1 ? 'libre' : 'libres'}` : '';
@@ -375,14 +375,14 @@ function iniciar(raiz) {
     function dibujarLeyenda() {
         const lista = $('[data-leyenda]');
 
-        for (const { fondo, borde, etiqueta, grosor, trazo } of [...Object.values(ESTADOS), { ...SELECCIONADA, etiqueta: 'Tu elección' }]) {
+        // Cada estado se explica con su color, su texto y la forma de su punto (anillo, punteado o lleno).
+        for (const { chip, punto, etiqueta } of [...Object.values(ESTADOS), { ...SELECCIONADA, etiqueta: 'Tu elección' }]) {
             const item = document.createElement('li');
-            const muestra = document.createElement('span');
+            const muestra = document.createElement('i');
 
-            item.className = 'flex items-center gap-2';
-            muestra.className = 'inline-block h-4 w-4 rounded-full';
-            muestra.style.backgroundColor = fondo;
-            muestra.style.border = `${grosor > 0.15 ? 4 : 2}px ${trazo ? 'dashed' : 'solid'} ${borde}`;
+            item.className = `etiqueta ${chip}`;
+            muestra.className = `punto ${punto}`;
+            muestra.setAttribute('aria-hidden', 'true');
             item.append(muestra, etiqueta);
             lista.append(item);
         }

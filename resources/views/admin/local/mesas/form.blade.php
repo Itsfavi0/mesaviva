@@ -4,14 +4,14 @@
 
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
+        <h2 class="titulo text-3xl text-fg">
             {{ $editando ? 'Editar la mesa '.$mesa->numero : 'Nueva mesa' }}
         </h2>
     </x-slot>
 
     <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            <div class="p-4 sm:p-8 bg-white shadow sm:rounded-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="tarjeta p-4 sm:p-8">
                 <form method="POST" class="max-w-xl space-y-6"
                       action="{{ $editando ? route('admin.local.mesas.update', $mesa) : route('admin.local.mesas.store') }}"
                       x-data="{ enviando: false }" x-on:submit="enviando = true">
@@ -29,7 +29,7 @@
 
                         <div>
                             <x-input-label for="piso" value="Piso" />
-                            <select id="piso" name="piso" required class="mt-1 block w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm">
+                            <select id="piso" name="piso" required class="mt-1 block w-full border-line-strong focus:border-focus focus:ring-focus rounded-lg shadow-sm min-h-[2.75rem]">
                                 @foreach ([1, 2] as $piso)
                                     <option value="{{ $piso }}" @selected((int) old('piso', $mesa->piso) === $piso)>Piso {{ $piso }}</option>
                                 @endforeach
@@ -40,7 +40,7 @@
 
                     <div>
                         <x-input-label for="zona_id" value="Zona" />
-                        <select id="zona_id" name="zona_id" required class="mt-1 block w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm">
+                        <select id="zona_id" name="zona_id" required class="mt-1 block w-full border-line-strong focus:border-focus focus:ring-focus rounded-lg shadow-sm min-h-[2.75rem]">
                             <option value="">Elige una zona</option>
                             @foreach ($zonas as $zona)
                                 <option value="{{ $zona->id }}" @selected((int) old('zona_id', $mesa->zona_id) === $zona->id)>{{ $zona->nombre }}</option>
@@ -53,13 +53,13 @@
                         <div>
                             <x-input-label for="capacidad" value="Capacidad (1 a 8 personas)" />
                             <x-text-input id="capacidad" name="capacidad" type="number" min="1" max="8" class="mt-1 block w-full" :value="old('capacidad', $mesa->capacidad)" required />
-                            <p class="mt-1 text-sm text-gray-500">La mesa admite grupos desde su capacidad menos 1 hasta su capacidad.</p>
+                            <p class="mt-1 text-sm text-muted">La mesa admite grupos desde su capacidad menos 1 hasta su capacidad.</p>
                             <x-input-error :messages="$errors->get('capacidad')" class="mt-2" />
                         </div>
 
                         <div>
                             <x-input-label for="forma" value="Forma" />
-                            <select id="forma" name="forma" required class="mt-1 block w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm">
+                            <select id="forma" name="forma" required class="mt-1 block w-full border-line-strong focus:border-focus focus:ring-focus rounded-lg shadow-sm min-h-[2.75rem]">
                                 @foreach (['redonda', 'cuadrada', 'rectangular'] as $forma)
                                     <option value="{{ $forma }}" @selected(old('forma', $mesa->forma) === $forma)>{{ $forma }}</option>
                                 @endforeach
@@ -81,12 +81,12 @@
                             <x-input-error :messages="$errors->get('pos_z')" class="mt-2" />
                         </div>
                     </div>
-                    <p class="-mt-3 text-sm text-gray-500">Se miden desde la esquina superior izquierda del salón: x crece hacia la derecha y z hacia abajo.</p>
+                    <p class="-mt-3 text-sm text-muted">Se miden desde la esquina superior izquierda del salón: x crece hacia la derecha y z hacia abajo.</p>
 
                     <div>
-                        <label class="inline-flex items-center gap-2 text-sm text-gray-700">
+                        <label class="inline-flex items-center gap-2 text-sm text-fg">
                             <input type="checkbox" name="activa" value="1"
-                                   class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500"
+                                   class="rounded border-line-strong text-link shadow-sm focus:ring-focus"
                                    @checked(old('activa', $mesa->activa))>
                             Activa (se puede reservar)
                         </label>
@@ -95,7 +95,7 @@
 
                     <div class="flex items-center gap-4">
                         <x-primary-button x-bind:disabled="enviando">{{ $editando ? 'Guardar cambios' : 'Crear mesa' }}</x-primary-button>
-                        <a href="{{ route('admin.local.mesas.index') }}" class="text-sm text-gray-600 hover:text-gray-900">Cancelar</a>
+                        <a href="{{ route('admin.local.mesas.index') }}" class="text-sm text-muted hover:text-fg">Cancelar</a>
                     </div>
                 </form>
             </div>
