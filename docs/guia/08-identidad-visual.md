@@ -86,3 +86,50 @@ Detalle de la Cormorant: sus cifras por defecto son «de texto» (el 1 parece un
 Todo el sitio está en español. Los mensajes de Laravel (validación, contraseñas, sesión) vienen del paquete `laravel-lang/common`, que se instaló **solo para desarrollo** (`composer require --dev`): copia los archivos a `lang/es.json` y `lang/es/*.php` y esos archivos se suben al repositorio. Los textos de ingreso y perfil se pasaron de «usted» a «tú» para que suenen igual que el resto.
 
 > Ojo: si algún día se corre `php artisan lang:update`, el paquete puede volver a pisar esos textos en «tú». Si pasa, se vuelven a editar a mano en `lang/es.json` y `lang/es/passwords.php`.
+
+## Inicio, panel del cliente y plano de arquitecto (T16c)
+
+Después de ver T16b, Favio dijo que el inicio y el plano se sentían «genéricos». T16c los rehízo a partir de una maqueta aprobada antes de tocar el código.
+
+### El inicio ya no es texto fijo: usa datos reales
+
+`HomeController` junta lo que la vista muestra:
+
+| Parte | De dónde sale |
+| --- | --- |
+| «Esta noche» con las mesas libres, reservadas y ocupadas de cada turno | `AvailabilityService::proximoServicio()` y `resumen()` |
+| El plano de cada piso con el estado actual de las mesas | `AvailabilityService::forSlot($fecha, $turno, null)` |
+| La carta con foto, categoría y precio, y las fotos de la portada | `Categoria` con sus `platos` disponibles |
+
+Cómo decide qué noche mostrar: **hoy**, si el local abre y todavía queda algún turno por terminar (a las 21:00 ya no aparece el primer turno); si no, **el próximo día abierto**. Por eso el título cambia entre «Esta noche», «Mañana» y «El sábado 9 de enero».
+
+Cada botón «Elegir mesa» lleva a `/reservar?fecha=2026-12-07&turno=2`. `reserve-map-2d.js` lee esos dos datos y los usa **solo si son válidos** (fecha dentro de la ventana y en un día abierto, turno que existe); cualquier otra cosa se ignora.
+
+> `forSlot(..., null)` significa «sin tamaño de grupo». En el inicio nadie ha dicho para cuántos viene, así que el plano muestra lo que hay reservado y no pinta «no cabe tu grupo».
+
+### El plano: el edificio está en `config/salon.php`
+
+Las paredes, ventanas, puerta, barra con taburetes, recepción, plantas, alfombra, baranda y rótulos de cada piso están en `config/salon.php` (`pisos.N.decoracion`), junto a la escalera. Son del edificio, no de la base de datos: el administrador mueve mesas, no ventanas. El futuro mapa 3D (T18) leerá el mismo archivo. `tests/Unit/SalonConfigTest.php` comprueba que nada quede fuera del salón.
+
+Se dibuja con tres componentes de Blade:
+
+| Componente | Qué dibuja |
+| --- | --- |
+| `<x-plano-salon :piso="1">` | El salón sin mesas: piso de madera (un patrón de tablones), paredes con doble trazo, ventanas, puerta con su arco de giro, barra, escalera con flecha |
+| `<x-plano-mesa :mesa="..." estado="libre">` | Una mesa con sus sillas, su mantel y su número |
+| `<x-plano-mini>` | El plano pequeño del panel del cliente, con una sola mesa resaltada |
+
+En **reservar**, el servidor dibuja el salón de cada piso dentro de una `<template>` y el JavaScript la copia y le agrega las mesas (que cambian cada 10 segundos). Así la decoración no se repite en JavaScript.
+
+Las **sillas** sí se calculan dos veces: en PHP (`App\Support\GeometriaMesa`, para el inicio) y en JavaScript (`sillasDe()` en `reserve-map-2d.js`, para reservar). Una por persona que admite la mesa; las rectangulares de 8 llevan 3 + 3 + 1 + 1. Si cambia una cuenta hay que cambiar la otra (los dos archivos lo avisan en un comentario).
+
+Los estados siguen sin depender solo del color: libre = trazo fino, reservada = **punteado** (y sillas punteadas), ocupada = **relleno**, no cabe = apagada. La mesa elegida lleva un halo de color vino.
+
+### El panel del cliente es un boleto
+
+`/dashboard` muestra la próxima reserva como un boleto: el sello grande con el número, «Hoy, primer turno», la cuenta atrás («en 6 h 17 min», «en 3 días»), «Puedes cancelar hasta las 17:00» y el plano pequeño con la mesa marcada. Cuando el personal sienta al cliente, el boleto se reemplaza por «Estás en la mesa 7» (con el enlace a la carta; el botón de pedir llega con T17). Los textos los prepara `DashboardController::boleto()`.
+
+### Un detalle de Tailwind que dio un error
+
+Un botón con `class="bg-surface"` y `:class="activo ? 'bg-primary' : ''"` (Alpine) lleva **las dos clases a la vez**, y gana la que esté después en el CSS compilado: el botón activo casi no se veía. Se resolvió con el estado ARIA: el botón tiene `aria-pressed` (Alpine lo cambia) y el CSS usa la variante `aria-pressed:bg-primary`. Así el estilo sale de un solo lugar, y además se lee bien con lectores de pantalla.
+

@@ -38,6 +38,7 @@ Orden alfabético. Entre paréntesis, dónde se explica.
 | **Estado esperado (`desde`)** | El estado que la pantalla veía al pulsar el botón; el servidor lo compara con el real para no saltarse un paso (04). |
 | **Token de diseño** | Un color (o medida) con nombre, como `--c-fg`; las vistas usan el nombre y el tema decide el valor (08). |
 | **`light-dark()`** | Función de CSS que elige entre dos colores según el tema claro u oscuro de la página (08). |
+| **Plano de arquitecto** | El plano 2D de reservar con piso de madera, paredes, ventanas, puerta, barra y sillas por mesa; el edificio sale de `config/salon.php` (08). |
 | **Sello de mesa** | El número de la mesa dentro de un anillo latón; es la firma visual de MesaViva (08). |
 | **Seeder** | Archivo que carga datos iniciales (03). |
 | **Ronda** | Un pedido: una tanda de platos que la mesa pide a la vez (04). |

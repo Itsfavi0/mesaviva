@@ -2,6 +2,7 @@
 
 use App\Models\Mesa;
 use App\Models\Reserva;
+use App\Models\Turno;
 use App\Models\User;
 use App\Models\Zona;
 use Carbon\CarbonImmutable;
@@ -22,7 +23,7 @@ it('greets the user by first name', function () {
 
     $this->actingAs($cliente)->get('/dashboard')
         ->assertOk()
-        ->assertSee('Hola, Ana');
+        ->assertSeeText('Hola, Ana');
 });
 
 it('offers a client to book when there is no upcoming reservation', function () {
@@ -109,4 +110,64 @@ it('gives the administrador every shortcut', function () {
         ->assertSee('Pedidos en cocina')
         ->assertSee('Administrar el menú')
         ->assertSee('Administrar el local');
+});
+
+it('shows the next reservation as a ticket with the table, the shift, a countdown and the cancel deadline', function () {
+    $cliente = User::factory()->cliente()->create();
+    $mesa = Mesa::factory()->create(['numero' => 7, 'piso' => 1, 'zona_id' => Zona::firstOrCreate(['nombre' => 'Ventanal'])->id]);
+    $primerTurno = Turno::orderBy('hora_inicio')->first(); // 19:00
+
+    Reserva::factory()->create([
+        'user_id' => $cliente->id, 'mesa_id' => $mesa->id, 'turno_id' => $primerTurno->id,
+        'fecha_reserva' => '2027-01-10', 'personas' => 4,
+    ]);
+
+    $this->actingAs($cliente)->get('/dashboard')
+        ->assertOk()
+        ->assertSee('Hoy, primer turno')
+        ->assertSee('en 7 h')
+        ->assertSee('Puedes cancelar hasta las 17:00')
+        ->assertSee('4 personas')
+        ->assertSee('plano-halo', false);
+});
+
+it('counts the days when the reservation is not today', function () {
+    $cliente = User::factory()->cliente()->create();
+    $mesa = Mesa::factory()->create(['numero' => 7, 'piso' => 1]);
+    $primerTurno = Turno::orderBy('hora_inicio')->first();
+
+    Reserva::factory()->create(['user_id' => $cliente->id, 'mesa_id' => $mesa->id, 'turno_id' => $primerTurno->id, 'fecha_reserva' => '2027-01-11']);
+
+    $this->actingAs($cliente)->get('/dashboard')->assertOk()->assertSee('Mañana, primer turno')->assertSee('en 1 día');
+
+    Reserva::query()->update(['fecha_reserva' => '2027-01-13']);
+
+    $this->actingAs($cliente)->get('/dashboard')->assertOk()->assertSee('en 3 días');
+});
+
+it('says the shift already started and offers no cancel deadline', function () {
+    $cliente = User::factory()->cliente()->create();
+    $mesa = Mesa::factory()->create(['numero' => 7, 'piso' => 1]);
+    $primerTurno = Turno::orderBy('hora_inicio')->first();
+    Reserva::factory()->create(['user_id' => $cliente->id, 'mesa_id' => $mesa->id, 'turno_id' => $primerTurno->id, 'fecha_reserva' => '2027-01-10']);
+
+    $this->travelTo(CarbonImmutable::parse('2027-01-10 19:30', 'America/Lima'));
+
+    $this->actingAs($cliente)->get('/dashboard')
+        ->assertOk()
+        ->assertSee('Tu turno ya empezó')
+        ->assertDontSee('Puedes cancelar');
+});
+
+it('tells a seated client which table they are at', function () {
+    $cliente = User::factory()->cliente()->create();
+    $mesa = Mesa::factory()->create(['numero' => 7, 'piso' => 1, 'zona_id' => Zona::firstOrCreate(['nombre' => 'Ventanal'])->id]);
+    $primerTurno = Turno::orderBy('hora_inicio')->first();
+    Reserva::factory()->sentada()->create(['user_id' => $cliente->id, 'mesa_id' => $mesa->id, 'turno_id' => $primerTurno->id, 'fecha_reserva' => '2027-01-10']);
+
+    $this->actingAs($cliente)->get('/dashboard')
+        ->assertOk()
+        ->assertSee('Estás en la mesa 7')
+        ->assertSee('Ver la carta')
+        ->assertDontSee('Puedes cancelar');
 });

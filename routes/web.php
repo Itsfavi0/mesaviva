@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\PlatoController;
 use App\Http\Controllers\Admin\TurnoController;
 use App\Http\Controllers\AvailabilityController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\KitchenController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\ProfileController;
@@ -14,9 +15,7 @@ use App\Http\Controllers\ReservationController;
 use App\Http\Controllers\StaffTableController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::get('/', HomeController::class)->name('inicio');
 
 // La carta es pública: no pide iniciar sesión.
 Route::get('/menu', [MenuController::class, 'index'])->name('menu');

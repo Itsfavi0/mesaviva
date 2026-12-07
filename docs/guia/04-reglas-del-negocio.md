@@ -89,7 +89,7 @@ Cómo está hecho:
 
 ## Disponibilidad de mesas (T8)
 
-`AvailabilityService::forSlot(fecha, turno, personas)` devuelve, para cada mesa activa, su estado en ese día y turno. La ruta `GET /reservas/disponibilidad` (exige sesión) lo entrega en JSON; la usarán el plano 2D (T14) y el mapa 3D (T18). Ejemplo de consulta: `/reservas/disponibilidad?fecha=2027-01-11&turno_id=1&personas=4`.
+`AvailabilityService::forSlot(fecha, turno, personas)` devuelve, para cada mesa activa, su estado en ese día y turno (con `personas = null` no se mira el grupo y nunca sale `no_cabe`: es la vista general del inicio). `resumen(fecha, turno)` cuenta las mesas libres, reservadas y ocupadas, y `proximoServicio(ahora)` busca el día y los turnos que muestra «Esta noche» (hoy si el local abre y queda algún turno por terminar; si no, el próximo día abierto). La ruta `GET /reservas/disponibilidad` (exige sesión) lo entrega en JSON; la usarán el plano 2D (T14) y el mapa 3D (T18). Ejemplo de consulta: `/reservas/disponibilidad?fecha=2027-01-11&turno_id=1&personas=4`.
 
 Cada elemento trae exactamente `id`, `numero`, `zona`, `piso`, `capacidad`, `pos_x`, `pos_z` y `estado`. El estado **no se guarda**: se deriva de las reservas activas de ese turno.
 
@@ -187,13 +187,13 @@ Todas con el middleware `role:administrador`: el personal y el cliente reciben 4
 10. **Una seguridad que se aprendió con la revisión: el aviso «¿Borrar...?».** Los botones de borrar llevan `onsubmit="return confirm('...')"` con el nombre del plato dentro. `{{ $nombre }}` escapa el HTML (`'` pasa a `&#039;`), pero el navegador **vuelve a convertirlo en un apóstrofo antes de ejecutar** el JavaScript del atributo. Con un plato llamado `Pisco sour d'Autor` el JavaScript queda roto y el plato se borraba **sin pedir confirmación**; con un nombre armado a propósito se podía ejecutar código en el navegador de otro administrador (XSS). La solución es `@js(...)`: convierte el texto en una cadena de JavaScript segura (el apóstrofo viaja escrito como una barra invertida y `u0027`). Regla: un dato que va **dentro de JavaScript** se escribe con `@js`, no con `{{ }}`. Hay una prueba con un nombre con apóstrofo y otro con código.
 11. **Errores en su propio formulario.** Cada categoría tiene su formulario de edición y la página tiene otro de «Nueva categoría». `validateWithBag("categoria{$id}", ...)` manda los errores a una «bolsa» con nombre; la vista los muestra con `$errors->getBag(...)` solo en el formulario correcto.
 12. **Si no se puede guardar la foto, que avise.** El disco `menu` tiene `'throw' => true`: un permiso que falta lanza un error en vez de guardar un plato que apunta a una foto inexistente.
-13. **Las fotos subidas no van a Git.** Una regla de `.gitignore` ignora `public/images/menu/*` salvo las 10 del menú de demostración (con `!` por cada una). Si se agrega otra foto de demostración, hay que sumarla ahí.
+13. **Las fotos subidas no van a Git.** Una regla de `.gitignore` ignora `public/images/menu/*` salvo las 30 del menú de demostración (con `!` por cada una). Si se agrega otra foto de demostración, hay que sumarla ahí.
 
 ### El menú de demostración y las fotos
 
-`MenuSeeder` carga 10 platos peruanos en 5 categorías, con nombres y descripciones de la carta de Renzo (R2) y sus fotos (R3).
+`MenuSeeder` carga la carta completa de Renzo: 30 platos peruanos en 5 categorías (6 frías, 6 calientes, 6 sopas y arroces, 7 fondos y 5 postres), con sus nombres, descripciones (R2) y fotos (R3). Antes eran 10; los otros 20 se cargaron en T16c.
 
-- **Las fotos se convirtieron.** Renzo entregó 30 fotos de 1408 px que eran en realidad JPEG con extensión `.webP` (36 MB en total). Se tomaron 10, dos por categoría, y se convirtieron a **WebP de verdad de 1200 px**: 580 KB en total. Hay una prueba que abre cada foto y comprueba que es WebP real, de 1200 px o menos y de menos de 400 KB, para que no vuelva a pasar.
+- **Las fotos se convirtieron.** Renzo entregó 30 fotos de 1408 px que eran en realidad JPEG con extensión `.webP` (36 MB en total). En T11 se convirtieron 10 y en T16c las 30, a **WebP de verdad de 1200 px** (calidad 74): 1,3 MB en total. Hay una prueba que abre cada foto y comprueba que es WebP real, de 1200 px o menos y de menos de 120 KB, para que no vuelva a pasar.
 - **Los precios son de ejemplo y los alérgenos son una deducción** a partir de los ingredientes de cada descripción (la carta de Renzo no trae ninguno). El restaurante debe confirmarlos: con alérgenos no hay que adivinar.
 - **El seeder es de datos iniciales:** solo siembra si todavía no existe ningún plato (`Plato::withTrashed()->exists()`). Así, una vez que el administrador usa el menú, volver a sembrar no pisa su precio o su foto, no resucita un plato que borró y no recrea lo que renombró (buscar por nombre volvería a crear «Lomo saltado de res» si el administrador lo llamó «Lomo saltado»).
 

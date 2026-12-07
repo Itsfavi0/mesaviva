@@ -64,7 +64,7 @@ Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pa
 - **Probar el mismo cambio en tres situaciones:** una prueba puede mostrar que algo se bloquea, se cancelan las reservas y entonces se permite (`Reserva::query()->update(['activa' => null])` las «cancela» de golpe), y que las reservas pasadas no cuentan.
 - **Las reglas se prueban también de punta a punta:** cerrar un día desde el panel y comprobar que `ReservationService::book` lanza `RestaurantClosed` demuestra que las dos mitades están conectadas.
 - **`assertSoftDeleted($modelo)`** comprueba que la fila sigue en la tabla pero con `deleted_at`.
-- **Un seeder con datos propios cambia las demás pruebas:** al agregar `MenuSeeder` al `DatabaseSeeder`, `$this->seed()` empezó a cargar 10 platos y algunas pruebas esperaban un menú vacío. Las pruebas del menú siembran solo lo que necesitan (`$this->seed(AlergenoSeeder::class)`).
+- **Un seeder con datos propios cambia las demás pruebas:** al agregar `MenuSeeder` al `DatabaseSeeder`, `$this->seed()` empezó a cargar los platos del menú y algunas pruebas esperaban un menú vacío. Las pruebas del menú siembran solo lo que necesitan (`$this->seed(AlergenoSeeder::class)`).
 - **Probar lo que se le entrega a JavaScript:** la página mete su configuración en `data-config="..."` (JSON). La prueba la saca con `preg_match`, la decodifica (`html_entity_decode` + `json_decode`) y comprueba el contenido: turnos activos, días abiertos, fechas. Así se prueba el servidor sin abrir un navegador.
 - **`config(['salon.ancho' => 30])` dentro de una prueba** cambia la configuración solo durante esa prueba; sirve para demostrar que un valor sale del archivo y no está escrito a mano.
 - **Probar el borde de un límite:** `26` se acepta y `26.01` se rechaza (el salón mide 26 m). Probar justo en el borde y justo después atrapa los errores de «menor» contra «menor o igual».
@@ -103,7 +103,10 @@ Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pa
 | `tests/Feature/Admin/LocalSetupTest.php` | Crear y editar mesas, turnos y días, y las reglas que bloquean un cambio con reservas pendientes |
 | `tests/Feature/UserRoleTest.php` | `tieneRol()` y `esAdministrador()` |
 | `tests/Feature/Admin/PlatoTest.php` | Crear, editar y quitar platos, categorías, fotos, alérgenos y permisos del administrador |
-| `tests/Feature/Database/MenuSeederTest.php` | El menú de demostración y que sus fotos sean WebP reales |
+| `tests/Feature/Database/MenuSeederTest.php` | El menú de demostración (30 platos, una foto cada uno) y que sus fotos sean WebP reales |
+| `tests/Feature/HomeTest.php` | El inicio: «Esta noche» con el conteo real por turno, turnos que ya terminaron, días cerrados, enlaces con fecha y turno, la carta con fotos y el plano con el estado de las mesas |
+| `tests/Unit/SalonConfigTest.php` | Que la decoración de `config/salon.php` (ventanas, puerta, barra, muebles...) quede dentro del salón |
+| `tests/Unit/GeometriaMesaTest.php` | Una silla por persona y dónde van (redondas y rectangulares) |
 | `tests/Feature/ReservePageTest.php` | La página de reservar: la ficha que recibe JavaScript (turnos, días abiertos, ventana de fechas) y el archivo `config/salon.php` |
 | `tests/Feature/DashboardTest.php` | El panel de inicio por rol: saludo, próxima reserva del cliente (la más cercana, sin canceladas ni pasadas, sin ver las de otros) y accesos de personal y administrador |
 | `tests/Feature/KitchenTest.php` | La pantalla de cocina: lista abierta por orden de llegada, avanzar el estado, 422 con pantalla vieja, permisos y enlace del menú |

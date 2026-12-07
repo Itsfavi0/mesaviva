@@ -175,3 +175,13 @@ it('treats a weekday with no row in dias_atencion as closed', function () {
 
     ($this->consultar)()->assertUnprocessable()->assertJsonValidationErrors('fecha');
 });
+
+it('reports the state of every table without a party size and never says no_cabe', function () {
+    $pequena = ($this->mesa)(1, 2);
+    $grande = ($this->mesa)(2, 8);
+    ($this->reservar)($grande);
+
+    $lista = (new AvailabilityService)->forSlot(CarbonImmutable::parse(FECHA_DISPONIBILIDAD), $this->turno, null);
+
+    expect($lista->pluck('estado', 'numero')->all())->toBe([1 => 'libre', 2 => 'apartada']);
+});

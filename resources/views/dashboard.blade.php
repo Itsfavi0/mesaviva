@@ -15,7 +15,8 @@
 
 <x-app-layout titulo="Inicio">
     <x-slot name="header">
-        <h1 class="titulo text-3xl text-fg sm:text-4xl">Hola, {{ $primerNombre }}</h1>
+        <p class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">{{ $hoy->translatedFormat('l j \d\e F') }}</p>
+        <h1 class="titulo mt-1 text-4xl text-fg sm:text-5xl">Hola, <em class="font-medium italic text-link">{{ $primerNombre }}</em></h1>
     </x-slot>
 
     <div class="py-10 sm:py-12">
@@ -44,28 +45,60 @@
             @endif
 
             <section aria-labelledby="titulo-reserva" class="space-y-4">
-                <h2 id="titulo-reserva" class="titulo text-2xl text-fg">Tu próxima reserva</h2>
+                @if ($proxima && $boleto['sentada'])
+                    {{-- Ya la sentaron: la pantalla deja de hablar de «llegar» y habla de la mesa. --}}
+                    <div class="flex flex-col gap-5 rounded-2xl bg-primary p-6 text-on-primary sm:flex-row sm:items-center sm:p-8">
+                        <span class="titulo grid h-24 w-24 shrink-0 place-items-center rounded-full border-4 border-on-primary text-5xl" aria-hidden="true">{{ $proxima->mesa->numero }}</span>
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-[0.12em] opacity-80">Tu próxima reserva</p>
+                            <h2 id="titulo-reserva" class="titulo mt-1 text-3xl sm:text-4xl">Estás en la mesa {{ $proxima->mesa->numero }}</h2>
+                            <p class="mt-1 opacity-90">
+                                {{ $proxima->mesa->zona->nombre }} · Piso {{ $proxima->mesa->piso }} · hasta las {{ substr($proxima->turno->hora_fin, 0, 5) }}.
+                                Disfruta tu mesa; la carta está a un toque.
+                            </p>
+                        </div>
+                        <a href="{{ route('menu') }}" class="btn shrink-0 bg-on-primary text-primary hover:bg-on-primary sm:ms-auto">Ver la carta</a>
+                    </div>
+                @elseif ($proxima)
+                    {{-- El boleto: el sello de la mesa a la izquierda (con su talón punteado), el detalle y el plano. --}}
+                    <div class="tarjeta grid overflow-hidden rounded-2xl border-line-strong lg:grid-cols-[auto_1fr_22rem]">
+                        <div class="grid place-items-center border-b-2 border-dashed border-line-strong p-6 lg:border-b-0 lg:border-r-2 lg:p-8">
+                            <span class="titulo grid h-24 w-24 place-items-center rounded-full border-[5px] border-brass text-5xl text-fg" aria-hidden="true">{{ $proxima->mesa->numero }}</span>
+                        </div>
 
-                @if ($proxima)
-                    <div class="tarjeta flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-                        <div class="flex items-center gap-4">
-                            <span class="sello" aria-hidden="true">{{ $proxima->mesa->numero }}</span>
-                            <div>
-                                <p class="titulo text-2xl text-fg">
-                                    Mesa {{ $proxima->mesa->numero }} · Piso {{ $proxima->mesa->piso }} · {{ $proxima->mesa->zona->nombre }}
-                                </p>
-                                <p class="mt-1 text-sm text-muted">
-                                    {{ $proxima->fecha_reserva->translatedFormat('l j \d\e F') }}
-                                    · {{ $proxima->turno->nombre }} ({{ substr($proxima->turno->hora_inicio, 0, 5) }} a {{ substr($proxima->turno->hora_fin, 0, 5) }})
-                                    · {{ $proxima->personas }} {{ $proxima->personas === 1 ? 'persona' : 'personas' }}
-                                </p>
-                                <p class="mt-2"><x-estado-reserva :estado="$proxima->estado" /></p>
+                        <div class="p-6 sm:p-8">
+                            <p class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Tu próxima reserva</p>
+                            <h2 id="titulo-reserva" class="titulo mt-1 text-4xl text-fg">{{ $boleto['cuando'] }}, {{ mb_strtolower($proxima->turno->nombre) }}</h2>
+                            <p class="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-muted">
+                                <span><strong class="font-semibold text-fg">{{ substr($proxima->turno->hora_inicio, 0, 5) }} – {{ substr($proxima->turno->hora_fin, 0, 5) }}</strong></span>
+                                <span>{{ $proxima->personas }} {{ $proxima->personas === 1 ? 'persona' : 'personas' }}</span>
+                                <span>Mesa {{ $proxima->mesa->numero }} · Piso {{ $proxima->mesa->piso }} · {{ $proxima->mesa->zona->nombre }}</span>
+                            </p>
+                            <p class="mt-3"><x-estado-reserva :estado="$proxima->estado" /></p>
+
+                            <p class="titulo mt-5 text-4xl text-link">
+                                {{ $boleto['cuenta'] }}
+                                @if (str_starts_with($boleto['cuenta'], 'en '))
+                                    <span class="font-sans text-base font-normal text-muted">te esperamos</span>
+                                @endif
+                            </p>
+
+                            <div class="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3">
+                                <a href="{{ route('reservas.index') }}" class="btn btn-primary">Ver mis reservas</a>
+                                @if ($boleto['cancelar'])
+                                    <p class="text-sm text-muted">{{ $boleto['cancelar'] }}</p>
+                                @endif
                             </div>
                         </div>
 
-                        <a href="{{ route('reservas.index') }}" class="btn btn-secondary">Ver mis reservas</a>
+                        <div class="border-t border-line bg-surface2 p-4 lg:border-l lg:border-t-0">
+                            <x-plano-mini :piso="$proxima->mesa->piso" :mesas="$mesasDelPiso" :resaltada="$proxima->mesa"
+                                          etiqueta="Plano del piso {{ $proxima->mesa->piso }} con la mesa {{ $proxima->mesa->numero }} resaltada" />
+                            <p class="mt-2 text-center text-xs text-muted">Tu mesa, en el piso {{ $proxima->mesa->piso }}</p>
+                        </div>
                     </div>
                 @else
+                    <h2 id="titulo-reserva" class="titulo text-2xl text-fg">Tu próxima reserva</h2>
                     <div class="tarjeta flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
                         <div>
                             <p class="titulo text-2xl text-fg">Todavía no tienes una reserva próxima</p>

@@ -13,18 +13,38 @@
 /.zed
 /auth.json
 /node_modules
-# Fotos del menú: se ignoran las que suba el administrador y se conservan las 10 del menú de demostración
+# Fotos del menú: se ignoran las que suba el administrador y se conservan las 30 del menú de demostración
 # (que ya están en el repositorio). Si se agrega otra foto de demostración, hay que sumarla aquí.
 /public/images/menu/*
 !/public/images/menu/aji-de-gallina-tradicional.webp
 !/public/images/menu/anticuchos-de-corazon-de-res.webp
+!/public/images/menu/arroz-con-mariscos-al-estilo-de-la-casa.webp
 !/public/images/menu/arroz-con-pato-al-cilantro.webp
+!/public/images/menu/asado-de-tira-braseado.webp
+!/public/images/menu/carpaccio-de-lomo-fino-andino.webp
+!/public/images/menu/causa-de-cangrejo-o-langostinos.webp
+!/public/images/menu/causa-tibia-de-pato-confitado.webp
 !/public/images/menu/ceviche-clasico-de-pesca-del-dia.webp
+!/public/images/menu/choros-a-la-chalaca-gratinados.webp
 !/public/images/menu/chupe-de-camarones-de-rio.webp
+!/public/images/menu/conchitas-a-la-chalaca-contemporaneas.webp
+!/public/images/menu/crema-volteada-de-coco-y-cacao.webp
+!/public/images/menu/croquetas-de-carapulcra.webp
+!/public/images/menu/cuy-crocante-o-confitado.webp
 !/public/images/menu/empanaditas-de-aji-de-gallina.webp
+!/public/images/menu/filete-de-alpaca-a-la-parrilla.webp
 !/public/images/menu/lomo-saltado-de-res.webp
+!/public/images/menu/pachamanca-de-autor.webp
+!/public/images/menu/parihuela-marina.webp
 !/public/images/menu/picarones-con-miel-de-chancaca.webp
+!/public/images/menu/pie-de-lucuma-con-chocolate-bitter.webp
+!/public/images/menu/pulpo-al-olivo-de-autor.webp
+!/public/images/menu/seco-de-cabrito-o-cordero-al-norteno.webp
+!/public/images/menu/sudado-de-pescado-en-chicha-de-jora.webp
 !/public/images/menu/suspiro-a-la-limena.webp
+!/public/images/menu/tacu-tacu-con-mariscos-en-salsa-criolla.webp
+!/public/images/menu/tamalito-verde-relleno.webp
+!/public/images/menu/tarta-tibia-de-maracuya.webp
 !/public/images/menu/tiradito-de-atun-ahumado.webp
 /public/build
 /public/hot

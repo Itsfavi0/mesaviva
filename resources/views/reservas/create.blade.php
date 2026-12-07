@@ -64,6 +64,13 @@
                     <div data-plano class="min-w-[720px]"></div>
                 </div>
 
+                {{-- El salón de cada piso (sin mesas) lo dibuja el servidor; reserve-map-2d.js lo copia y le pone las mesas. --}}
+                @foreach ($configuracion['salon']['pisos'] as $numero => $piso)
+                    <template data-decoracion="{{ $numero }}">
+                        <x-plano-salon :piso="$numero" :uid="'reservar'.$numero" class="block h-auto w-full rounded-md" />
+                    </template>
+                @endforeach
+
                 <ul data-leyenda class="flex flex-wrap gap-2" aria-label="Cómo se lee el plano"></ul>
             </div>
 
@@ -85,7 +92,7 @@
 
     {{-- Foco del teclado en una mesa: borde oscuro grueso (el contorno del navegador se desmadra en un SVG en metros). --}}
     <style>
-        #reserve-map [data-mesa]:focus-visible > :first-child { stroke: var(--c-fg); stroke-width: 0.3; }
+        #reserve-map [data-mesa]:focus-visible .tablero { stroke: var(--c-fg); stroke-width: 0.3; }
     </style>
 
     @vite('resources/js/reserve-map-2d.js')

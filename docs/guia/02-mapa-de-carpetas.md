@@ -14,6 +14,7 @@ mesaviva-app/
 │   ├── Policies/         permisos sobre un modelo (ReservaPolicy)
 │   ├── Providers/        arranque de la aplicación (límites de peticiones, etc.)
 │   ├── Services/         reglas del negocio (ReservationService)
+│   ├── Support/          ayudas sin reglas de negocio (GeometriaMesa: medidas y sillas de una mesa)
 │   └── View/Components/  clases de los layouts de Blade
 ├── bootstrap/            arranque de Laravel
 │   └── app.php           configura rutas y middleware (aquí vive el alias `role`)

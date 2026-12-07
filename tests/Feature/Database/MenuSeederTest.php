@@ -8,8 +8,8 @@ beforeEach(function () {
     $this->seed();
 });
 
-it('seeds a demo menu of 8 to 12 dishes in five categories', function () {
-    expect(Plato::count())->toBeGreaterThanOrEqual(8)->toBeLessThanOrEqual(12)
+it('seeds the full menu of 30 dishes in five categories', function () {
+    expect(Plato::count())->toBe(30)
         ->and(Categoria::orderBy('orden')->pluck('nombre')->all())->toBe([
             'Entradas frías y tiraditos',
             'Entradas calientes y bocados',
@@ -17,7 +17,14 @@ it('seeds a demo menu of 8 to 12 dishes in five categories', function () {
             'Fondos de carnes y aves',
             'Postres',
         ])
-        ->and(Categoria::has('platos')->count())->toBe(5);
+        ->and(Categoria::has('platos')->count())->toBe(5)
+        ->and(Plato::whereHas('categoria', fn ($q) => $q->where('nombre', 'Postres'))->count())->toBe(5);
+});
+
+it('gives each dish its own photo file', function () {
+    $fotos = Plato::pluck('ruta_imagen');
+
+    expect($fotos->unique()->count())->toBe(30);
 });
 
 it('gives every dish a price, a description, a photo and the right allergens', function () {
@@ -45,7 +52,7 @@ it('ships real WebP photos of at most 1200 px wide, committed in the repository'
         expect($mime)->toBe('image/webp', "{$plato->ruta_imagen} no es WebP real")
             ->and($ancho)->toBeLessThanOrEqual(1200)
             ->and(strtolower(pathinfo($ruta, PATHINFO_EXTENSION)))->toBe('webp')
-            ->and(filesize($ruta))->toBeLessThan(400 * 1024);
+            ->and(filesize($ruta))->toBeLessThan(120 * 1024);
     }
 });
 

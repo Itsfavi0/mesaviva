@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\DiaAtencion;
 use App\Models\Mesa;
 use App\Models\Reserva;
 use App\Models\Turno;
@@ -15,11 +16,13 @@ use Illuminate\Support\Collection;
 class AvailabilityService
 {
     /**
-     * Mapa del cliente: cada mesa activa con su estado para un grupo de `$personas`.
+     * Mapa del cliente: cada mesa activa con su estado para un grupo de `$personas`. Con `$personas = null`
+     * no se mira el tamaño del grupo (el estado sale solo de las reservas, nunca `no_cabe`): es la vista general
+     * del salón, como la del inicio del sitio.
      *
      * @return Collection<int, array{id: int, numero: int, zona: string, piso: int, capacidad: int, forma: string, pos_x: float, pos_z: float, estado: string}>
      */
-    public function forSlot(CarbonImmutable $date, Turno $turno, int $personas): Collection
+    public function forSlot(CarbonImmutable $date, Turno $turno, ?int $personas): Collection
     {
         return $this->mesasDelTurno($date, $turno)->map(fn (Mesa $mesa) => [
             'id' => $mesa->id,
@@ -32,7 +35,7 @@ class AvailabilityService
             'pos_z' => $mesa->pos_z,
             // Si el grupo no encaja en la mesa (es más grande que su capacidad o más chico que su
             // mínimo), ese estado manda sobre cualquier reserva.
-            'estado' => $mesa->admite($personas) ? $this->estadoDe($mesa->reservas->first()) : 'no_cabe',
+            'estado' => ($personas === null || $mesa->admite($personas)) ? $this->estadoDe($mesa->reservas->first()) : 'no_cabe',
         ])->values();
     }
 
@@ -63,6 +66,55 @@ class AvailabilityService
                 ],
             ];
         })->values();
+    }
+
+    /**
+     * Cuántas mesas activas hay libres, reservadas y ocupadas en un turno. No hay tamaño de grupo: sirve
+     * para contar «cuánto queda» en general (por ejemplo, el inicio del sitio).
+     *
+     * @return array{libres: int, apartadas: int, ocupadas: int, total: int}
+     */
+    public function resumen(CarbonImmutable $date, Turno $turno): array
+    {
+        $estados = $this->mesasDelTurno($date, $turno)->map(fn (Mesa $mesa) => $this->estadoDe($mesa->reservas->first()));
+
+        return [
+            'libres' => $estados->where(fn (string $estado) => $estado === 'libre')->count(),
+            'apartadas' => $estados->where(fn (string $estado) => $estado === 'apartada')->count(),
+            'ocupadas' => $estados->where(fn (string $estado) => $estado === 'ocupada')->count(),
+            'total' => $estados->count(),
+        ];
+    }
+
+    /**
+     * El próximo servicio del restaurante: hoy, si el local abre y todavía queda algún turno por terminar;
+     * si no, el próximo día abierto dentro de la ventana de reservas. `null` si no hay ninguno
+     * (el local cerrado todos esos días o sin turnos activos).
+     *
+     * @return array{fecha: CarbonImmutable, turnos: Collection<int, Turno>}|null
+     */
+    public function proximoServicio(CarbonImmutable $ahora): ?array
+    {
+        $turnos = Turno::where('activo', true)->orderBy('hora_inicio')->get();
+
+        for ($dias = 0; $dias <= ReservationService::DIAS_MAXIMOS_ADELANTE; $dias++) {
+            $fecha = $ahora->startOfDay()->addDays($dias);
+
+            if (! DiaAtencion::estaAbierto($fecha)) {
+                continue;
+            }
+
+            // Hoy solo cuentan los turnos que no terminaron; los días siguientes, todos.
+            $quedan = $dias === 0
+                ? $turnos->filter(fn (Turno $turno) => $turno->hora_fin > $ahora->format('H:i:s'))->values()
+                : $turnos;
+
+            if ($quedan->isNotEmpty()) {
+                return ['fecha' => $fecha, 'turnos' => $quedan];
+            }
+        }
+
+        return null;
     }
 
     /**

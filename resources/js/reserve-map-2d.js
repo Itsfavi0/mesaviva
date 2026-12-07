@@ -13,16 +13,20 @@ const SVG = 'http://www.w3.org/2000/svg';
 const CADA_CUANTO = 10000; // milisegundos entre consultas
 
 // El estado no depende solo del color (no todos distinguen verde, ámbar y rojo): cada uno también
-// tiene su propio borde. Libre: fino. Reservada: punteado. Ocupada: grueso. No cabe: fino y apagado.
-// Los colores no están aquí: cada estado lleva una clase (mesa-libre, mesa-apartada...) que se define en
-// resources/css/app.css con la paleta, así el plano cambia solo entre tema claro y oscuro.
+// tiene su propio borde. Libre: fino. Reservada: punteado. Ocupada: relleno. No cabe: apagado.
+// Ni los colores ni los bordes están aquí: cada estado lleva una clase (mesa-libre, mesa-apartada...) que se
+// define en resources/css/app.css con la paleta, así el plano cambia solo entre tema claro y oscuro.
 const ESTADOS = {
-    libre: { clase: 'mesa-libre', chip: 'etiqueta-libre', punto: '', etiqueta: 'Libre', grosor: 0.1, trazo: null, opacidad: 1 },
-    apartada: { clase: 'mesa-apartada', chip: 'etiqueta-apartada', punto: 'punto-apartada', etiqueta: 'Reservada', grosor: 0.14, trazo: '0.28 0.16', opacidad: 1 },
-    ocupada: { clase: 'mesa-ocupada', chip: 'etiqueta-ocupada', punto: 'punto-ocupada', etiqueta: 'Ocupada', grosor: 0.26, trazo: null, opacidad: 1 },
-    no_cabe: { clase: 'mesa-nocabe', chip: 'etiqueta-nocabe', punto: '', etiqueta: 'No cabe tu grupo', grosor: 0.08, trazo: null, opacidad: 0.7 },
+    libre: { clase: 'mesa-libre', chip: 'etiqueta-libre', punto: '', etiqueta: 'Libre' },
+    apartada: { clase: 'mesa-apartada', chip: 'etiqueta-apartada', punto: 'punto-apartada', etiqueta: 'Reservada' },
+    ocupada: { clase: 'mesa-ocupada', chip: 'etiqueta-ocupada', punto: 'punto-ocupada', etiqueta: 'Ocupada' },
+    no_cabe: { clase: 'mesa-nocabe', chip: 'etiqueta-nocabe', punto: '', etiqueta: 'No cabe tu grupo' },
 };
-const SELECCIONADA = { clase: 'mesa-elegida', chip: 'etiqueta-elegida', punto: '', grosor: 0.2, trazo: null, opacidad: 1 };
+const SELECCIONADA = { clase: 'mesa-elegida', chip: 'etiqueta-elegida', punto: '', etiqueta: 'Tu elección' };
+
+// Medidas de las mesas del plano. Son las mismas de App\Support\GeometriaMesa (PHP): si cambia una, cambia la otra.
+const ESCALA_MESA = 1.2; // las mesas se dibujan un 20 % más grandes que su medida base
+const SEPARACION_SILLA = 0.36; // cuánto se separa una silla del borde del tablero
 
 const raiz = document.getElementById('reserve-map');
 
@@ -247,7 +251,41 @@ function iniciar(raiz) {
     // ---------- Dibujo ----------
 
     function tamanoDe(mesa) {
-        return cfg.salon.tamano_mesa[mesa.capacidad] ?? 1.2;
+        return (cfg.salon.tamano_mesa[mesa.capacidad] ?? 1.2) * ESCALA_MESA;
+    }
+
+    /** Dónde va cada silla de una mesa (una por persona que admite): [{ x, z, angulo }]. Igual que GeometriaMesa::sillas. */
+    function sillasDe(forma, x, z, capacidad, lado) {
+        const sillas = [];
+
+        if (forma === 'rectangular') {
+            const { largo: proporcionLargo, ancho: proporcionAncho } = cfg.salon.proporcion_rectangular;
+            const largo = lado * proporcionLargo;
+            const alto = lado * proporcionAncho;
+            const extremos = capacidad >= 4 ? 2 : 0;
+            const arriba = Math.ceil((capacidad - extremos) / 2);
+            const abajo = capacidad - extremos - arriba;
+
+            for (const [cantidad, sentido, angulo] of [[arriba, -1, 0], [abajo, 1, 180]]) {
+                for (let i = 0; i < cantidad; i++) {
+                    sillas.push({ x: x - largo / 2 + (largo * (i + 0.5)) / cantidad, z: z + sentido * (alto / 2 + SEPARACION_SILLA), angulo });
+                }
+            }
+            if (extremos) {
+                sillas.push({ x: x - largo / 2 - SEPARACION_SILLA, z, angulo: 270 });
+                sillas.push({ x: x + largo / 2 + SEPARACION_SILLA, z, angulo: 90 });
+            }
+            return sillas;
+        }
+
+        const distancia = lado / 2 + SEPARACION_SILLA;
+        const desfase = capacidad % 2 === 0 && capacidad > 2 ? 180 / capacidad : 0;
+        for (let i = 0; i < capacidad; i++) {
+            const angulo = -90 + (360 * i) / capacidad + desfase;
+            const radianes = (angulo * Math.PI) / 180;
+            sillas.push({ x: x + distancia * Math.cos(radianes), z: z + distancia * Math.sin(radianes), angulo: angulo + 90 });
+        }
+        return sillas;
     }
 
     function dibujarMesa(mesa) {
@@ -256,9 +294,13 @@ function iniciar(raiz) {
         const libre = mesa.estado === 'libre';
         const lado = tamanoDe(mesa);
         const nombreEstado = ESTADOS[mesa.estado]?.etiqueta ?? mesa.estado;
+        const x = Number(mesa.pos_x);
+        const z = Number(mesa.pos_z);
+        const forma = mesa.forma ?? 'redonda';
 
         const grupo = svg('g', {
             'data-mesa': mesa.id,
+            class: `mesa ${colores.clase}`,
             role: 'button',
             'aria-label': `Mesa ${mesa.numero}, ${nombreEstado}, ${rango(mesa)}, ${mesa.zona}`,
             'aria-disabled': libre ? 'false' : 'true',
@@ -268,27 +310,31 @@ function iniciar(raiz) {
             style: (libre ? 'cursor: pointer' : 'cursor: not-allowed') + '; outline: none',
         });
 
-        const atributos = { class: colores.clase, 'stroke-width': colores.grosor, opacity: colores.opacidad };
-        if (colores.trazo) {
-            atributos['stroke-dasharray'] = colores.trazo;
+        // La mesa elegida lleva un halo detrás de las sillas.
+        if (elegida) {
+            grupo.append(svg('circle', { cx: x, cy: z, r: Math.max(lado, 1.4) / 2 + 1, class: 'plano-halo' }));
         }
-        const x = Number(mesa.pos_x);
-        const z = Number(mesa.pos_z);
-        const forma = mesa.forma ?? 'redonda';
+
+        for (const silla of sillasDe(forma, x, z, mesa.capacidad, lado)) {
+            grupo.append(svg('rect', {
+                x: silla.x - 0.3, y: silla.z - 0.22, width: 0.6, height: 0.44, rx: 0.14, class: 'silla',
+                transform: `rotate(${silla.angulo.toFixed(2)} ${silla.x.toFixed(3)} ${silla.z.toFixed(3)})`,
+            }));
+        }
 
         if (forma === 'rectangular') {
             const largo = lado * cfg.salon.proporcion_rectangular.largo;
-            const ancho = lado * cfg.salon.proporcion_rectangular.ancho;
-            grupo.append(svg('rect', { ...atributos, x: x - largo / 2, y: z - ancho / 2, width: largo, height: ancho, rx: 0.15 }));
-        } else if (forma === 'cuadrada') {
-            grupo.append(svg('rect', { ...atributos, x: x - lado / 2, y: z - lado / 2, width: lado, height: lado, rx: 0.1 }));
+            const alto = lado * cfg.salon.proporcion_rectangular.ancho;
+            grupo.append(svg('rect', { class: 'tablero', x: x - largo / 2, y: z - alto / 2, width: largo, height: alto, rx: 0.18 }));
+            grupo.append(svg('rect', { class: 'mantel', x: x - largo / 2 + 0.16, y: z - alto / 2 + 0.16, width: largo - 0.32, height: alto - 0.32, rx: 0.1 }));
         } else {
-            grupo.append(svg('circle', { ...atributos, cx: x, cy: z, r: lado / 2 }));
+            grupo.append(svg('circle', { class: 'tablero', cx: x, cy: z, r: lado / 2 }));
+            grupo.append(svg('circle', { class: 'mantel', cx: x, cy: z, r: (lado / 2) * 0.78 }));
         }
 
         grupo.append(svg('text', {
-            x, y: z, 'text-anchor': 'middle', 'dominant-baseline': 'central',
-            'font-size': 0.7, class: 'mesa-numero', 'pointer-events': 'none',
+            x, y: z + 0.02, 'text-anchor': 'middle', 'dominant-baseline': 'central',
+            'font-size': Math.max(0.62, forma === 'rectangular' ? 0.5 : (lado / 2) * 0.62), class: 'mesa-numero', 'pointer-events': 'none',
         }, String(mesa.numero)));
 
         grupo.append(svg('title', {}, `Mesa ${mesa.numero} · ${nombreEstado} · ${rango(mesa)} · ${mesa.zona}`));
@@ -298,31 +344,13 @@ function iniciar(raiz) {
 
     function dibujar() {
         const enfocada = document.activeElement?.closest?.('[data-mesa]')?.dataset.mesa;
-        const { ancho, fondo, pisos } = cfg.salon;
-        const piso = pisos[estado.piso];
 
-        const dibujo = svg('svg', {
-            viewBox: `0 0 ${ancho} ${fondo}`,
-            class: 'w-full h-auto rounded-md',
-            role: 'group',
-            'aria-label': `Plano del piso ${estado.piso}`,
-        });
-
-        // Paredes.
-        dibujo.append(svg('rect', { x: 0.1, y: 0.1, width: ancho - 0.2, height: fondo - 0.2, class: 'plano-pared', 'stroke-width': 0.2 }));
-
-        // Escalera: un rectángulo con peldaños y su cartel.
-        const e = piso.escalera;
-        dibujo.append(svg('rect', { x: e.x, y: e.z, width: e.ancho, height: e.largo, class: 'plano-escalera', 'stroke-width': 0.08 }));
-        for (let peldano = e.z + 0.5; peldano < e.z + e.largo; peldano += 0.5) {
-            dibujo.append(svg('line', { x1: e.x, y1: peldano, x2: e.x + e.ancho, y2: peldano, class: 'plano-peldano', 'stroke-width': 0.05 }));
-        }
-        dibujo.append(svg('text', { x: e.x + e.ancho, y: e.z - 0.3, 'text-anchor': 'end', 'font-size': 0.5, class: 'plano-rotulo' }, e.etiqueta));
-
-        // La entrada del restaurante está en el piso 1.
-        if (estado.piso === 1) {
-            dibujo.append(svg('text', { x: ancho / 2, y: fondo - 0.4, 'text-anchor': 'middle', 'font-size': 0.55, class: 'plano-rotulo' }, '▼ Entrada'));
-        }
+        // El salón (piso de madera, paredes, ventanas, puerta, barra, escalera...) lo dibuja el servidor con
+        // components/plano-salon y llega en una <template> por piso; aquí solo se copia y se le agregan las mesas.
+        const plantilla = raiz.querySelector(`template[data-decoracion="${estado.piso}"]`);
+        const dibujo = plantilla.content.firstElementChild.cloneNode(true);
+        dibujo.setAttribute('role', 'group');
+        dibujo.setAttribute('aria-label', `Plano del piso ${estado.piso}`);
 
         for (const mesa of estado.mesas.filter((m) => m.piso === estado.piso)) {
             dibujo.append(dibujarMesa(mesa));
@@ -535,6 +563,19 @@ function iniciar(raiz) {
             campos.fecha.value = texto;
             break;
         }
+    }
+
+    // Desde el inicio llega `?fecha=2026-12-07&turno=2`: se usan solo si son válidos (la fecha dentro de la ventana y en un
+    // día abierto, y un turno que exista). Cualquier otra cosa se ignora y queda el arranque de arriba.
+    const parametros = new URLSearchParams(window.location.search);
+    const fechaPedida = parametros.get('fecha') ?? '';
+    const turnoPedido = parametros.get('turno') ?? '';
+
+    if (/^\d{4}-\d{2}-\d{2}$/.test(fechaPedida) && fechaPedida >= cfg.fecha_minima && fechaPedida <= cfg.fecha_maxima && diaAbierto(fechaPedida)) {
+        campos.fecha.value = fechaPedida;
+    }
+    if (cfg.turnos.some((turno) => String(turno.id) === turnoPedido)) {
+        campos.turno.value = turnoPedido;
     }
 
     dibujarLeyenda();
