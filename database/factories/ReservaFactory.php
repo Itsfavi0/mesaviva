@@ -29,10 +29,12 @@ class ReservaFactory extends Factory
         ];
     }
 
+    /** Sentada: a alguien lo sentaron hoy, así que la fecha es la de hoy (se puede cambiar al crearla). */
     public function sentada(): static
     {
         return $this->state(fn () => [
             'estado_id' => self::estadoId('sentada', 'Sentada'),
+            'fecha_reserva' => now()->toDateString(),
             'hora_llegada' => now(),
         ]);
     }

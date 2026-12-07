@@ -124,6 +124,7 @@ function iniciar(raiz) {
             `Pasar a: ${pedido.siguiente.etiqueta}`,
         );
         boton.type = 'button';
+        boton.dataset.pedido = String(pedido.id); // para devolverle el foco si la pantalla se redibuja
         boton.disabled = estado.enviando.has(pedido.id);
         boton.addEventListener('click', () => avanzar(pedido));
         articulo.append(boton);
@@ -132,7 +133,15 @@ function iniciar(raiz) {
     }
 
     function dibujar() {
+        // Al redibujar (cada 10 s y tras cada clic) se reemplazan todas las tarjetas: quien navega con teclado
+        // perdería el foco. Se recuerda qué botón lo tenía y se le devuelve.
+        const enfocado = document.activeElement?.dataset?.pedido;
+
         lista.replaceChildren(...estado.pedidos.map(tarjeta));
+
+        if (enfocado) {
+            lista.querySelector(`button[data-pedido="${CSS.escape(enfocado)}"]:not(:disabled)`)?.focus();
+        }
         vacio.classList.toggle('hidden', estado.pedidos.length > 0);
 
         const n = estado.pedidos.length;

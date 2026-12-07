@@ -20,7 +20,7 @@ class StoreOrderRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'items' => ['required', 'array', 'min:1', 'max:30'],
+            'items' => ['required', 'array', 'min:1', 'max:'.OrderService::LINEAS_MAXIMAS],
             'items.*.plato_id' => ['required', 'integer'],
             'items.*.cantidad' => ['required', 'integer', 'min:'.OrderService::CANTIDAD_MINIMA, 'max:'.OrderService::CANTIDAD_MAXIMA],
             'items.*.notas' => ['nullable', 'string', 'max:'.OrderService::LARGO_MAXIMO_NOTA],

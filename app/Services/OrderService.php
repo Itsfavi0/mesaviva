@@ -29,6 +29,9 @@ class OrderService
     /** Largo máximo de la nota de un plato (la columna `items_pedido.notas` es un VARCHAR(255)). */
     public const LARGO_MAXIMO_NOTA = 255;
 
+    /** Cuántas líneas (platos distintos) admite una ronda. */
+    public const LINEAS_MAXIMAS = 30;
+
     /** El orden en que avanza un pedido. No hay estado «cancelado» (decisión de Favio, 2026-12-02). */
     private const SECUENCIA = ['recibido', 'preparando', 'listo', 'entregado'];
 
@@ -38,6 +41,8 @@ class OrderService
      * - Un cliente solo puede pedir en SU reserva y cuando está `sentada`.
      * - El personal y el administrador pueden pedir con la reserva `confirmada` o `sentada`.
      * - Una reserva cancelada, que no se presentó o ya completada no admite pedidos de nadie.
+     * - Solo se pide para reservas **de hoy**: la cocina solo muestra los pedidos de hoy, así que una ronda de otro día
+     *   se aceptaría y no la vería nadie.
      * - Todo o nada: si un plato falla, no se crea ni el pedido ni ninguna línea.
      *
      * @param  array<int, array{plato_id: int|string, cantidad: int|string, notas?: ?string}>  $items
@@ -149,22 +154,24 @@ class OrderService
     private function verificarQuienPuedePedir(Reserva $reserva, User $actor): void
     {
         $estado = $reserva->estado->codigo;
+        $esPersonal = $actor->tieneRol('personal', 'administrador');
+
+        // Un cliente: lo primero es que la reserva sea suya. Va antes que cualquier otra comprobación para no
+        // revelar nada de una reserva ajena (por ejemplo, que está cancelada).
+        if (! $esPersonal && $reserva->user_id !== $actor->id) {
+            throw new AuthorizationException('Solo quien hizo la reserva puede pedir en ella.');
+        }
 
         if (! in_array($estado, ['confirmada', 'sentada'], true)) {
             throw new ReservationClosed;
         }
 
-        // El personal y el administrador piden por cualquier mesa abierta.
-        if ($actor->tieneRol('personal', 'administrador')) {
-            return;
+        if (! $reserva->fecha_reserva->isSameDay(now())) {
+            throw ReservationClosed::deOtroDia();
         }
 
-        // Un cliente: primero que la reserva sea suya (sin revelar nada de la ajena), luego que ya esté sentado.
-        if ($reserva->user_id !== $actor->id) {
-            throw new AuthorizationException('Solo quien hizo la reserva puede pedir en ella.');
-        }
-
-        if ($estado !== 'sentada') {
+        // El personal y el administrador piden por cualquier mesa abierta de hoy; un cliente, solo ya sentado.
+        if (! $esPersonal && $estado !== 'sentada') {
             throw new ReservationNotSeated;
         }
     }
@@ -181,6 +188,10 @@ class OrderService
     {
         if ($items === []) {
             throw new InvalidOrder('El pedido no tiene ningún plato.');
+        }
+
+        if (count($items) > self::LINEAS_MAXIMAS) {
+            throw new InvalidOrder('Una ronda admite hasta '.self::LINEAS_MAXIMAS.' platos distintos.');
         }
 
         $lineas = [];

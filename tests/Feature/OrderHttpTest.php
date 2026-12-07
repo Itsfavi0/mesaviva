@@ -67,7 +67,7 @@ it('makes the round show up on the kitchen screen', function () {
 });
 
 it('gives a 403 to a client whose reservation is not seated yet', function () {
-    $confirmada = Reserva::factory()->create(['user_id' => $this->cliente->id]);
+    $confirmada = Reserva::factory()->create(['user_id' => $this->cliente->id, 'fecha_reserva' => now()->toDateString()]);
 
     $this->actingAs($this->cliente)->postJson(($this->url)($confirmada), ($this->cuerpo)())->assertForbidden();
 
@@ -81,7 +81,7 @@ it('does not let a client order on the reservation of someone else', function ()
 });
 
 it('lets personal and the administrator order for a confirmed reservation', function () {
-    $confirmada = Reserva::factory()->create(['user_id' => $this->cliente->id]);
+    $confirmada = Reserva::factory()->create(['user_id' => $this->cliente->id, 'fecha_reserva' => now()->toDateString()]);
 
     $this->actingAs($this->personal)->postJson(($this->url)($confirmada), ($this->cuerpo)())->assertCreated();
     $this->actingAs($this->administrador)->postJson(($this->url)($confirmada), ($this->cuerpo)())->assertCreated();
@@ -172,4 +172,37 @@ it('does not mix the rounds of different reservations', function () {
     Pedido::factory()->create(['reserva_id' => $otra->id]);
 
     $this->actingAs($this->cliente)->getJson(($this->url)())->assertOk()->assertJsonCount(0);
+});
+
+it('gives a 403, not a 422, on the cancelled reservation of someone else', function () {
+    $ajena = Reserva::factory()->cancelada()->create(['user_id' => $this->otro->id]);
+
+    $this->actingAs($this->cliente)->postJson(($this->url)($ajena), ($this->cuerpo)())->assertForbidden();
+});
+
+it('lists rounds that contain a dish removed from the menu afterwards', function () {
+    Pedido::factory()->create(['reserva_id' => $this->reserva->id])
+        ->items()->create(['plato_id' => $this->lomo->id, 'cantidad' => 1, 'precio_unitario' => 58.5]);
+
+    $this->lomo->delete(); // borrado lógico
+
+    $this->actingAs($this->cliente)->getJson(($this->url)())
+        ->assertOk()
+        ->assertJsonPath('0.items.0.plato', 'Lomo saltado');
+});
+
+it('refuses an order for a reservation of another day', function () {
+    $ayer = Reserva::factory()->sentada()->create(['user_id' => $this->cliente->id, 'fecha_reserva' => now()->subDay()->toDateString()]);
+
+    $this->actingAs($this->cliente)->postJson(($this->url)($ayer), ($this->cuerpo)())->assertUnprocessable();
+
+    expect(Pedido::count())->toBe(0);
+});
+
+it('rejects an order with more lines than the limit', function () {
+    $items = array_fill(0, 31, ['plato_id' => $this->lomo->id, 'cantidad' => 1]);
+
+    $this->actingAs($this->cliente)->postJson(($this->url)(), ['items' => $items])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('items');
 });

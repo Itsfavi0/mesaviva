@@ -119,7 +119,7 @@
                      aria-label="Tu pedido" x-cloak x-show="items.length > 0 || rondas.length > 0 || mensaje !== null">
                 <div class="mx-auto max-w-3xl px-4 sm:px-6">
                     <button type="button" class="flex min-h-[3.25rem] w-full items-center justify-between gap-3 py-2 text-start"
-                            @click="abierto = ! abierto" :aria-expanded="abierto ? 'true' : 'false'" aria-controls="panel-pedido" aria-expanded="false">
+                            x-ref="barra" @click="abierto = ! abierto" :aria-expanded="abierto ? 'true' : 'false'" aria-controls="panel-pedido" aria-expanded="false">
                         <span class="titulo text-xl text-fg">
                             <span x-show="items.length > 0" x-text="`Tu pedido · ${cantidadTotal} ${cantidadTotal === 1 ? 'plato' : 'platos'} · ${dinero(total)}`"></span>
                             <span x-show="items.length === 0" x-text="`Tus pedidos · ${rondas.length} ${rondas.length === 1 ? 'ronda' : 'rondas'}`"></span>
@@ -127,12 +127,16 @@
                         <span class="text-sm font-medium text-link" x-text="abierto ? 'Ocultar' : 'Ver'"></span>
                     </button>
 
+                    {{-- El aviso vive fuera del panel: se ve (y un lector de pantalla lo anuncia) aunque el panel esté cerrado. --}}
+                    <p class="pb-2 text-sm font-medium" role="status" aria-live="polite" x-show="mensaje !== null" x-text="mensaje"
+                       :class="{ 'text-libre': tipoMensaje === 'ok', 'text-ocupada': tipoMensaje === 'error', 'text-muted': tipoMensaje === 'info' }"></p>
+
                     <div id="panel-pedido" x-show="abierto" class="pb-4">
                         <div class="max-h-[45vh] space-y-5 overflow-y-auto pb-3">
                         {{-- El personal elige a qué mesa carga el pedido; el cliente tiene la suya fija. --}}
                         <div x-show="modo === 'personal'">
                             <label for="reserva-pedido" class="block text-sm font-medium text-fg">Mesa</label>
-                            <select id="reserva-pedido" x-model="reservaId"
+                            <select id="reserva-pedido" x-model="reservaId" :disabled="enviando"
                                     class="mt-1 block min-h-[2.75rem] w-full rounded-lg border-line-strong shadow-sm focus:border-focus focus:ring-focus">
                                 <option value="">Elige la mesa</option>
                                 <template x-for="reserva in reservas" :key="reserva.id">
@@ -186,11 +190,8 @@
 
                         {{-- El aviso y el botón de enviar quedan fuera de la zona con scroll: siempre se ven. --}}
                         <div class="space-y-3 border-t border-line pt-3">
-                            <p class="text-sm font-medium" role="status" aria-live="polite" x-show="mensaje !== null" x-text="mensaje"
-                           :class="{ 'text-libre': tipoMensaje === 'ok', 'text-ocupada': tipoMensaje === 'error', 'text-muted': tipoMensaje === 'info' }"></p>
-
                             <button type="button" class="btn btn-primary w-full" @click="enviar()" :disabled="! puedeEnviar" x-show="items.length > 0">
-                                <span x-text="enviando ? 'Enviando…' : 'Enviar a la cocina'"></span>
+                                <span x-text="enviando ? 'Enviando…' : (modo === 'personal' && reservaElegida ? `Enviar a la cocina · ${reservaElegida.etiqueta}` : 'Enviar a la cocina')"></span>
                             </button>
 
                         </div>

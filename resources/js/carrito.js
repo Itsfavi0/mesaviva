@@ -11,8 +11,8 @@
  */
 
 const CADA_CUANTO = 10000; // milisegundos entre consultas de las rondas
-const CANTIDAD_MAXIMA = 20; // igual que OrderService::CANTIDAD_MAXIMA
-const LARGO_MAXIMO_NOTA = 255; // igual que OrderService::LARGO_MAXIMO_NOTA
+// Los topes (cantidad por plato, largo de la nota, platos por ronda) llegan en `cfg.limites` desde OrderService:
+// no se repiten aquí a mano.
 
 // Cada estado de una ronda lleva su texto y la misma etiqueta de color que usa el resto del sitio.
 const ESTILOS = {
@@ -37,8 +37,9 @@ export default function carrito(cfg) {
         sondeo: null,
         consulta: 0, // número de la última consulta de rondas: las respuestas viejas se descartan
 
-        LARGO_MAXIMO_NOTA,
-        CANTIDAD_MAXIMA,
+        CANTIDAD_MAXIMA: cfg.limites.cantidad_maxima,
+        LARGO_MAXIMO_NOTA: cfg.limites.largo_nota,
+        LINEAS_MAXIMAS: cfg.limites.lineas_maximas,
 
         init() {
             this.cargarRondas();
@@ -82,8 +83,12 @@ export default function carrito(cfg) {
             const existente = this.items.find((item) => item.id === plato.id);
 
             if (existente) {
-                existente.cantidad = Math.min(CANTIDAD_MAXIMA, existente.cantidad + 1);
+                existente.cantidad = Math.min(this.CANTIDAD_MAXIMA, existente.cantidad + 1);
             } else {
+                if (this.items.length >= this.LINEAS_MAXIMAS) {
+                    this.avisar(`Una ronda admite hasta ${this.LINEAS_MAXIMAS} platos distintos. Envía esta y sigue con otra.`, 'error');
+                    return;
+                }
                 this.items.push({ id: plato.id, nombre: plato.nombre, precio: plato.precio, cantidad: 1, notas: '' });
             }
 
@@ -92,7 +97,7 @@ export default function carrito(cfg) {
         },
 
         cambiar(item, delta) {
-            item.cantidad = Math.min(CANTIDAD_MAXIMA, Math.max(1, item.cantidad + delta));
+            item.cantidad = Math.min(this.CANTIDAD_MAXIMA, Math.max(1, item.cantidad + delta));
         },
 
         quitar(item) {
@@ -101,6 +106,9 @@ export default function carrito(cfg) {
             if (this.items.length === 0) {
                 this.abierto = this.rondas.length > 0 && this.abierto;
             }
+
+            // El botón «Quitar» desaparece con el plato: el foco vuelve a la barra del pedido en vez de perderse.
+            this.$nextTick(() => this.$refs.barra?.focus());
         },
 
         avisar(texto, tipo = 'info') {
@@ -116,6 +124,10 @@ export default function carrito(cfg) {
             }
 
             this.enviando = true;
+            // La mesa a la que se envía queda fijada ahora: el selector está bloqueado mientras viaja, pero así
+            // una respuesta tardía nunca se anota en otra mesa.
+            const reservaEnviada = this.reservaId;
+            const mesaEnviada = this.reservaElegida?.etiqueta ?? '';
             this.avisar('Enviando el pedido…', 'info');
 
             try {
@@ -130,7 +142,7 @@ export default function carrito(cfg) {
                         items: this.items.map((item) => ({
                             plato_id: item.id,
                             cantidad: item.cantidad,
-                            notas: item.notas.trim() === '' ? null : item.notas.trim().slice(0, LARGO_MAXIMO_NOTA),
+                            notas: item.notas.trim() === '' ? null : item.notas.trim().slice(0, this.LARGO_MAXIMO_NOTA),
                         })),
                     }),
                 });
@@ -138,9 +150,13 @@ export default function carrito(cfg) {
                 const datos = await respuesta.json().catch(() => null);
 
                 if (respuesta.status === 201) {
-                    this.rondas = [...this.rondas, datos];
+                    // Una consulta de rondas que salió antes de este envío no debe pisar la ronda recién creada.
+                    this.consulta++;
+                    if (this.reservaId === reservaEnviada) {
+                        this.rondas = [...this.rondas, datos];
+                    }
                     this.items = [];
-                    this.avisar(`Pedido enviado a la cocina: ronda ${datos.ronda}.`, 'ok');
+                    this.avisar(`Pedido enviado a la cocina${this.modo === 'personal' ? ` (${mesaEnviada})` : ''}: ronda ${datos.ronda}.`, 'ok');
                 } else if (respuesta.status === 401 || respuesta.status === 419) {
                     clearInterval(this.sondeo);
                     this.avisar('Tu sesión venció. Recarga la página para volver a entrar.', 'error');
@@ -149,13 +165,23 @@ export default function carrito(cfg) {
                 } else if (respuesta.status === 422 || respuesta.status === 403) {
                     this.avisar(this.primerError(datos), 'error');
                 } else {
-                    this.avisar('No se pudo enviar el pedido. Revisa tu conexión e inténtalo otra vez.', 'error');
+                    this.sinConfirmar();
                 }
             } catch {
-                this.avisar('No se pudo enviar el pedido. Revisa tu conexión e inténtalo otra vez.', 'error');
+                this.sinConfirmar();
             } finally {
                 this.enviando = false;
             }
+        },
+
+        /**
+         * Un error de red (o un 5xx) puede llegar DESPUÉS de que el servidor guardó la ronda. Reenviar a ciegas
+         * la duplicaría en la cocina: se vuelven a leer las rondas y se pide mirar antes de reenviar.
+         */
+        sinConfirmar() {
+            this.abierto = true;
+            this.avisar('No pudimos confirmar el envío. Mira «Lo que ya pediste» antes de volver a enviar, por si ya llegó a la cocina.', 'error');
+            this.cargarRondas();
         },
 
         primerError(datos) {

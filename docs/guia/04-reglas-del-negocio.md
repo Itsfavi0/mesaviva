@@ -401,6 +401,16 @@ Cada vez que alguien pulsa «Enviar a la cocina» se crea **una ronda nueva** de
 
 > El **precio** se copia a `items_pedido.precio_unitario` al crear la ronda (regla de T15): si mañana sube el plato, los pedidos de hoy no cambian. El **total** de la ronda lo calcula el servidor; el del carrito en pantalla es solo una ayuda.
 
+**Arreglos de la revisión de código del Hito 5** (Opus, 2026-12-07):
+
+1. **Solo se pide para reservas de hoy.** La cocina solo muestra pedidos de hoy; antes el servidor aceptaba una ronda de una reserva de ayer o de la semana que viene y nadie la veía. Ahora `OrderService` lanza `ReservationClosed::deOtroDia()` («Solo se piden platos para las reservas de hoy»). Por eso la fábrica `Reserva::factory()->sentada()` pone la fecha de hoy.
+2. **El carrito del cliente usa la reserva sentada de hoy que llegó más tarde.** Si almorzó (mesa 3) y volvió a cenar (mesa 7), el carrito apuntaba a una u otra sin orden y el pedido podía ir a la mesa equivocada.
+3. **No se revela el estado de reservas ajenas.** La comprobación «¿es tu reserva?» va primero: ya no se puede probar ids para averiguar qué reservas de otros están canceladas (antes daba 422 en vez de 403).
+4. **Carrito**: el selector de mesa se bloquea mientras se envía, una respuesta tardía no se anota en otra mesa, una consulta vieja de rondas no pisa la ronda recién creada, y el botón del personal dice a qué mesa va («Enviar a la cocina · Mesa 5»).
+5. **Un error de red no duplica la ronda.** Si el servidor guardó el pedido pero la respuesta se perdió, el carrito vuelve a leer las rondas y pide mirar «Lo que ya pediste» antes de reenviar.
+6. **Accesibilidad**: el aviso del carrito se ve (y se anuncia) aunque el panel esté cerrado, «Quitar» devuelve el foco a la barra, y la pantalla de cocina conserva el foco del teclado al redibujarse cada 10 segundos.
+7. **Los topes salen del servidor.** Cantidad por plato (20), largo de la nota (255) y platos por ronda (30, `OrderService::LINEAS_MAXIMAS`) llegan al carrito dentro de `$pedido['limites']`; ya no están copiados a mano en JavaScript, y con 31 platos el carrito avisa en vez de recibir un 422.
+
 **Límites conocidos:** no se puede cancelar ni modificar una ronda ya enviada (decisión de T15: no existe el estado «cancelado»); si el personal quita un plato por falta, lo hace hablando con la cocina; el carrito se pierde si se recarga la página antes de enviar.
 
 ## Reglas que ya están decididas (de la revisión de código)

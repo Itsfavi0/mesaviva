@@ -92,3 +92,20 @@ it('escapes names so a hostile name cannot break out of the page', function () {
         ->assertOk()
         ->assertDontSee("<script>alert('x')</script>", false);
 });
+
+it('offers the cart for the latest seated reservation when a client has two today', function () {
+    $almuerzo = Mesa::factory()->create(['numero' => 3]);
+    Reserva::factory()->sentada()->create(['user_id' => $this->cliente->id, 'mesa_id' => $almuerzo->id, 'hora_llegada' => now()->subHours(6)]);
+    Reserva::factory()->sentada()->create(['user_id' => $this->cliente->id, 'mesa_id' => $this->mesa->id, 'hora_llegada' => now()]);
+
+    $this->actingAs($this->cliente)->get('/menu')
+        ->assertOk()
+        ->assertSee('Mesa 7')
+        ->assertDontSee('Mesa 3');
+});
+
+it('does not offer the cart for a seated reservation of another day', function () {
+    Reserva::factory()->sentada()->create(['user_id' => $this->cliente->id, 'mesa_id' => $this->mesa->id, 'fecha_reserva' => now()->subDay()->toDateString()]);
+
+    $this->actingAs($this->cliente)->get('/menu')->assertOk()->assertDontSee('Enviar a la cocina');
+});

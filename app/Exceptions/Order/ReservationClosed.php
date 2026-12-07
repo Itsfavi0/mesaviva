@@ -18,4 +18,10 @@ class ReservationClosed extends RuntimeException
     ) {
         parent::__construct($message, $code, $previous);
     }
+
+    /** La reserva no es de hoy: los pedidos son para quien está en el salón ahora, no para otro día. */
+    public static function deOtroDia(): self
+    {
+        return new self('Solo se piden platos para las reservas de hoy.');
+    }
 }

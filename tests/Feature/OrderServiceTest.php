@@ -66,7 +66,7 @@ it('keeps the old price on a placed order when the dish price changes later', fu
 });
 
 it('lets a cliente order only when seated', function () {
-    $confirmada = Reserva::factory()->create(['user_id' => $this->cliente->id]);
+    $confirmada = Reserva::factory()->create(['user_id' => $this->cliente->id, 'fecha_reserva' => now()->toDateString()]);
 
     expect(fn () => $this->service->place($confirmada, $this->cliente, ($this->items)()))
         ->toThrow(ReservationNotSeated::class, 'sentados');
@@ -84,7 +84,7 @@ it('does not let a cliente order on the reservation of somebody else', function 
 });
 
 it('lets personal and administrador order at any time while the reservation is open', function () {
-    $confirmada = Reserva::factory()->create(); // el cliente todavía no se sienta
+    $confirmada = Reserva::factory()->create(['fecha_reserva' => now()->toDateString()]); // el cliente todavía no se sienta
 
     foreach ([$this->personal, $this->administrador] as $quien) {
         foreach ([$confirmada, $this->reserva] as $reserva) {
@@ -201,4 +201,29 @@ it('does not skip a step when two screens press next on the same order (stale co
     expect(fn () => $this->service->advance($copiaVieja))->toThrow(InvalidOrderTransition::class, 'ya cambió');
 
     expect($pedido->fresh()->estado->codigo)->toBe('preparando');
+});
+
+it('refuses an order for a reservation that is not for today', function (?string $estado, string $cuando) {
+    // `null` = confirmada, el estado por defecto de la fábrica.
+    $fabrica = $estado === null ? Reserva::factory() : Reserva::factory()->{$estado}();
+    $reserva = $fabrica->create(['fecha_reserva' => now()->modify($cuando)->toDateString()]);
+
+    expect(fn () => $this->service->place($reserva, $this->personal, ($this->items)()))->toThrow(ReservationClosed::class);
+    expect(Pedido::count())->toBe(0);
+})->with([
+    'sentada de ayer' => ['sentada', 'yesterday'],
+    'confirmada de mañana' => [null, 'tomorrow'],
+]);
+
+it('refuses more order lines than the limit', function () {
+    $lineas = array_fill(0, OrderService::LINEAS_MAXIMAS + 1, ['plato_id' => $this->lomo->id, 'cantidad' => 1]);
+
+    expect(fn () => $this->service->place($this->reserva, $this->cliente, $lineas))->toThrow(InvalidOrder::class);
+    expect(Pedido::count())->toBe(0);
+});
+
+it('does not reveal the state of the reservation of someone else', function () {
+    $ajenaCancelada = Reserva::factory()->cancelada()->create();
+
+    expect(fn () => $this->service->place($ajenaCancelada, $this->cliente, ($this->items)()))->toThrow(AuthorizationException::class);
 });
