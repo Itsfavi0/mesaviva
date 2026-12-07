@@ -104,6 +104,8 @@ Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pa
 | `tests/Feature/UserRoleTest.php` | `tieneRol()` y `esAdministrador()` |
 | `tests/Feature/Admin/PlatoTest.php` | Crear, editar y quitar platos, categorías, fotos, alérgenos y permisos del administrador |
 | `tests/Feature/Database/MenuSeederTest.php` | El menú de demostración (30 platos, una foto cada uno) y que sus fotos sean WebP reales |
+| `tests/Feature/OrderHttpTest.php` | Pedir por HTTP: crear una ronda (201 y total), numerar rondas, que llegue a la cocina, 403 sin estar sentado o en la reserva de otro, personal y administrador, 422 por reserva cerrada o plato agotado, validación de la forma, límite por minuto y listar rondas |
+| `tests/Feature/MenuOrderingTest.php` | La carta con carrito: quién lo ve (cliente sentado, personal), el aviso para quien aún no está sentado y que un nombre hostil no rompe la página |
 | `tests/Feature/HomeTest.php` | El inicio: «Esta noche» con el conteo real por turno, turnos que ya terminaron, días cerrados, enlaces con fecha y turno, la carta con fotos y el plano con el estado de las mesas |
 | `tests/Unit/SalonConfigTest.php` | Que la decoración de `config/salon.php` (ventanas, puerta, barra, muebles...) quede dentro del salón |
 | `tests/Unit/GeometriaMesaTest.php` | Una silla por persona y dónde van (redondas y rectangulares) |

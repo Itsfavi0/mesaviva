@@ -54,10 +54,10 @@
                             <h2 id="titulo-reserva" class="titulo mt-1 text-3xl sm:text-4xl">Estás en la mesa {{ $proxima->mesa->numero }}</h2>
                             <p class="mt-1 opacity-90">
                                 {{ $proxima->mesa->zona->nombre }} · Piso {{ $proxima->mesa->piso }} · hasta las {{ substr($proxima->turno->hora_fin, 0, 5) }}.
-                                Disfruta tu mesa; la carta está a un toque.
+                                Pide cuando quieras: cada pedido es una ronda nueva que llega a la cocina.
                             </p>
                         </div>
-                        <a href="{{ route('menu') }}" class="btn shrink-0 bg-on-primary text-primary hover:bg-on-primary sm:ms-auto">Ver la carta</a>
+                        <a href="{{ route('menu') }}" class="btn shrink-0 bg-on-primary text-primary hover:bg-on-primary sm:ms-auto">Pedir a la cocina</a>
                     </div>
                 @elseif ($proxima)
                     {{-- El boleto: el sello de la mesa a la izquierda (con su talón punteado), el detalle y el plano. --}}

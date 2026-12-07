@@ -169,7 +169,7 @@ it('tells a seated client which table they are at', function () {
     $this->actingAs($cliente)->get('/dashboard')
         ->assertOk()
         ->assertSee('Estás en la mesa 7')
-        ->assertSee('Ver la carta')
+        ->assertSee('Pedir a la cocina')
         ->assertDontSee('Puedes cancelar');
 });
 

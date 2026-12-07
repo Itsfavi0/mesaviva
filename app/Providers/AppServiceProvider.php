@@ -25,5 +25,9 @@ class AppServiceProvider extends ServiceProvider
         // Crear reservas: 10 intentos por minuto y por usuario (o por IP si no hay sesión).
         RateLimiter::for('reservas', fn (Request $request) => Limit::perMinute(10)
             ->by($request->user()?->id ?? $request->ip()));
+
+        // Enviar rondas de pedido: 20 por minuto y por usuario (es mucho más de lo que pide una mesa; frena un error o un abuso).
+        RateLimiter::for('pedidos', fn (Request $request) => Limit::perMinute(20)
+            ->by($request->user()?->id ?? $request->ip()));
     }
 }

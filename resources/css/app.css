@@ -181,6 +181,11 @@
 }
 
 @layer base {
+    /* Alpine esconde lo marcado con x-cloak hasta arrancar (así el carrito no parpadea al cargar). */
+    [x-cloak] {
+        display: none !important;
+    }
+
     html {
         scrollbar-color: var(--c-line-strong) var(--c-surface2);
         accent-color: var(--c-primary);

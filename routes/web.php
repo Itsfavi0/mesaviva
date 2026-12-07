@@ -10,6 +10,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\KitchenController;
 use App\Http\Controllers\MenuController;
+use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReservationController;
 use App\Http\Controllers\StaffTableController;
@@ -36,6 +37,12 @@ Route::middleware('auth')->group(function () {
         ->middleware('throttle:reservas')
         ->name('reservas.store');
     Route::delete('/reservas/{reserva}', [ReservationController::class, 'destroy'])->name('reservas.destroy');
+
+    // Pedir desde la carta: cada envío es una ronda de la reserva.
+    Route::get('/reservas/{reserva}/pedidos', [OrderController::class, 'index'])->name('pedidos.index');
+    Route::post('/reservas/{reserva}/pedidos', [OrderController::class, 'store'])
+        ->middleware('throttle:pedidos')
+        ->name('pedidos.store');
 });
 
 // Administración del menú (T11): categorías y platos. Solo el administrador.

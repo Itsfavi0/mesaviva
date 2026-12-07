@@ -362,6 +362,47 @@ Si el estado ya cambió, responde **422** «El estado de este pedido ya cambió 
 
 **Límites conocidos:** nadie puede crear pedidos desde la web todavía (llega en T17), así que por ahora se prueban con datos creados a mano; no suena ni parpadea al llegar un pedido nuevo; `PATCH /pedidos/{id}/estado` no comprueba que la reserva siga abierta (la pantalla ya no muestra pedidos de reservas canceladas, pero una petición directa sí podría avanzarlos).
 
+## Pedir desde la carta (T17)
+
+Cada vez que alguien pulsa «Enviar a la cocina» se crea **una ronda nueva** de la reserva. El carrito vive en la carta pública (`/menu`); la cocina la ve en su pantalla (T16).
+
+| Ruta | Para qué |
+| --- | --- |
+| `POST /reservas/{reserva}/pedidos` | Crea la ronda. Valida la forma (`StoreOrderRequest`) y llama a `OrderService::place` |
+| `GET /reservas/{reserva}/pedidos` | Las rondas de esa reserva, de la primera a la última, con su estado. La ve quien hizo la reserva y el personal |
+
+**Quién ve el carrito** (lo decide `MenuController::contextoDePedido`, pero lo que manda es `OrderService`, que lo vuelve a comprobar al enviar):
+
+| Quién | Qué ve en la carta |
+| --- | --- |
+| Visitante | La carta de siempre, sin carrito |
+| Cliente con su reserva **sentada** | Botones «Agregar» y el carrito, con su mesa fija |
+| Cliente con reserva confirmada para hoy | Un aviso: «Podrás pedir desde aquí cuando te sienten en tu mesa» |
+| Personal y administrador | El carrito con un selector de **mesa** (las reservas abiertas de hoy). Queda en «Elige la mesa» a propósito, para que no mande un pedido a la mesa equivocada |
+
+**Respuestas del servidor** (las traduce `OrderController`; el JavaScript muestra el mensaje):
+
+| Situación | Código |
+| --- | --- |
+| Ronda creada | 201, con la ronda, su estado y su total |
+| Cliente sin estar sentado (`ReservationNotSeated`) o pidiendo en la reserva de otro | 403 |
+| Reserva cerrada, plato no disponible o pedido mal armado (`ReservationClosed`, `DishNotAvailable`, `InvalidOrder`) | 422 con `message` |
+| Forma incorrecta (sin platos, cantidad 0 o 21, nota de más de 255) | 422 con `errors` |
+| Más de 20 envíos por minuto (limitador `pedidos`) | 429 |
+| Sin sesión | 401 |
+
+**El carrito** es un componente de Alpine (`resources/js/carrito.js`, se monta con `x-data="carrito(...)"`):
+
+- Cantidad de 1 a 20 por plato y una nota opcional por plato (`maxlength` 255), igual que `OrderService`.
+- Mientras viaja la petición el botón se desactiva (no se envía dos veces).
+- Las rondas ya enviadas se vuelven a leer cada 10 segundos (con un contador de consultas para descartar respuestas viejas) y muestran su estado: Recibido, En preparación, Listo, Entregado. Cuando la cocina avanza el pedido, el cliente lo ve cambiar.
+- Los nombres y las notas se escriben con `x-text` (texto), nunca como HTML; el contexto se entrega con `@js(...)`, que escapa el texto para que un nombre hostil no rompa la página.
+- 401/419: se detiene la consulta y avisa que la sesión venció.
+
+> El **precio** se copia a `items_pedido.precio_unitario` al crear la ronda (regla de T15): si mañana sube el plato, los pedidos de hoy no cambian. El **total** de la ronda lo calcula el servidor; el del carrito en pantalla es solo una ayuda.
+
+**Límites conocidos:** no se puede cancelar ni modificar una ronda ya enviada (decisión de T15: no existe el estado «cancelado»); si el personal quita un plato por falta, lo hace hablando con la cocina; el carrito se pierde si se recarga la página antes de enviar.
+
 ## Reglas que ya están decididas (de la revisión de código)
 
 - Borrar una cuenta que tiene reservas no se permite: se muestra un aviso (las reservas son historial de pagos y reportes).

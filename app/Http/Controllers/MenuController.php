@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Alergeno;
 use App\Models\Categoria;
+use App\Models\Reserva;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -49,6 +51,75 @@ class MenuController extends Controller
             'alergenos' => $alergenos,
             'seleccionados' => $alergenos->whereIn('id', $sin->all())->values(),
             'hayFiltro' => $sin->isNotEmpty(),
+            'pedido' => $this->contextoDePedido($request),
+            'avisoPedido' => $this->esperaSerSentado($request),
         ]);
+    }
+
+    /**
+     * Lo que necesita el carrito de la carta, o `null` si esta persona no puede pedir (un visitante, o un cliente
+     * que todavía no está sentado). Un cliente pide en SU reserva sentada; el personal y el administrador
+     * eligen una de las reservas abiertas de hoy. Las reglas de verdad las vuelve a comprobar OrderService al enviar.
+     *
+     * @return array{modo: string, reservas: list<array{id: int, etiqueta: string, estado: string}>, urls: array{enviar: string, rondas: string}}|null
+     */
+    private function contextoDePedido(Request $request): ?array
+    {
+        $usuario = $request->user();
+
+        if ($usuario === null) {
+            return null;
+        }
+
+        $urls = [
+            'enviar' => route('pedidos.store', ['reserva' => '__ID__'], false),
+            'rondas' => route('pedidos.index', ['reserva' => '__ID__'], false),
+        ];
+
+        if ($usuario->tieneRol('personal', 'administrador')) {
+            $reservas = Reserva::query()
+                ->whereDate('fecha_reserva', CarbonImmutable::today()->toDateString())
+                ->where('activa', 1)
+                ->whereHas('estado', fn ($estado) => $estado->whereIn('codigo', ['confirmada', 'sentada']))
+                ->with(['mesa', 'user', 'estado'])
+                ->get()
+                ->sortBy(fn (Reserva $reserva) => $reserva->mesa->numero)
+                ->map(fn (Reserva $reserva) => [
+                    'id' => $reserva->id,
+                    'etiqueta' => "Mesa {$reserva->mesa->numero} · {$reserva->user->name}",
+                    'estado' => $reserva->estado->etiqueta,
+                ])
+                ->values()
+                ->all();
+
+            return ['modo' => 'personal', 'reservas' => $reservas, 'urls' => $urls];
+        }
+
+        $sentada = $usuario->reservas()->pendientes()
+            ->whereHas('estado', fn ($estado) => $estado->where('codigo', 'sentada'))
+            ->with(['mesa', 'estado'])
+            ->first();
+
+        return $sentada === null ? null : [
+            'modo' => 'cliente',
+            'reservas' => [['id' => $sentada->id, 'etiqueta' => "Mesa {$sentada->mesa->numero}", 'estado' => $sentada->estado->etiqueta]],
+            'urls' => $urls,
+        ];
+    }
+
+    /** ¿Es un cliente con una reserva confirmada para hoy que todavía no lo sientan? Para avisarle cuándo podrá pedir. */
+    private function esperaSerSentado(Request $request): bool
+    {
+        $usuario = $request->user();
+
+        if ($usuario === null || $usuario->tieneRol('personal', 'administrador')) {
+            return false;
+        }
+
+        return $usuario->reservas()
+            ->pendientes()
+            ->whereDate('fecha_reserva', CarbonImmutable::today()->toDateString())
+            ->whereHas('estado', fn ($estado) => $estado->where('codigo', 'confirmada'))
+            ->exists();
     }
 }

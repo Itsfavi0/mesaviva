@@ -69,6 +69,8 @@ Las decisiones del proyecto y sus razones. Para la defensa: «¿por qué esto y 
 | **Estados con forma además de color** | No todos distinguen verde, ámbar y rojo; cada estado lleva su propio borde y siempre su texto. |
 | **Letras servidas desde el proyecto (`@fontsource`), no desde una CDN** | La demostración funciona sin internet y no se envían datos a un tercero. |
 | **`laravel-lang` solo para desarrollo** | Trae los mensajes de Laravel en español ya traducidos (validación, contraseñas); sus archivos quedan en `lang/` y se suben al repo, así producción no necesita el paquete. |
+| **El carrito en la carta pública, con Alpine** | Pedir es mirar la carta y tocar «Agregar»: no hace falta otra página. Alpine ya estaba instalado y alcanza para un carrito (unas 200 líneas); un framework más sería exagerado. La carta sigue siendo pública y el carrito solo aparece a quien puede pedir. |
+| **El personal elige la mesa a propósito** | El selector arranca en «Elige la mesa» y el botón de enviar queda desactivado hasta elegir: un mozo con varias mesas abiertas no debe mandar un pedido a la equivocada. |
 | **Nombre visible «MesaViva»** (decisión de Favio) | Casa Alba queda como base de la paleta y las letras, no como nombre. |
 
 ## Forma de trabajar
