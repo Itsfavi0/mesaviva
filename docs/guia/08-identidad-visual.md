@@ -121,7 +121,7 @@ Se dibuja con tres componentes de Blade:
 
 En **reservar**, el servidor dibuja el salón de cada piso dentro de una `<template>` y el JavaScript la copia y le agrega las mesas (que cambian cada 10 segundos). Así la decoración no se repite en JavaScript.
 
-Las **sillas** sí se calculan dos veces: en PHP (`App\Support\GeometriaMesa`, para el inicio) y en JavaScript (`sillasDe()` en `reserve-map-2d.js`, para reservar). Una por persona que admite la mesa; las rectangulares de 8 llevan 3 + 3 + 1 + 1. Si cambia una cuenta hay que cambiar la otra (los dos archivos lo avisan en un comentario).
+Las **sillas** sí se calculan dos veces: en PHP (`App\Support\GeometriaMesa`, para el inicio) y en JavaScript (`sillasDe()` en `geometria-mesa.js`, para el plano 2D y el mapa 3D de reservar). Una por persona que admite la mesa; las rectangulares de 8 llevan 3 + 3 + 1 + 1. Si cambia una cuenta hay que cambiar la otra (los dos archivos lo avisan en un comentario).
 
 Los estados siguen sin depender solo del color: libre = trazo fino, reservada = **punteado** (y sillas punteadas), ocupada = **relleno**, no cabe = apagada. La mesa elegida lleva un halo de color vino.
 

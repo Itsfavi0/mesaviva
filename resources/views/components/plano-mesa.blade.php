@@ -1,7 +1,7 @@
 {{--
     Una mesa del plano, dibujada en el servidor: sillas, tablero, mantel y número. `estado` es el que devuelve
     AvailabilityService (libre, apartada, ocupada, no_cabe) o `elegida`. La página de reservar la dibuja en
-    el navegador con reserve-map-2d.js; las cuentas son las mismas (App\Support\GeometriaMesa).
+    el navegador con geometria-mesa.js; las cuentas son las mismas (App\Support\GeometriaMesa).
 --}}
 @props(['mesa', 'estado' => 'libre'])
 

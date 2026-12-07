@@ -123,3 +123,64 @@ it('reports the server clock so shifts that already started can be turned off', 
 it('links to the reserve page from the public layout too', function () {
     $this->actingAs($this->cliente)->get(route('menu'))->assertSee(route('reservar'), false);
 });
+
+// ---------- Mapa 3D (T18) ----------
+
+/** ¿El punto (x, z) cae dentro del contorno? (Se cuenta cuántos lados cruza una línea hacia la derecha: impar = adentro.) */
+function puntoDentroDeLosa(array $losa, float $x, float $z): bool
+{
+    $adentro = false;
+    for ($i = 0, $j = count($losa) - 1; $i < count($losa); $j = $i++) {
+        [$xi, $zi] = $losa[$i];
+        [$xj, $zj] = $losa[$j];
+        if (($zi > $z) !== ($zj > $z) && $x < ($xj - $xi) * ($z - $zi) / ($zj - $zi) + $xi) {
+            $adentro = ! $adentro;
+        }
+    }
+
+    return $adentro;
+}
+
+it('offers the 3D map and the 2D plan on the reserve page', function () {
+    $this->actingAs($this->cliente)
+        ->get('/reservar')
+        ->assertOk()
+        ->assertSee('data-mapa3d', false)
+        ->assertSee('data-vista="3d"', false)
+        ->assertSee('data-vista="2d"', false)
+        // El plano 2D sigue en la página: es lo que queda si el navegador no tiene WebGL.
+        ->assertSee('data-plano', false);
+});
+
+it('gives the 3D map the height of the second floor', function () {
+    $configuracion = ($this->configuracionDe)($this->actingAs($this->cliente)->get('/reservar'));
+
+    expect($configuracion['salon']['altura_entrepiso'])->toBeGreaterThan(2.5)->toBeLessThan(6);
+});
+
+it('keeps the second floor slab inside the hall and around the staircase', function () {
+    $salon = config('salon');
+    $losa = $salon['pisos'][2]['losa'];
+    $escalera = $salon['pisos'][2]['escalera'];
+
+    expect(count($losa))->toBeGreaterThanOrEqual(3);
+
+    foreach ($losa as [$x, $z]) {
+        expect($x)->toBeGreaterThanOrEqual(0)->toBeLessThanOrEqual($salon['ancho'])
+            ->and($z)->toBeGreaterThanOrEqual(0)->toBeLessThanOrEqual($salon['fondo']);
+    }
+
+    // El hueco de la escalera se abre dentro de la losa: sus cuatro esquinas están dentro del contorno.
+    foreach ([[0, 0], [1, 0], [0, 1], [1, 1]] as [$a, $b]) {
+        expect(puntoDentroDeLosa($losa, $escalera['x'] + $a * $escalera['ancho'], $escalera['z'] + $b * $escalera['largo']))->toBeTrue();
+    }
+});
+
+it('keeps every second floor table on the slab', function () {
+    $losa = config('salon.pisos.2.losa');
+    $mesas = [[3.0, 2.5], [7.5, 2.5], [12.0, 2.5], [22.0, 4.6], [3.0, 6.6], [7.5, 6.6], [12.0, 6.6], [15.8, 4.6]]; // las del plano de R4
+
+    foreach ($mesas as [$x, $z]) {
+        expect(puntoDentroDeLosa($losa, $x, $z))->toBeTrue();
+    }
+});

@@ -57,14 +57,31 @@
                         </button>
                     @endforeach
                     <span data-nombre-piso class="text-sm text-muted"></span>
+
+                    {{-- 3D o plano 2D. Sin WebGL (o sin JavaScript) estos botones no aparecen y queda el plano 2D. --}}
+                    <div data-vistas class="ms-auto hidden items-center gap-1" role="group" aria-label="Vista">
+                        <button type="button" data-vista="3d" aria-pressed="false" class="btn btn-secondary">3D</button>
+                        <button type="button" data-vista="2d" aria-pressed="false" class="btn btn-secondary">Plano 2D</button>
+                    </div>
                 </div>
 
                 <p data-aviso="plano" role="status" class="hidden text-sm font-medium"></p>
 
-                <p class="sm:hidden text-xs text-muted">Desliza el plano hacia los lados para ver todo el salón.</p>
-                {{-- En el celular el plano conserva su tamaño y se desliza: así las mesas siguen siendo fáciles de tocar. --}}
-                <div class="overflow-x-auto">
-                    <div data-plano class="min-w-[720px]"></div>
+                {{-- El plano 2D. En el celular conserva su tamaño y se desliza: así las mesas siguen siendo fáciles de tocar. --}}
+                <div data-vista-2d>
+                    <p class="sm:hidden mb-2 text-xs text-muted">Desliza el plano hacia los lados para ver todo el salón.</p>
+                    <div class="overflow-x-auto">
+                        <div data-plano class="min-w-[720px]"></div>
+                    </div>
+                </div>
+
+                {{-- El mapa 3D (T18): lo dibuja map3d.js dentro de [data-mapa3d] con las mismas mesas del plano 2D. --}}
+                <div data-vista-3d class="hidden space-y-2">
+                    <div class="relative">
+                        <div data-mapa3d class="h-[26rem] w-full rounded-md bg-surface2 sm:h-[32rem]"></div>
+                        <button type="button" data-centrar class="btn btn-secondary absolute end-2 top-2 text-xs">Ver todo el salón</button>
+                    </div>
+                    <p class="text-xs text-muted">Arrastra para girar el salón, pellizca o usa la rueda para acercarte y toca una mesa libre para elegirla.</p>
                 </div>
 
                 {{-- El salón de cada piso (sin mesas) lo dibuja el servidor; reserve-map-2d.js lo copia y le pone las mesas. --}}

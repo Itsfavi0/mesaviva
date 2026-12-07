@@ -50,3 +50,8 @@ Orden alfabético. Entre paréntesis, dónde se explica.
 | **Vite** | Compilador del CSS y JS que recarga el navegador al guardar (01). |
 | **Transacción** | Un grupo de cambios en la base que se guardan todos o ninguno (`DB::transaction`) (04). |
 | **Vista** | La pantalla: una plantilla Blade (01). |
+| **WebGL** | La parte del navegador que dibuja en 3D con la tarjeta de video. Sin WebGL, la página de reservar muestra el plano 2D (04). |
+| **Three.js** | Biblioteca de JavaScript para armar escenas 3D (cámara, luces, mallas) sobre WebGL. La usa `map3d.js` (04). |
+| **Raycaster** | En Three.js, un rayo que sale de la cámara por el punto tocado: el primer objeto que cruza es el que se tocó. Así se sabe qué mesa eligieron en el mapa 3D (04). |
+| **OrbitControls** | Pieza de Three.js que gira la cámara alrededor de un punto con el ratón o el dedo, y acerca con la rueda o el pellizco (04). |
+| **Importación dinámica** | `import('./map3d.js')` dentro del código: el archivo se descarga solo cuando se llega a esa línea, no al abrir la página (04). |
