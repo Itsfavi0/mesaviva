@@ -131,6 +131,16 @@ En la página de **reservar**, en el computador el plano va a la **izquierda** y
 
 `/dashboard` muestra la próxima reserva como un boleto: el sello grande con el número, «Hoy, primer turno», la cuenta atrás («en 6 h 17 min», «en 3 días»), «Puedes cancelar hasta las 17:00» y el plano pequeño con la mesa marcada. Cuando el personal sienta al cliente, el boleto se reemplaza por «Estás en la mesa 7» (con el enlace a la carta; el botón de pedir llega con T17). Los textos los prepara `DashboardController::boleto()`.
 
+Debajo del boleto, el inicio del cliente cuenta más cosas (todas salen de datos reales):
+
+| Bloque | Qué muestra |
+| --- | --- |
+| Tus próximas reservas | Las reservas vivas que vienen después de la del boleto (hasta 5), con «Hoy», «Mañana» o el día |
+| De la carta | 4 platos con foto. Se toma una ventana de la carta que se corre un lugar por día (`dayOfYear`), así cambian solos |
+| Esta noche | Cuántas mesas libres quedan en el primer turno del próximo servicio, con el botón de reservar |
+| Tus visitas | Cuántas reservas suyas están `completada` |
+| Horarios y reglas | Los turnos, los días que abre el local y las reglas de reservar y cancelar (salen de `ReservationService`) |
+
 ### Un detalle de Tailwind que dio un error
 
 Un botón con `class="bg-surface"` y `:class="activo ? 'bg-primary' : ''"` (Alpine) lleva **las dos clases a la vez**, y gana la que esté después en el CSS compilado: el botón activo casi no se veía. Se resolvió con el estado ARIA: el botón tiene `aria-pressed` (Alpine lo cambia) y el CSS usa la variante `aria-pressed:bg-primary`. Así el estilo sale de un solo lugar, y además se lee bien con lectores de pantalla.

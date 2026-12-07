@@ -109,13 +109,102 @@
                 @endif
             </section>
 
-            <section aria-labelledby="titulo-carta" class="space-y-4">
-                <h2 id="titulo-carta" class="titulo text-2xl text-fg">La carta</h2>
-                <div class="tarjeta flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-                    <p class="max-w-prose text-muted">Revisa los platos y sus alérgenos antes de venir.</p>
-                    <a href="{{ route('menu') }}" class="btn btn-secondary">Ver la carta</a>
+            <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
+                <div class="min-w-0 space-y-10">
+                    {{-- Las reservas que vienen después de la del boleto. --}}
+                    @if ($otras->isNotEmpty())
+                        <section aria-labelledby="titulo-otras" class="space-y-4">
+                            <h2 id="titulo-otras" class="titulo text-2xl text-fg">Tus próximas reservas</h2>
+
+                            <ul class="tarjeta divide-y divide-line px-5">
+                                @foreach ($otras as $fila)
+                                    @php
+                                        $otra = $fila['reserva'];
+                                    @endphp
+                                    <li class="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
+                                        <span class="sello" aria-hidden="true">{{ $otra->mesa->numero }}</span>
+                                        <div class="min-w-0 flex-1">
+                                            <p class="titulo text-xl text-fg">{{ $fila['cuando'] }}, {{ mb_strtolower($otra->turno->nombre) }}</p>
+                                            <p class="text-sm text-muted">
+                                                {{ substr($otra->turno->hora_inicio, 0, 5) }} – {{ substr($otra->turno->hora_fin, 0, 5) }}
+                                                · Mesa {{ $otra->mesa->numero }} · {{ $otra->mesa->zona->nombre }}
+                                                · {{ $otra->personas }} {{ $otra->personas === 1 ? 'persona' : 'personas' }}
+                                            </p>
+                                        </div>
+                                        <x-estado-reserva :estado="$otra->estado" />
+                                    </li>
+                                @endforeach
+                            </ul>
+
+                            <a href="{{ route('reservas.index') }}" class="btn btn-secondary">Ver todas mis reservas</a>
+                        </section>
+                    @endif
+
+                    {{-- Unos platos de la carta (cambian cada día). --}}
+                    @if ($platos->isNotEmpty())
+                        <section aria-labelledby="titulo-carta" class="space-y-4">
+                            <div class="flex flex-wrap items-end justify-between gap-3">
+                                <h2 id="titulo-carta" class="titulo text-2xl text-fg">De la carta</h2>
+                                <a href="{{ route('menu') }}" class="text-sm font-medium text-link underline underline-offset-4">Ver la carta completa</a>
+                            </div>
+
+                            <ul class="grid grid-cols-2 gap-4 xl:grid-cols-4">
+                                @foreach ($platos as $plato)
+                                    <li class="overflow-hidden rounded-2xl border border-line bg-surface">
+                                        <img src="{{ asset($plato->ruta_imagen) }}" alt="" width="1200" height="655" loading="lazy" class="aspect-[4/3] w-full object-cover">
+                                        <div class="p-3 sm:p-4">
+                                            <p class="text-xs font-semibold uppercase tracking-[0.08em] text-muted">{{ $plato->categoria?->nombre }}</p>
+                                            <h3 class="titulo mt-1 text-lg text-fg sm:text-xl">{{ $plato->nombre }}</h3>
+                                            <p class="titulo mt-1 text-lg text-link">S/ {{ (float) $plato->precio }}</p>
+                                        </div>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </section>
+                    @endif
                 </div>
-            </section>
+
+                <aside class="space-y-6" aria-label="Información del restaurante">
+                    @if ($noche)
+                        <section class="tarjeta p-5" aria-labelledby="titulo-noche">
+                            <p class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">{{ $noche['cuando'] }}</p>
+                            <h2 id="titulo-noche" class="titulo mt-1 text-2xl text-fg">{{ $noche['turno'] }}</h2>
+                            <p class="mt-2 text-sm text-muted">
+                                <strong class="titulo text-xl text-fg">{{ $noche['libres'] }} {{ $noche['libres'] === 1 ? 'mesa libre' : 'mesas libres' }}</strong>
+                                de {{ $noche['total'] }}
+                            </p>
+                            <a href="{{ route('reservar', ['fecha' => $noche['fecha'], 'turno' => $noche['turno_id']]) }}" class="btn btn-primary mt-4 w-full">Reservar una mesa</a>
+                        </section>
+                    @endif
+
+                    <section class="tarjeta p-5" aria-labelledby="titulo-visitas">
+                        <h2 id="titulo-visitas" class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">Tus visitas</h2>
+                        <p class="titulo mt-1 text-4xl text-fg">{{ $visitas }} {{ $visitas === 1 ? 'visita' : 'visitas' }}</p>
+                        <p class="mt-1 text-sm text-muted">
+                            {{ $visitas === 0 ? 'Tu primera visita te espera.' : 'Gracias por sentarte en nuestras mesas.' }}
+                        </p>
+                    </section>
+
+                    <section class="tarjeta p-5" aria-labelledby="titulo-horarios">
+                        <h2 id="titulo-horarios" class="titulo text-2xl text-fg">Horarios y reglas</h2>
+                        <p class="mt-1 text-sm text-muted">Abrimos {{ $dias }}.</p>
+
+                        <ul class="mt-3 divide-y divide-line text-sm">
+                            @foreach ($turnos as $turno)
+                                <li class="flex items-baseline justify-between gap-3 py-2">
+                                    <span class="text-fg">{{ $turno->nombre }}</span>
+                                    <span class="text-muted">{{ substr($turno->hora_inicio, 0, 5) }} – {{ substr($turno->hora_fin, 0, 5) }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+
+                        <p class="mt-3 text-sm text-muted">
+                            Reserva hasta {{ \App\Services\ReservationService::DIAS_MAXIMOS_ADELANTE }} días antes.
+                            Cancela hasta {{ \App\Services\ReservationService::HORAS_MINIMAS_PARA_CANCELAR }} horas antes de tu turno.
+                        </p>
+                    </section>
+                </aside>
+            </div>
         </div>
     </div>
 </x-app-layout>

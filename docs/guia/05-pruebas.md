@@ -108,7 +108,7 @@ Ejemplo real: `RolesTest` falló primero con `404` (las rutas no existían) y pa
 | `tests/Unit/SalonConfigTest.php` | Que la decoración de `config/salon.php` (ventanas, puerta, barra, muebles...) quede dentro del salón |
 | `tests/Unit/GeometriaMesaTest.php` | Una silla por persona y dónde van (redondas y rectangulares) |
 | `tests/Feature/ReservePageTest.php` | La página de reservar: la ficha que recibe JavaScript (turnos, días abiertos, ventana de fechas) y el archivo `config/salon.php` |
-| `tests/Feature/DashboardTest.php` | El panel de inicio por rol: saludo, próxima reserva del cliente (la más cercana, sin canceladas ni pasadas, sin ver las de otros) y accesos de personal y administrador |
+| `tests/Feature/DashboardTest.php` | El panel de inicio por rol: saludo, el boleto de la próxima reserva (cuenta atrás, sentada), las reservas siguientes, las visitas, los platos sugeridos (4, cambian por día), «Esta noche», los horarios y reglas, y los accesos de personal y administrador |
 | `tests/Feature/KitchenTest.php` | La pantalla de cocina: lista abierta por orden de llegada, avanzar el estado, 422 con pantalla vieja, permisos y enlace del menú |
 | `tests/Feature/OrderServiceTest.php` | Pedir (precio copiado, quién puede, validaciones, todo o nada) y avanzar el estado sin saltos ni retrocesos |
 | `tests/Feature/StaffTablesTest.php` | Mesas de hoy, turno por defecto, sentar, no presentado y permisos del personal |

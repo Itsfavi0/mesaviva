@@ -2,26 +2,40 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DiaAtencion;
 use App\Models\Mesa;
+use App\Models\Plato;
 use App\Models\Reserva;
+use App\Models\Turno;
+use App\Services\AvailabilityService;
 use App\Services\ReservationService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 /**
  * La página de inicio de quien ya inició sesión. Cada rol ve lo suyo:
  * el cliente, su próxima reserva (como un boleto, con su mesa en el plano); el personal y el
  * administrador, sus accesos de trabajo.
- * No tiene reglas de negocio: solo busca la reserva, prepara los textos y deja que la vista elija qué mostrar.
+ * Además de su próxima reserva, le muestra las siguientes, cuántas veces nos visitó, cómo está la noche, unos platos
+ * de la carta y los horarios y reglas, para que la página tenga algo útil que contarle.
+ * No tiene reglas de negocio: solo busca los datos, prepara los textos y deja que la vista elija qué mostrar.
  */
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request): View
+    /** Cuántas reservas más (después de la próxima) se listan. */
+    private const OTRAS_RESERVAS = 5;
+
+    /** Cuántos platos de la carta se sugieren. */
+    private const PLATOS_SUGERIDOS = 4;
+
+    public function __invoke(Request $request, AvailabilityService $disponibilidad): View
     {
         $usuario = $request->user();
         $ahora = CarbonImmutable::now();
-        $proxima = $this->proximaReserva($usuario);
+        $pendientes = $this->reservasPendientes($usuario);
+        $proxima = $pendientes->first();
 
         return view('dashboard', [
             'primerNombre' => strtok(trim($usuario->name), ' ') ?: $usuario->name,
@@ -30,18 +44,103 @@ class DashboardController extends Controller
             'boleto' => $proxima ? $this->boleto($proxima, $ahora) : null,
             // Las mesas de ese piso, para el plano pequeño con la suya resaltada.
             'mesasDelPiso' => $proxima ? Mesa::where('activa', true)->where('piso', $proxima->mesa->piso)->get() : collect(),
+            // Las que siguen a la próxima, cada una con su «cuándo» (Hoy, Mañana, Sábado 12 de diciembre).
+            'otras' => $pendientes->slice(1, self::OTRAS_RESERVAS)->map(fn (Reserva $reserva) => [
+                'reserva' => $reserva,
+                'cuando' => $this->cuando(CarbonImmutable::parse($reserva->fecha_reserva->toDateString()), $ahora),
+            ])->values(),
+            'visitas' => $usuario->reservas()->whereHas('estado', fn ($estado) => $estado->where('codigo', 'completada'))->count(),
+            'platos' => $this->platosSugeridos($ahora),
+            'noche' => $this->noche($disponibilidad, $ahora),
+            'turnos' => Turno::where('activo', true)->orderBy('hora_inicio')->get(),
+            'dias' => $this->diasAbiertos(),
         ]);
     }
 
-    /** La reserva viva (confirmada o sentada) más cercana, de hoy en adelante; `null` si no hay. */
-    private function proximaReserva($usuario): ?Reserva
+    /**
+     * Las reservas vivas (confirmadas o sentadas) de hoy en adelante, la más cercana primero.
+     *
+     * @return Collection<int, Reserva>
+     */
+    private function reservasPendientes($usuario): Collection
     {
         return $usuario->reservas()
             ->pendientes()
             ->with(['mesa.zona', 'turno', 'estado'])
             ->get()
             ->sortBy(fn (Reserva $reserva) => $reserva->fecha_reserva->toDateString().' '.$reserva->turno->hora_inicio)
-            ->first();
+            ->values();
+    }
+
+    /**
+     * Unos platos de la carta, con foto. Cambian de un día al siguiente: se toma una ventana de la carta que
+     * se corre un lugar por día, así la página no muestra siempre lo mismo.
+     *
+     * @return Collection<int, Plato>
+     */
+    private function platosSugeridos(CarbonImmutable $ahora): Collection
+    {
+        $platos = Plato::where('disponible', true)->whereNotNull('ruta_imagen')->with('categoria')->orderBy('id')->get();
+
+        if ($platos->isEmpty()) {
+            return $platos;
+        }
+
+        $desde = $ahora->dayOfYear % $platos->count();
+
+        return $platos->slice($desde)->concat($platos->take($desde))->take(self::PLATOS_SUGERIDOS)->values();
+    }
+
+    /**
+     * Cómo está el primer turno del próximo servicio, para decirle «esta noche quedan N mesas».
+     *
+     * @return array{cuando: string, fecha: string, turno_id: int, turno: string, libres: int, total: int}|null
+     */
+    private function noche(AvailabilityService $disponibilidad, CarbonImmutable $ahora): ?array
+    {
+        $servicio = $disponibilidad->proximoServicio($ahora);
+
+        if ($servicio === null) {
+            return null;
+        }
+
+        $turno = $servicio['turnos']->first();
+        $resumen = $disponibilidad->resumen($servicio['fecha'], $turno);
+
+        return [
+            'cuando' => match (true) {
+                $servicio['fecha']->isSameDay($ahora) => 'Esta noche',
+                $servicio['fecha']->isSameDay($ahora->addDay()) => 'Mañana',
+                default => 'El '.$servicio['fecha']->translatedFormat('l j \d\e F'),
+            },
+            'fecha' => $servicio['fecha']->toDateString(),
+            'turno_id' => $turno->id,
+            'turno' => $turno->nombre,
+            'libres' => $resumen['libres'],
+            'total' => $resumen['total'],
+        ];
+    }
+
+    /** «todos los días» o «de lunes a sábado»... según los días que abre el local. */
+    private function diasAbiertos(): string
+    {
+        $abiertos = DiaAtencion::where('abierto', true)->orderBy('dia_semana')->pluck('dia_semana');
+
+        return match (true) {
+            $abiertos->count() === 7 => 'todos los días',
+            $abiertos->isEmpty() => 'sin días de atención por ahora',
+            default => $abiertos->map(fn (int $dia) => DiaAtencion::NOMBRES[$dia])->implode(', '),
+        };
+    }
+
+    /** «Hoy», «Mañana» o «Sábado 12 de diciembre». */
+    private function cuando(CarbonImmutable $fecha, CarbonImmutable $ahora): string
+    {
+        return match (true) {
+            $fecha->isSameDay($ahora) => 'Hoy',
+            $fecha->isSameDay($ahora->addDay()) => 'Mañana',
+            default => ucfirst($fecha->translatedFormat('l j \d\e F')),
+        };
     }
 
     /**
@@ -54,12 +153,6 @@ class DashboardController extends Controller
         $fecha = CarbonImmutable::parse($reserva->fecha_reserva->toDateString());
         $inicio = CarbonImmutable::parse($fecha->toDateString().' '.$reserva->turno->hora_inicio);
         $sentada = $reserva->estado->codigo === 'sentada';
-
-        $cuando = match (true) {
-            $fecha->isSameDay($ahora) => 'Hoy',
-            $fecha->isSameDay($ahora->addDay()) => 'Mañana',
-            default => ucfirst($fecha->translatedFormat('l j \d\e F')),
-        };
 
         $cuenta = null;
         if (! $sentada) {
@@ -80,7 +173,7 @@ class DashboardController extends Controller
                 : 'el '.$limite->translatedFormat('j \d\e F').' a las '.$limite->format('H:i'));
         }
 
-        return ['sentada' => $sentada, 'cuando' => $cuando, 'cuenta' => $cuenta, 'cancelar' => $cancelar];
+        return ['sentada' => $sentada, 'cuando' => $this->cuando($fecha, $ahora), 'cuenta' => $cuenta, 'cancelar' => $cancelar];
     }
 
     /** 420 → «7 h»; 100 → «1 h 40 min»; 25 → «25 min». */
