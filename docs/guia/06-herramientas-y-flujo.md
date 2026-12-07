@@ -76,3 +76,32 @@ php artisan migrate:fresh --seed     # CUIDADO: borra y recrea la base de trabaj
 ## Dos terminales al desarrollar
 
 Una con `php artisan serve` (el servidor de PHP, en el puerto 8000) y otra con `npm run dev` (Vite, en el 5173; solo sirve los archivos del front-end). El sitio se abre siempre en **http://localhost:8000**.
+
+## Usuarios de demostración
+
+Para ver cada pantalla sin armar datos a mano hay un seeder con cuentas de prueba:
+
+```
+php artisan db:seed --class=UsuariosDemoSeeder
+```
+
+La clave de **todas** es `mesaviva-demo`.
+
+| Correo | Rol | Qué se ve |
+| --- | --- | --- |
+| `admin@mesaviva.test` | administrador | Todo: menú, local, mesas de hoy y cocina |
+| `personal@mesaviva.test` | personal | Mesas de hoy, cocina y pedir por una mesa |
+| `ana@mesaviva.test` | cliente | 3 reservas próximas (mañana, en 5 y en 12 días) y 1 visita: el boleto, la lista de reservas y «Tus visitas» |
+| `carla@mesaviva.test` | cliente | **Sentada hoy**, con una ronda entregada y otra en preparación: «Estás en la mesa N», el carrito y la cocina con pedidos |
+| `bruno@mesaviva.test` | cliente | Reserva de hoy **sin sentar**: el aviso «cuando te sienten» y, desde «Mesas de hoy», se le puede sentar |
+| `luis@mesaviva.test` | cliente | Sin reservas: el inicio vacío |
+
+**Cómo funciona** (y por qué se puede correr cuantas veces se quiera):
+
+- Las cuentas se crean o se actualizan por su correo (`@mesaviva.test` es un dominio reservado para pruebas: no existe de verdad).
+- Las reservas y pedidos de los escenarios llevan la nota `DEMO`. Al volver a correr el seeder se **borran y se arman de nuevo con las fechas de hoy**: así «mañana» siempre es mañana y Carla siempre está sentada hoy. Las reservas sin esa marca (las de verdad) no se tocan.
+- Para cada reserva busca una mesa libre que admita a ese grupo en ese día y turno; si no hay mesa, esa reserva se omite y el resto sigue.
+- Los pedidos de Carla se crean con `OrderService::place` y `advance`, como los haría ella, así que cumplen las mismas reglas.
+
+**Seguridad:** todas las cuentas comparten una clave conocida, así que el seeder **se niega a correr en producción** (`app()->isProduction()`), y `db:seed` además pregunta «¿seguro?» en ese entorno. No está en `DatabaseSeeder` a propósito: las pruebas usan ese seeder y no deben encontrar usuarios que no crearon ellas. La tarea T21 (datos de la demostración final) lo incluirá en su propio seeder.
+
