@@ -125,6 +125,8 @@ Las **sillas** sí se calculan dos veces: en PHP (`App\Support\GeometriaMesa`, p
 
 Los estados siguen sin depender solo del color: libre = trazo fino, reservada = **punteado** (y sillas punteadas), ocupada = **relleno**, no cabe = apagada. La mesa elegida lleva un halo de color vino.
 
+En la página de **reservar**, en el computador el plano va a la **izquierda** y a la **derecha** los campos de fecha, turno y personas, con la tarjeta de la mesa elegida justo debajo (una rejilla de dos columnas con `lg:col-start-*`). En el celular se apilan en el orden en que se usan: primero el día, luego el plano y al final la mesa.
+
 ### El panel del cliente es un boleto
 
 `/dashboard` muestra la próxima reserva como un boleto: el sello grande con el número, «Hoy, primer turno», la cuenta atrás («en 6 h 17 min», «en 3 días»), «Puedes cancelar hasta las 17:00» y el plano pequeño con la mesa marcada. Cuando el personal sienta al cliente, el boleto se reemplaza por «Estás en la mesa 7» (con el enlace a la carta; el botón de pedir llega con T17). Los textos los prepara `DashboardController::boleto()`.
@@ -132,4 +134,3 @@ Los estados siguen sin depender solo del color: libre = trazo fino, reservada = 
 ### Un detalle de Tailwind que dio un error
 
 Un botón con `class="bg-surface"` y `:class="activo ? 'bg-primary' : ''"` (Alpine) lleva **las dos clases a la vez**, y gana la que esté después en el CSS compilado: el botón activo casi no se veía. Se resolvió con el estado ARIA: el botón tiene `aria-pressed` (Alpine lo cambia) y el CSS usa la variante `aria-pressed:bg-primary`. Así el estilo sale de un solo lugar, y además se lee bien con lectores de pantalla.
-

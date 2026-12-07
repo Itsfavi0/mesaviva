@@ -8,10 +8,12 @@
     <div class="py-12">
         {{-- Todo lo que necesita el plano viaja en `data-config`; reserve-map-2d.js lo lee y dibuja. --}}
         <div id="reserve-map" data-config="{{ json_encode($configuracion, JSON_THROW_ON_ERROR) }}"
-             class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+             class="mx-auto grid max-w-7xl gap-6 px-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_21rem] lg:grid-rows-[auto_1fr] lg:items-start lg:px-8">
 
-            <div class="tarjeta p-4 sm:p-8">
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {{-- En el computador: el plano a la izquierda y a la derecha el día, el turno, las personas y la mesa elegida.
+                 En el celular se apilan en este orden: primero se elige el día, luego el plano y al final la mesa. --}}
+            <div class="tarjeta p-4 sm:p-6 lg:col-start-2 lg:row-start-1">
+                <div class="grid grid-cols-1 gap-4">
                     <div>
                         <x-input-label for="fecha" value="Fecha" />
                         <x-text-input id="fecha" data-campo="fecha" type="date" class="mt-1 block w-full"
@@ -43,7 +45,8 @@
                 </noscript>
             </div>
 
-            <div class="tarjeta p-4 sm:p-8 space-y-4">
+
+            <div class="tarjeta space-y-4 p-4 sm:p-8 lg:col-start-1 lg:row-span-2 lg:row-start-1">
                 {{-- Un botón por piso; el número de mesas libres lo escribe el JavaScript. --}}
                 <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Piso">
                     @foreach ($configuracion['salon']['pisos'] as $numero => $piso)
@@ -74,15 +77,16 @@
                 <ul data-leyenda class="flex flex-wrap gap-2" aria-label="Cómo se lee el plano"></ul>
             </div>
 
-            <div class="tarjeta p-4 sm:p-8 space-y-3">
+
+            <div class="tarjeta space-y-3 p-4 sm:p-6 lg:col-start-2 lg:row-start-2">
                 <p data-panel-ayuda class="text-sm text-muted">Toca una mesa libre del plano para reservarla.</p>
 
-                <div data-panel class="hidden flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div data-panel class="hidden flex-col gap-4">
                     <div>
                         <h3 data-panel-titulo class="titulo text-2xl text-fg"></h3>
                         <p data-panel-detalle class="mt-1 text-sm text-muted"></p>
                     </div>
-                    <x-primary-button type="button" data-reservar>Reservar esta mesa</x-primary-button>
+                    <x-primary-button type="button" data-reservar class="w-full">Reservar esta mesa</x-primary-button>
                 </div>
 
                 <p data-aviso="reserva" role="status" class="hidden text-sm font-medium"></p>
