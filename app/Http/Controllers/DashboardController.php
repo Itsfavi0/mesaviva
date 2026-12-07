@@ -27,6 +27,9 @@ class DashboardController extends Controller
     /** Cuántas reservas más (después de la próxima) se listan. */
     private const OTRAS_RESERVAS = 5;
 
+    /** Cuántos días se ofrecen en «Reserva tu próxima visita». */
+    private const DIAS_DE_HORARIOS = 5;
+
     /** Cuántos platos de la carta se sugieren. */
     private const PLATOS_SUGERIDOS = 4;
 
@@ -51,7 +54,7 @@ class DashboardController extends Controller
             ])->values(),
             'visitas' => $usuario->reservas()->whereHas('estado', fn ($estado) => $estado->where('codigo', 'completada'))->count(),
             'platos' => $this->platosSugeridos($ahora),
-            'noche' => $this->noche($disponibilidad, $ahora),
+            'horarios' => $this->horarios($disponibilidad, $ahora),
             'turnos' => Turno::where('activo', true)->orderBy('hora_inicio')->get(),
             'dias' => $this->diasAbiertos(),
         ]);
@@ -92,33 +95,34 @@ class DashboardController extends Controller
     }
 
     /**
-     * Cómo está el primer turno del próximo servicio, para decirle «esta noche quedan N mesas».
+     * Los horarios que puede elegir: los próximos días abiertos, cada uno con sus turnos y cuántas mesas
+     * libres quedan en cada uno. Son pocos días (cada turno es una consulta), no toda la ventana de reservas.
      *
-     * @return array{cuando: string, fecha: string, turno_id: int, turno: string, libres: int, total: int}|null
+     * @return Collection<int, array{etiqueta: string, corta: string, fecha: string, turnos: list<array{id: int, nombre: string, inicio: string, fin: string, libres: int, total: int}>}>
      */
-    private function noche(AvailabilityService $disponibilidad, CarbonImmutable $ahora): ?array
+    private function horarios(AvailabilityService $disponibilidad, CarbonImmutable $ahora): Collection
     {
-        $servicio = $disponibilidad->proximoServicio($ahora);
-
-        if ($servicio === null) {
-            return null;
-        }
-
-        $turno = $servicio['turnos']->first();
-        $resumen = $disponibilidad->resumen($servicio['fecha'], $turno);
-
-        return [
-            'cuando' => match (true) {
-                $servicio['fecha']->isSameDay($ahora) => 'Esta noche',
+        return $disponibilidad->proximosServicios($ahora, self::DIAS_DE_HORARIOS)->map(fn (array $servicio) => [
+            'etiqueta' => $servicio['fecha']->isSameDay($ahora) ? 'Esta noche' : $this->cuando($servicio['fecha'], $ahora),
+            'corta' => match (true) {
+                $servicio['fecha']->isSameDay($ahora) => 'Hoy',
                 $servicio['fecha']->isSameDay($ahora->addDay()) => 'Mañana',
-                default => 'El '.$servicio['fecha']->translatedFormat('l j \d\e F'),
+                default => ucfirst($servicio['fecha']->translatedFormat('D j')),
             },
             'fecha' => $servicio['fecha']->toDateString(),
-            'turno_id' => $turno->id,
-            'turno' => $turno->nombre,
-            'libres' => $resumen['libres'],
-            'total' => $resumen['total'],
-        ];
+            'turnos' => $servicio['turnos']->map(function (Turno $turno) use ($disponibilidad, $servicio) {
+                $resumen = $disponibilidad->resumen($servicio['fecha'], $turno);
+
+                return [
+                    'id' => $turno->id,
+                    'nombre' => $turno->nombre,
+                    'inicio' => substr($turno->hora_inicio, 0, 5),
+                    'fin' => substr($turno->hora_fin, 0, 5),
+                    'libres' => $resumen['libres'],
+                    'total' => $resumen['total'],
+                ];
+            })->values()->all(),
+        ])->values();
     }
 
     /** «todos los días» o «de lunes a sábado»... según los días que abre el local. */

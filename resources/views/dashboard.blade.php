@@ -165,15 +165,49 @@
                 </div>
 
                 <aside class="space-y-6" aria-label="Información del restaurante">
-                    @if ($noche)
-                        <section class="tarjeta p-5" aria-labelledby="titulo-noche">
-                            <p class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">{{ $noche['cuando'] }}</p>
-                            <h2 id="titulo-noche" class="titulo mt-1 text-2xl text-fg">{{ $noche['turno'] }}</h2>
-                            <p class="mt-2 text-sm text-muted">
-                                <strong class="titulo text-xl text-fg">{{ $noche['libres'] }} {{ $noche['libres'] === 1 ? 'mesa libre' : 'mesas libres' }}</strong>
-                                de {{ $noche['total'] }}
-                            </p>
-                            <a href="{{ route('reservar', ['fecha' => $noche['fecha'], 'turno' => $noche['turno_id']]) }}" class="btn btn-primary mt-4 w-full">Reservar una mesa</a>
+                    {{-- Los horarios que puede elegir: unos días, cada uno con sus turnos y las mesas libres. --}}
+                    @if ($horarios->isNotEmpty())
+                        <section class="tarjeta p-5" aria-labelledby="titulo-reservar-visita" x-data="{ dia: 0 }">
+                            <h2 id="titulo-reservar-visita" class="titulo text-2xl text-fg">Reserva tu próxima visita</h2>
+                            <p class="mt-1 text-sm text-muted">Elige el día y el turno; la mesa la escoges en el plano.</p>
+
+                            <div class="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Día">
+                                @foreach ($horarios as $i => $dia)
+                                    <button type="button" @click="dia = {{ $i }}" :aria-pressed="dia === {{ $i }} ? 'true' : 'false'" aria-pressed="{{ $i === 0 ? 'true' : 'false' }}"
+                                            class="min-h-[2.25rem] rounded-full border border-line-strong bg-surface px-3 text-sm font-medium text-fg aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary">{{ $dia['corta'] }}</button>
+                                @endforeach
+                            </div>
+
+                            @foreach ($horarios as $i => $dia)
+                                <div x-show="dia === {{ $i }}" class="mt-4">
+                                    <p class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">{{ $dia['etiqueta'] }}</p>
+
+                                    <ul class="mt-2 space-y-2">
+                                        @foreach ($dia['turnos'] as $turno)
+                                            <li>
+                                                @if ($turno['libres'] > 0)
+                                                    <a href="{{ route('reservar', ['fecha' => $dia['fecha'], 'turno' => $turno['id']]) }}"
+                                                       class="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 transition-colors hover:bg-surface2">
+                                                        <span>
+                                                            <span class="titulo block text-xl text-fg">{{ $turno['inicio'] }} – {{ $turno['fin'] }}</span>
+                                                            <span class="text-xs text-muted">{{ $turno['nombre'] }}</span>
+                                                        </span>
+                                                        <span class="text-sm font-medium text-libre">{{ $turno['libres'] }} {{ $turno['libres'] === 1 ? 'libre' : 'libres' }}</span>
+                                                    </a>
+                                                @else
+                                                    <div class="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface2 px-4 py-3">
+                                                        <span>
+                                                            <span class="titulo block text-xl text-muted">{{ $turno['inicio'] }} – {{ $turno['fin'] }}</span>
+                                                            <span class="text-xs text-muted">{{ $turno['nombre'] }}</span>
+                                                        </span>
+                                                        <span class="text-sm font-medium text-muted">Completo</span>
+                                                    </div>
+                                                @endif
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endforeach
                         </section>
                     @endif
 

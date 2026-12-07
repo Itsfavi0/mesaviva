@@ -89,7 +89,7 @@ Cómo está hecho:
 
 ## Disponibilidad de mesas (T8)
 
-`AvailabilityService::forSlot(fecha, turno, personas)` devuelve, para cada mesa activa, su estado en ese día y turno (con `personas = null` no se mira el grupo y nunca sale `no_cabe`: es la vista general del inicio). `resumen(fecha, turno)` cuenta las mesas libres, reservadas y ocupadas, y `proximoServicio(ahora)` busca el día y los turnos que muestra «Esta noche» (hoy si el local abre y queda algún turno por terminar; si no, el próximo día abierto). La ruta `GET /reservas/disponibilidad` (exige sesión) lo entrega en JSON; la usarán el plano 2D (T14) y el mapa 3D (T18). Ejemplo de consulta: `/reservas/disponibilidad?fecha=2027-01-11&turno_id=1&personas=4`.
+`AvailabilityService::forSlot(fecha, turno, personas)` devuelve, para cada mesa activa, su estado en ese día y turno (con `personas = null` no se mira el grupo y nunca sale `no_cabe`: es la vista general del inicio). `resumen(fecha, turno)` cuenta las mesas libres, reservadas y ocupadas, y `proximosServicios(ahora, n)` busca los próximos `n` días abiertos con sus turnos (hoy solo los que no terminaron; `proximoServicio` es el primero) y alimenta «Esta noche» del inicio y «Reserva tu próxima visita» del panel (hoy si el local abre y queda algún turno por terminar; si no, el próximo día abierto). La ruta `GET /reservas/disponibilidad` (exige sesión) lo entrega en JSON; la usarán el plano 2D (T14) y el mapa 3D (T18). Ejemplo de consulta: `/reservas/disponibilidad?fecha=2027-01-11&turno_id=1&personas=4`.
 
 Cada elemento trae exactamente `id`, `numero`, `zona`, `piso`, `capacidad`, `pos_x`, `pos_z` y `estado`. El estado **no se guarda**: se deriva de las reservas activas de ese turno.
 

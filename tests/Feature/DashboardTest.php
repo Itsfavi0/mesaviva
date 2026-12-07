@@ -240,14 +240,53 @@ it('skips the dishes section when the menu is empty', function () {
     $this->actingAs($cliente)->get('/dashboard')->assertOk()->assertDontSee('De la carta');
 });
 
-it('tells the client how many tables are free tonight and links to book', function () {
+it('offers the shifts of the next days to choose, with the free tables of each one', function () {
     $cliente = User::factory()->cliente()->create();
-    Mesa::factory()->count(3)->create();
+    $mesas = Mesa::factory()->count(3)->create();
+    $primerTurno = Turno::orderBy('hora_inicio')->first();
+    $otro = User::factory()->cliente()->create();
+
+    Reserva::factory()->create(['user_id' => $otro->id, 'mesa_id' => $mesas[0]->id, 'turno_id' => $primerTurno->id, 'fecha_reserva' => '2027-01-10']);
 
     $this->actingAs($cliente)->get('/dashboard')
         ->assertOk()
+        ->assertSee('Reserva tu próxima visita')
         ->assertSee('Esta noche')
-        ->assertSee('3 mesas libres');
+        ->assertSee('Mañana')
+        ->assertSee('2 libres')
+        ->assertSee('3 libres')
+        ->assertSee('fecha=2027-01-10&amp;turno='.$primerTurno->id, false)
+        ->assertSee('fecha=2027-01-11&amp;turno='.$primerTurno->id, false);
+});
+
+it('marks a shift as full when no table is left', function () {
+    $cliente = User::factory()->cliente()->create();
+    $otro = User::factory()->cliente()->create();
+    $mesa = Mesa::factory()->create();
+    $primerTurno = Turno::orderBy('hora_inicio')->first();
+
+    Reserva::factory()->create(['user_id' => $otro->id, 'mesa_id' => $mesa->id, 'turno_id' => $primerTurno->id, 'fecha_reserva' => '2027-01-10']);
+
+    $this->actingAs($cliente)->get('/dashboard')->assertOk()->assertSee('Completo');
+});
+
+it('hides the shifts of today that already ended', function () {
+    $cliente = User::factory()->cliente()->create();
+    Mesa::factory()->count(2)->create();
+    $primerTurno = Turno::orderBy('hora_inicio')->first();
+    $this->travelTo(CarbonImmutable::parse('2027-01-10 21:00', 'America/Lima'));
+
+    $this->actingAs($cliente)->get('/dashboard')
+        ->assertOk()
+        ->assertDontSee('fecha=2027-01-10&amp;turno='.$primerTurno->id, false)
+        ->assertSee('fecha=2027-01-11&amp;turno='.$primerTurno->id, false);
+});
+
+it('does not offer shifts when the restaurant has no open day', function () {
+    $cliente = User::factory()->cliente()->create();
+    App\Models\DiaAtencion::query()->update(['abierto' => false]);
+
+    $this->actingAs($cliente)->get('/dashboard')->assertOk()->assertDontSee('Reserva tu próxima visita');
 });
 
 it('explains the shifts and the booking and cancelling rules', function () {

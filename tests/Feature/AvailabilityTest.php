@@ -185,3 +185,33 @@ it('reports the state of every table without a party size and never says no_cabe
 
     expect($lista->pluck('estado', 'numero')->all())->toBe([1 => 'libre', 2 => 'apartada']);
 });
+
+it('lists the next open days with their shifts, skipping closed days and the shifts that already ended', function () {
+    $this->travelTo(CarbonImmutable::parse('2027-01-07 21:00', 'America/Lima')); // jueves
+    App\Models\DiaAtencion::where('dia_semana', 5)->update(['abierto' => false]); // viernes cerrado
+
+    $servicios = (new AvailabilityService)->proximosServicios(CarbonImmutable::now(), 3);
+
+    expect($servicios->map(fn ($servicio) => $servicio['fecha']->toDateString())->all())->toBe(['2027-01-07', '2027-01-09', '2027-01-10'])
+        ->and($servicios->first()['turnos'])->toHaveCount(2)   // a las 21:00 el primer turno ya terminó
+        ->and($servicios->last()['turnos'])->toHaveCount(3);
+});
+
+it('returns fewer days than asked when the restaurant is open on few of them', function () {
+    App\Models\DiaAtencion::query()->update(['abierto' => false]);
+    App\Models\DiaAtencion::where('dia_semana', 6)->update(['abierto' => true]); // solo los sábados
+
+    $servicios = (new AvailabilityService)->proximosServicios(CarbonImmutable::parse('2027-01-07 12:00', 'America/Lima'), 10);
+
+    // La ventana de reservas es de 30 días: caben 4 o 5 sábados, no 10.
+    expect($servicios->count())->toBeBetween(4, 5)
+        ->and($servicios->every(fn ($servicio) => $servicio['fecha']->dayOfWeek === 6))->toBeTrue();
+});
+
+it('keeps proximoServicio as the first of those days', function () {
+    $ahora = CarbonImmutable::parse('2027-01-07 23:45', 'America/Lima');
+    $servicio = new AvailabilityService;
+
+    expect($servicio->proximoServicio($ahora)['fecha']->toDateString())->toBe('2027-01-08')
+        ->and($servicio->proximoServicio($ahora)['fecha']->toDateString())->toBe($servicio->proximosServicios($ahora, 1)->first()['fecha']->toDateString());
+});

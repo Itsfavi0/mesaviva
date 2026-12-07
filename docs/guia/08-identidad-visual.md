@@ -137,7 +137,7 @@ Debajo del boleto, el inicio del cliente cuenta más cosas (todas salen de datos
 | --- | --- |
 | Tus próximas reservas | Las reservas vivas que vienen después de la del boleto (hasta 5), con «Hoy», «Mañana» o el día |
 | De la carta | 4 platos con foto. Se toma una ventana de la carta que se corre un lugar por día (`dayOfYear`), así cambian solos |
-| Esta noche | Cuántas mesas libres quedan en el primer turno del próximo servicio, con el botón de reservar |
+| Reserva tu próxima visita | Los próximos 5 días abiertos (pestañas Hoy, Mañana, Mié. 9...), cada uno con sus turnos y las mesas libres; cada turno enlaza a `/reservar?fecha=…&turno=…` y uno sin mesas dice «Completo». Sale de `AvailabilityService::proximosServicios()` |
 | Tus visitas | Cuántas reservas suyas están `completada` |
 | Horarios y reglas | Los turnos, los días que abre el local y las reglas de reservar y cancelar (salen de `ReservationService`) |
 

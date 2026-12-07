@@ -95,9 +95,22 @@ class AvailabilityService
      */
     public function proximoServicio(CarbonImmutable $ahora): ?array
     {
-        $turnos = Turno::where('activo', true)->orderBy('hora_inicio')->get();
+        return $this->proximosServicios($ahora, 1)->first();
+    }
 
-        for ($dias = 0; $dias <= ReservationService::DIAS_MAXIMOS_ADELANTE; $dias++) {
+    /**
+     * Los próximos `$cuantos` días en que el restaurante atiende, cada uno con sus turnos. Hoy solo cuentan los
+     * turnos que no terminaron (si ya terminaron todos, hoy no aparece). Se detiene al llegar al límite de la
+     * ventana de reservas, así que puede devolver menos días de los pedidos.
+     *
+     * @return Collection<int, array{fecha: CarbonImmutable, turnos: Collection<int, Turno>}>
+     */
+    public function proximosServicios(CarbonImmutable $ahora, int $cuantos): Collection
+    {
+        $turnos = Turno::where('activo', true)->orderBy('hora_inicio')->get();
+        $servicios = collect();
+
+        for ($dias = 0; $dias <= ReservationService::DIAS_MAXIMOS_ADELANTE && $servicios->count() < $cuantos; $dias++) {
             $fecha = $ahora->startOfDay()->addDays($dias);
 
             if (! DiaAtencion::estaAbierto($fecha)) {
@@ -110,11 +123,11 @@ class AvailabilityService
                 : $turnos;
 
             if ($quedan->isNotEmpty()) {
-                return ['fecha' => $fecha, 'turnos' => $quedan];
+                $servicios->push(['fecha' => $fecha, 'turnos' => $quedan]);
             }
         }
 
-        return null;
+        return $servicios;
     }
 
     /**
