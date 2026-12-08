@@ -430,3 +430,19 @@
     .sello { border-color: CanvasText; }
     .mesa-libre .tablero, .mesa-apartada .tablero, .mesa-ocupada .tablero, .mesa-nocabe .tablero, .mesa-elegida .tablero { stroke: CanvasText; }
 }
+
+/* El ticket impreso: tinta negra sobre papel blanco aunque la pantalla esté en tema oscuro. */
+@media print {
+    body,
+    .bg-canvas {
+        background: #fff !important;
+    }
+
+    .ticket-papel,
+    .ticket-papel * {
+        color: #000 !important;
+        background: #fff !important;
+        border-color: #999 !important;
+        box-shadow: none !important;
+    }
+}

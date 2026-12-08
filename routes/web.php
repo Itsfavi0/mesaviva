@@ -14,6 +14,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReservationController;
 use App\Http\Controllers\StaffTableController;
+use App\Http\Controllers\TicketController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('inicio');
@@ -70,6 +71,13 @@ Route::middleware(['auth', 'role:personal'])->group(function () {
     Route::get('/mesas', [StaffTableController::class, 'index'])->name('mesas.index');
     Route::patch('/reservas/{reserva}/sentar', [StaffTableController::class, 'sentar'])->name('reservas.sentar');
     Route::patch('/reservas/{reserva}/no-presentado', [StaffTableController::class, 'noPresentado'])->name('reservas.no-presentado');
+});
+
+// Ticket y cobro simulado (T19): la cuenta de la mesa y el pago, que deja la reserva `completada`.
+// Solo el administrador (decisión de Renzo, 2026-12-08, como dice el diseño).
+Route::middleware(['auth', 'role:administrador'])->group(function () {
+    Route::get('/reservas/{reserva}/ticket', [TicketController::class, 'show'])->name('tickets.show');
+    Route::post('/reservas/{reserva}/pago', [TicketController::class, 'pay'])->name('tickets.pay');
 });
 
 require __DIR__.'/auth.php';
