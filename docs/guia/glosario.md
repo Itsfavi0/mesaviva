@@ -55,3 +55,5 @@ Orden alfabético. Entre paréntesis, dónde se explica.
 | **Raycaster** | En Three.js, un rayo que sale de la cámara por el punto tocado: el primer objeto que cruza es el que se tocó. Así se sabe qué mesa eligieron en el mapa 3D (04). |
 | **OrbitControls** | Pieza de Three.js que gira la cámara alrededor de un punto con el ratón o el dedo, y acerca con la rueda o el pellizco (04). |
 | **Importación dinámica** | `import('./map3d.js')` dentro del código: el archivo se descarga solo cuando se llega a esa línea, no al abrir la página (04). |
+| **`lockForUpdate()`** | Bloquea una fila dentro de una transacción: otra transacción que quiera la misma fila espera a que la primera termine. `TicketService::pay` y `OrderService::place` lo usan sobre la reserva, así cobrar y pedir no se cruzan (04). |
+| **`@media print` y `print:`** | Estilos que solo se aplican al imprimir. En Tailwind, `print:hidden` esconde algo en el papel; así el ticket sale sin menú ni botones (04). |

@@ -253,10 +253,10 @@ public function advance(Pedido $pedido): Pedido; // recibido → preparando → 
 
 **Produce:** `TicketService::total(Reserva $reserva): string` con dos decimales, sumando todos los `items_pedido` (`cantidad * precio_unitario`).
 
-- [ ] Pruebas `tests/Feature/TicketTest.php`: `it('sums all rounds of the reservation')`; `it('registers a payment and completes the reservation')`.
-- [ ] **Review Focus:** `it('keeps showing and charging a soft-deleted dish with its original price')`.
-- [ ] Verificar que falla, implementar, verificar que pasa.
-- [ ] Commit: `feat: ticket y pago simulado`.
+- [x] Pruebas `tests/Feature/TicketTest.php`: `it('sums all rounds of the reservation')`; `it('registers a payment and completes the reservation')`.
+- [x] **Review Focus:** `it('keeps showing and charging a soft-deleted dish with its original price')`.
+- [x] Verificar que falla, implementar, verificar que pasa.
+- [x] Commit: `feat: ticket y pago simulado`.
 
 ### Tarea 20: reporte de ventas
 

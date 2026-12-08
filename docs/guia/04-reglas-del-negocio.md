@@ -446,6 +446,43 @@ Cada vez que alguien pulsa «Enviar a la cocina» se crea **una ronda nueva** de
 
 **Límites conocidos:** no se puede cancelar ni modificar una ronda ya enviada (decisión de T15: no existe el estado «cancelado»); si el personal quita un plato por falta, lo hace hablando con la cocina; el carrito se pierde si se recarga la página antes de enviar.
 
+## Ticket y pago simulado (T19)
+
+Al terminar de comer, el personal abre **«Mesas de hoy»**, pulsa **«Cuenta»** en la tarjeta de la mesa sentada y llega a `GET /reservas/{reserva}/ticket`. Ahí ve el ticket (todas las rondas, cada plato con su cantidad, su precio y su importe, y el total), lo puede imprimir y, abajo, elige el método (efectivo, tarjeta o billetera) y pulsa **«Cobrar»** (`POST /reservas/{reserva}/pago`). Las dos rutas están en el grupo `role:personal`, así que entran el personal y el administrador (el diseño decía solo el administrador; en un restaurante cobra el mozo). El cliente recibe 403.
+
+**No hay tabla de tickets.** El ticket se calcula cada vez con las líneas de los pedidos. `TicketService::total()` lo suma en MySQL:
+
+```php
+ItemPedido::query()
+    ->join('pedidos', 'pedidos.id', '=', 'items_pedido.pedido_id')
+    ->where('pedidos.reserva_id', $reserva->id)
+    ->sum(DB::raw('items_pedido.cantidad * items_pedido.precio_unitario'));
+```
+
+Usa `precio_unitario`, el precio **copiado al pedir** (T15), no el precio actual del plato: si el lomo sube de 58,50 a 70 o sale del menú, el ticket lo sigue cobrando a 58,50 y lo sigue mostrando (`withTrashed()` en `ItemPedido::plato()`). La prueba `keeps showing and charging a soft-deleted dish with its original price` lo comprueba. Devuelve un texto con dos decimales y punto (`'243.00'`), igual que guarda MySQL una columna `DECIMAL`: así no aparecen errores de coma flotante como `242.99999`.
+
+**Cobrar (`TicketService::pay`).** Registra una fila en `pagos` por el total y pasa la reserva a `completada`. Reglas:
+
+| Situación | Resultado |
+|---|---|
+| Reserva `sentada` y todas sus rondas `entregado` | Se cobra: `pagos` + reserva `completada` |
+| Una ronda todavía `recibido`, `preparando` o `listo` | `OrdersStillPending`: primero se entrega desde la cocina |
+| Reserva `confirmada`, `cancelada`, `no_presentado` o `completada` (ya pagada) | `ReservationNotPayable` |
+| Mesa sentada que no pidió nada | Se cobra S/ 0.00 (así la reserva se cierra y no queda «sentada» para siempre) |
+
+El monto **no viaja en el formulario** (`PayTicketRequest` solo pide `metodo_pago_id`): lo calcula el servidor, así nadie lo cambia desde el navegador. El controlador traduce las dos excepciones a una redirección al ticket con el mensaje en rojo.
+
+**Para no cobrar dos veces** se usan las mismas dos defensas que en las reservas y los pedidos:
+
+1. Todo va en `DB::transaction` y empieza con `lockForUpdate()` sobre la fila de la reserva. `OrderService::place` bloquea la **misma** fila, así que si una ronda llega justo mientras se cobra, una de las dos espera a la otra: o la ronda entra antes (y entonces está sin entregar y no se puede cobrar) o llega después y la reserva ya está `completada` (y `place` la rechaza con 422).
+2. El cambio de estado es un `UPDATE ... WHERE estado_id = sentada`. Si otra pantalla ya cobró, no cambia ninguna fila y se lanza `ReservationNotPayable`; la transacción se deshace y no se crea un segundo pago. La prueba `does not charge twice even from an old copy of the reservation` lo comprueba.
+
+**Después de pagar**, la reserva sigue con `activa = 1`: la mesa se ve **ocupada** hasta que termine el turno (la gente puede quedarse a conversar) y en «Mesas de hoy» la tarjeta dice «Pagada» con el botón «Ver ticket». Una reserva `completada` ya no admite rondas (`ReservationClosed`) y no cuenta como «pendiente» para el administrador del local (T13).
+
+**Imprimir.** El botón llama a `window.print()`. Con la variante `print:` de Tailwind (`print:hidden`) el menú, el encabezado, los botones y el formulario no salen en el papel, y la clase `.ticket-papel` (en `app.css`, dentro de `@media print`) fuerza tinta negra sobre blanco aunque la pantalla esté en tema oscuro. El ticket avisa que el pago es simulado y no es un comprobante.
+
+Límites: no hay propina, descuento, división de la cuenta ni anulación de un pago; los precios incluyen impuestos y el ticket no los desglosa.
+
 ## Reglas que ya están decididas (de la revisión de código)
 
 - Borrar una cuenta que tiene reservas no se permite: se muestra un aviso (las reservas son historial de pagos y reportes).

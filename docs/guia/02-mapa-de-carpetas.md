@@ -13,7 +13,7 @@ mesaviva-app/
 │   ├── Models/           una clase por tabla
 │   ├── Policies/         permisos sobre un modelo (ReservaPolicy)
 │   ├── Providers/        arranque de la aplicación (límites de peticiones, etc.)
-│   ├── Services/         reglas del negocio (ReservationService)
+│   ├── Services/         reglas del negocio (ReservationService, OrderService, TicketService...)
 │   ├── Support/          ayudas sin reglas de negocio (GeometriaMesa: medidas y sillas de una mesa)
 │   └── View/Components/  clases de los layouts de Blade
 ├── bootstrap/            arranque de Laravel
