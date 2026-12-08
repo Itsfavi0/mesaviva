@@ -7,10 +7,17 @@
  * El tamaño del salón, la escalera y el tamaño de las mesas llegan en `data-config` desde
  * config/salon.php. Las unidades del SVG son metros (el `viewBox` es del tamaño del salón),
  * así que el navegador lo escala solo a cualquier pantalla.
+ *
+ * Mapa 3D (T18): si el navegador tiene WebGL, la página arranca en 3D (map3d.js, que se descarga aparte solo
+ * cuando hace falta) y deja cambiar al plano 2D con un botón. Este archivo sigue siendo el que consulta,
+ * decide qué mesa se puede elegir y reserva: el 3D solo dibuja y avisa del toque en una mesa.
  */
+
+import { ladoDe, sillasDe } from './geometria-mesa.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const CADA_CUANTO = 10000; // milisegundos entre consultas
+const CLAVE_VISTA = 'mesaviva.vista'; // la vista elegida (3d o 2d) se recuerda en este navegador
 
 // El estado no depende solo del color (no todos distinguen verde, ámbar y rojo): cada uno también
 // tiene su propio borde. Libre: fino. Reservada: punteado. Ocupada: relleno. No cabe: apagado.
@@ -23,10 +30,6 @@ const ESTADOS = {
     no_cabe: { clase: 'mesa-nocabe', chip: 'etiqueta-nocabe', punto: '', etiqueta: 'No cabe tu grupo' },
 };
 const SELECCIONADA = { clase: 'mesa-elegida', chip: 'etiqueta-elegida', punto: '', etiqueta: 'Tu elección' };
-
-// Medidas de las mesas del plano. Son las mismas de App\Support\GeometriaMesa (PHP): si cambia una, cambia la otra.
-const ESCALA_MESA = 1.2; // las mesas se dibujan un 20 % más grandes que su medida base
-const SEPARACION_SILLA = 0.36; // cuánto se separa una silla del borde del tablero
 
 const raiz = document.getElementById('reserve-map');
 
@@ -251,41 +254,7 @@ function iniciar(raiz) {
     // ---------- Dibujo ----------
 
     function tamanoDe(mesa) {
-        return (cfg.salon.tamano_mesa[mesa.capacidad] ?? 1.2) * ESCALA_MESA;
-    }
-
-    /** Dónde va cada silla de una mesa (una por persona que admite): [{ x, z, angulo }]. Igual que GeometriaMesa::sillas. */
-    function sillasDe(forma, x, z, capacidad, lado) {
-        const sillas = [];
-
-        if (forma === 'rectangular') {
-            const { largo: proporcionLargo, ancho: proporcionAncho } = cfg.salon.proporcion_rectangular;
-            const largo = lado * proporcionLargo;
-            const alto = lado * proporcionAncho;
-            const extremos = capacidad >= 4 ? 2 : 0;
-            const arriba = Math.ceil((capacidad - extremos) / 2);
-            const abajo = capacidad - extremos - arriba;
-
-            for (const [cantidad, sentido, angulo] of [[arriba, -1, 0], [abajo, 1, 180]]) {
-                for (let i = 0; i < cantidad; i++) {
-                    sillas.push({ x: x - largo / 2 + (largo * (i + 0.5)) / cantidad, z: z + sentido * (alto / 2 + SEPARACION_SILLA), angulo });
-                }
-            }
-            if (extremos) {
-                sillas.push({ x: x - largo / 2 - SEPARACION_SILLA, z, angulo: 270 });
-                sillas.push({ x: x + largo / 2 + SEPARACION_SILLA, z, angulo: 90 });
-            }
-            return sillas;
-        }
-
-        const distancia = lado / 2 + SEPARACION_SILLA;
-        const desfase = capacidad % 2 === 0 && capacidad > 2 ? 180 / capacidad : 0;
-        for (let i = 0; i < capacidad; i++) {
-            const angulo = -90 + (360 * i) / capacidad + desfase;
-            const radianes = (angulo * Math.PI) / 180;
-            sillas.push({ x: x + distancia * Math.cos(radianes), z: z + distancia * Math.sin(radianes), angulo: angulo + 90 });
-        }
-        return sillas;
+        return ladoDe(cfg.salon, mesa.capacidad);
     }
 
     function dibujarMesa(mesa) {
@@ -315,7 +284,7 @@ function iniciar(raiz) {
             grupo.append(svg('circle', { cx: x, cy: z, r: Math.max(lado, 1.4) / 2 + 1, class: 'plano-halo' }));
         }
 
-        for (const silla of sillasDe(forma, x, z, mesa.capacidad, lado)) {
+        for (const silla of sillasDe(cfg.salon, forma, x, z, mesa.capacidad, lado)) {
             grupo.append(svg('rect', {
                 x: silla.x - 0.3, y: silla.z - 0.22, width: 0.6, height: 0.44, rx: 0.14, class: 'silla',
                 transform: `rotate(${silla.angulo.toFixed(2)} ${silla.x.toFixed(3)} ${silla.z.toFixed(3)})`,
@@ -357,6 +326,8 @@ function iniciar(raiz) {
         }
 
         plano.replaceChildren(dibujo);
+
+        mapa3d?.update({ mesas: estado.mesas, piso: estado.piso, seleccionada: estado.seleccionada });
 
         // Recuperar el foco del teclado, que se pierde al redibujar.
         if (enfocada) {
@@ -500,11 +471,14 @@ function iniciar(raiz) {
     });
 
     function elegir(grupo) {
-        if (!grupo) {
-            return;
+        if (grupo) {
+            elegirPorId(Number(grupo.dataset.mesa));
         }
+    }
 
-        const mesa = estado.mesas.find((m) => m.id === Number(grupo.dataset.mesa));
+    /** Elegir una mesa por su id: lo usan el plano 2D (clic o teclado) y el mapa 3D (toque). */
+    function elegirPorId(id) {
+        const mesa = estado.mesas.find((m) => m.id === id);
 
         if (!mesa || mesa.estado !== 'libre') {
             aviso('reserva', mesa?.estado === 'no_cabe'
@@ -547,6 +521,77 @@ function iniciar(raiz) {
         }
     });
 
+    // ---------- Vista 3D o plano 2D ----------
+
+    let mapa3d = null; // { update, centrar, destroy } de map3d.js, mientras la vista 3D está abierta
+    let vista = '2d';
+
+    function guardarVista(valor) {
+        try {
+            localStorage.setItem(CLAVE_VISTA, valor);
+        } catch {
+            // Navegación privada sin almacenamiento: no pasa nada, solo no se recuerda.
+        }
+    }
+
+    function marcarVista() {
+        $('[data-vista-2d]').classList.toggle('hidden', vista !== '2d');
+        $('[data-vista-3d]').classList.toggle('hidden', vista !== '3d');
+        for (const boton of raiz.querySelectorAll('[data-vista]')) {
+            const activo = boton.dataset.vista === vista;
+            boton.setAttribute('aria-pressed', activo ? 'true' : 'false');
+            boton.className = 'btn ' + (activo ? 'btn-primary' : 'btn-secondary');
+        }
+    }
+
+    function ponerVista2D() {
+        mapa3d?.destroy();
+        mapa3d = null;
+        vista = '2d';
+        marcarVista();
+    }
+
+    async function ponerVista3D() {
+        if (mapa3d) {
+            return;
+        }
+        vista = '3d';
+        marcarVista(); // el contenedor debe verse antes de crear el mapa, para que tenga tamaño
+
+        try {
+            const { createMap3D } = await import('./map3d.js');
+            if (vista !== '3d' || mapa3d) {
+                return; // mientras se descargaba, la persona volvió al 2D
+            }
+            mapa3d = createMap3D($('[data-mapa3d]'), {
+                salon: cfg.salon,
+                onSelect: elegirPorId,
+                onError: () => {
+                    ponerVista2D();
+                    $('[data-vistas]').classList.add('hidden');
+                    aviso('plano', 'El mapa 3D dejó de funcionar en este navegador. Te mostramos el plano 2D.', 'info');
+                },
+            });
+            mapa3d.update({ mesas: estado.mesas, piso: estado.piso, seleccionada: estado.seleccionada });
+        } catch {
+            // No se pudo descargar o crear el mapa 3D (sin conexión, WebGL bloqueado...): queda el plano 2D.
+            ponerVista2D();
+            aviso('plano', 'No se pudo abrir el mapa 3D. Te mostramos el plano 2D.', 'info');
+        }
+    }
+
+    for (const boton of raiz.querySelectorAll('[data-vista]')) {
+        boton.addEventListener('click', () => {
+            guardarVista(boton.dataset.vista);
+            if (boton.dataset.vista === '3d') {
+                ponerVista3D();
+            } else {
+                ponerVista2D();
+            }
+        });
+    }
+    $('[data-centrar]').addEventListener('click', () => mapa3d?.centrar());
+
     // ---------- Arranque ----------
 
     // Primer día abierto dentro de la ventana, para no arrancar en un día cerrado.
@@ -579,5 +624,35 @@ function iniciar(raiz) {
     }
 
     dibujarLeyenda();
+
+    // El 3D solo se ofrece si el navegador lo puede dibujar; se abre de entrada salvo que la persona haya elegido el 2D.
+    if (soportaWebGL()) {
+        const elegida = (() => {
+            try {
+                return localStorage.getItem(CLAVE_VISTA);
+            } catch {
+                return null;
+            }
+        })();
+        $('[data-vistas]').classList.replace('hidden', 'flex');
+        if (elegida === '2d') {
+            ponerVista2D();
+        } else {
+            ponerVista3D();
+        }
+    } else {
+        ponerVista2D();
+    }
+
     cargar();
+}
+
+/** ¿Puede este navegador dibujar en 3D? Va aquí (y no en map3d.js) para no descargar Three.js si no hace falta. */
+function soportaWebGL() {
+    try {
+        const lienzo = document.createElement('canvas');
+        return Boolean(window.WebGLRenderingContext && (lienzo.getContext('webgl2') || lienzo.getContext('webgl')));
+    } catch {
+        return false;
+    }
 }

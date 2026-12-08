@@ -6,7 +6,7 @@ namespace App\Support;
  * Medidas de una mesa en el plano: su tamaño dibujado y dónde van sus sillas.
  *
  * Lo usan las páginas que dibujan el plano en el servidor (el inicio). La página de reservar lo dibuja en
- * el navegador con resources/js/reserve-map-2d.js, que repite estas mismas cuentas: si cambia una, hay que
+ * el navegador con resources/js/geometria-mesa.js (lo usan el plano 2D y el mapa 3D), que repite estas mismas cuentas: si cambia una, hay que
  * cambiar la otra. Todo en metros, igual que `mesas.pos_x` y `mesas.pos_z`.
  */
 class GeometriaMesa
