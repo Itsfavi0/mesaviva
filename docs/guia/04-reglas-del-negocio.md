@@ -448,7 +448,7 @@ Cada vez que alguien pulsa «Enviar a la cocina» se crea **una ronda nueva** de
 
 ## Ticket y pago simulado (T19)
 
-Al terminar de comer, el personal abre **«Mesas de hoy»**, pulsa **«Cuenta»** en la tarjeta de la mesa sentada y llega a `GET /reservas/{reserva}/ticket`. Ahí ve el ticket (todas las rondas, cada plato con su cantidad, su precio y su importe, y el total), lo puede imprimir y, abajo, elige el método (efectivo, tarjeta o billetera) y pulsa **«Cobrar»** (`POST /reservas/{reserva}/pago`). Las dos rutas están en el grupo `role:personal`, así que entran el personal y el administrador (el diseño decía solo el administrador; en un restaurante cobra el mozo). El cliente recibe 403.
+Al terminar de comer, el administrador abre **«Mesas de hoy»**, pulsa **«Cuenta»** en la tarjeta de la mesa sentada y llega a `GET /reservas/{reserva}/ticket`. Ahí ve el ticket (todas las rondas, cada plato con su cantidad, su precio y su importe, y el total), lo puede imprimir y, abajo, elige el método (efectivo, tarjeta o billetera) y pulsa **«Cobrar»** (`POST /reservas/{reserva}/pago`). Las dos rutas están en el grupo `role:administrador`: **solo el administrador** ve el ticket y cobra, como dice el diseño (confirmado por Renzo el 2026-12-08). El personal y el cliente reciben 403, y en «Mesas de hoy» el personal no ve los botones «Cuenta» ni «Ver ticket». Las dos reglas de la tabla de abajo (no cobrar con rondas sin entregar y cobrar S/ 0.00 a una mesa que no pidió nada) también quedaron confirmadas ese día.
 
 **No hay tabla de tickets.** El ticket se calcula cada vez con las líneas de los pedidos. `TicketService::total()` lo suma en MySQL:
 

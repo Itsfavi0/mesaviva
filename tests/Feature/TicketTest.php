@@ -71,7 +71,7 @@ it('keeps showing and charging a soft-deleted dish with its original price', fun
 
     expect($this->servicio->total($this->reserva))->toBe('117.00');
 
-    $this->actingAs($this->personal)->get("/reservas/{$this->reserva->id}/ticket")
+    $this->actingAs($this->administrador)->get("/reservas/{$this->reserva->id}/ticket")
         ->assertOk()
         ->assertSee('Lomo saltado')
         ->assertSee('S/ 117.00');
@@ -150,7 +150,7 @@ it('shows the printable ticket with every round, the table and the total', funct
     ($this->ronda)([[$this->lomo, 2]]);
     ($this->ronda)([[$this->ceviche, 1]]);
 
-    $this->actingAs($this->personal)->get("/reservas/{$this->reserva->id}/ticket")
+    $this->actingAs($this->administrador)->get("/reservas/{$this->reserva->id}/ticket")
         ->assertOk()
         ->assertSee('Mesa '.$this->reserva->mesa->numero)
         ->assertSee('Ana Quispe')
@@ -165,7 +165,7 @@ it('shows the printable ticket with every round, the table and the total', funct
 it('warns on the ticket that a round is still in the kitchen', function () {
     ($this->ronda)([[$this->lomo, 1]], estado: 'preparando');
 
-    $this->actingAs($this->personal)->get("/reservas/{$this->reserva->id}/ticket")
+    $this->actingAs($this->administrador)->get("/reservas/{$this->reserva->id}/ticket")
         ->assertOk()
         ->assertSee('todavía no se entregó');
 });
@@ -174,23 +174,21 @@ it('shows the payment on the ticket of a completed reservation, without the pay 
     ($this->ronda)([[$this->lomo, 1]]);
     $this->servicio->pay($this->reserva, $this->tarjeta);
 
-    $this->actingAs($this->personal)->get("/reservas/{$this->reserva->id}/ticket")
+    $this->actingAs($this->administrador)->get("/reservas/{$this->reserva->id}/ticket")
         ->assertOk()
         ->assertSee('Pagado')
         ->assertSee('con tarjeta')
         ->assertDontSee('Cobrar');
 });
 
-it('lets the administrator see the ticket too', function () {
-    $this->actingAs($this->administrador)->get("/reservas/{$this->reserva->id}/ticket")->assertOk();
-});
+it('does not let the staff or a client see the ticket or pay', function (string $quien) {
+    $usuario = $this->{$quien};
 
-it('does not let a client see the ticket or pay', function () {
-    $this->actingAs($this->cliente)->get("/reservas/{$this->reserva->id}/ticket")->assertForbidden();
-    $this->actingAs($this->cliente)->post("/reservas/{$this->reserva->id}/pago", ['metodo_pago_id' => $this->tarjeta->id])->assertForbidden();
+    $this->actingAs($usuario)->get("/reservas/{$this->reserva->id}/ticket")->assertForbidden();
+    $this->actingAs($usuario)->post("/reservas/{$this->reserva->id}/pago", ['metodo_pago_id' => $this->tarjeta->id])->assertForbidden();
 
     expect(Pago::count())->toBe(0);
-});
+})->with(['personal', 'cliente']);
 
 it('sends a guest to the login page', function () {
     $this->get("/reservas/{$this->reserva->id}/ticket")->assertRedirect('/login');
@@ -198,10 +196,10 @@ it('sends a guest to the login page', function () {
 
 // ---------- Cobrar desde la web ----------
 
-it('lets the staff charge from the ticket page', function () {
+it('lets the administrator charge from the ticket page', function () {
     ($this->ronda)([[$this->lomo, 2]]);
 
-    $this->actingAs($this->personal)
+    $this->actingAs($this->administrador)
         ->post("/reservas/{$this->reserva->id}/pago", ['metodo_pago_id' => $this->tarjeta->id])
         ->assertRedirect("/reservas/{$this->reserva->id}/ticket")
         ->assertSessionHas('status');
@@ -213,7 +211,7 @@ it('lets the staff charge from the ticket page', function () {
 it('sends back to the ticket with a message when it cannot charge', function () {
     ($this->ronda)([[$this->lomo, 1]], estado: 'recibido');
 
-    $this->actingAs($this->personal)
+    $this->actingAs($this->administrador)
         ->post("/reservas/{$this->reserva->id}/pago", ['metodo_pago_id' => $this->tarjeta->id])
         ->assertRedirect("/reservas/{$this->reserva->id}/ticket")
         ->assertSessionHas('error');
@@ -222,7 +220,7 @@ it('sends back to the ticket with a message when it cannot charge', function () 
 });
 
 it('requires a valid payment method', function (mixed $metodo) {
-    $this->actingAs($this->personal)
+    $this->actingAs($this->administrador)
         ->post("/reservas/{$this->reserva->id}/pago", ['metodo_pago_id' => $metodo])
         ->assertSessionHasErrors('metodo_pago_id');
 
@@ -231,9 +229,15 @@ it('requires a valid payment method', function (mixed $metodo) {
 
 // ---------- «Mesas de hoy» lleva al ticket ----------
 
-it('links a seated table to its bill on the staff screen', function () {
-    $this->actingAs($this->personal)->get('/mesas?turno_id='.$this->reserva->turno_id)
+it('links a seated table to its bill on the administrator screen', function () {
+    $this->actingAs($this->administrador)->get('/mesas?turno_id='.$this->reserva->turno_id)
         ->assertOk()
         ->assertSee("/reservas/{$this->reserva->id}/ticket", false)
         ->assertSee('Cuenta');
+});
+
+it('does not show the bill button to the staff', function () {
+    $this->actingAs($this->personal)->get('/mesas?turno_id='.$this->reserva->turno_id)
+        ->assertOk()
+        ->assertDontSee("/reservas/{$this->reserva->id}/ticket", false);
 });

@@ -12,7 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
 /**
- * El ticket de una reserva (vista imprimible) y el cobro simulado. Lo usan el personal y el administrador.
+ * El ticket de una reserva (vista imprimible) y el cobro simulado. Solo el administrador (lo exige la ruta).
  * Las reglas (qué se puede cobrar y cuánto) viven en TicketService.
  */
 class TicketController extends Controller

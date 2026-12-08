@@ -74,14 +74,17 @@
                                                 </form>
                                             @endif
                                         </div>
-                                    @elseif ($mesa['reserva']['estado'] === 'sentada')
+                                    {{-- El ticket y el cobro son solo del administrador (T19). --}}
+                                    @elseif ($mesa['reserva']['estado'] === 'sentada' && auth()->user()->esAdministrador())
                                         <div class="flex flex-wrap gap-2 pt-1">
                                             <a href="{{ route('tickets.show', $mesa['reserva']['id']) }}" class="btn btn-primary">Cuenta</a>
                                         </div>
                                     @elseif ($mesa['reserva']['estado'] === 'completada')
                                         <div class="flex flex-wrap items-center gap-2 pt-1">
                                             <span class="text-sm text-muted">Pagada</span>
-                                            <a href="{{ route('tickets.show', $mesa['reserva']['id']) }}" class="btn btn-secondary">Ver ticket</a>
+                                            @if (auth()->user()->esAdministrador())
+                                                <a href="{{ route('tickets.show', $mesa['reserva']['id']) }}" class="btn btn-secondary">Ver ticket</a>
+                                            @endif
                                         </div>
                                     @endif
                                 @endif

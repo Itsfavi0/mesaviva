@@ -12,7 +12,7 @@ class PayTicketRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true; // la ruta ya exige el rol `personal` (o administrador)
+        return true; // la ruta ya exige el rol `administrador`
     }
 
     /** @return array<string, array<int, string>> */
