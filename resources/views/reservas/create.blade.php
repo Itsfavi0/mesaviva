@@ -66,6 +66,8 @@
                 </div>
 
                 <p data-aviso="plano" role="status" class="hidden text-sm font-medium"></p>
+                {{-- Avisos de la vista 3D (no se borran con las consultas del plano). --}}
+                <p data-aviso="vista" role="status" class="hidden text-sm font-medium"></p>
 
                 {{-- El plano 2D. En el celular conserva su tamaño y se desliza: así las mesas siguen siendo fáciles de tocar. --}}
                 <div data-vista-2d>
@@ -81,7 +83,7 @@
                         <div data-mapa3d class="h-[26rem] w-full rounded-md bg-surface2 sm:h-[32rem]"></div>
                         <button type="button" data-centrar class="btn btn-secondary absolute end-2 top-2 text-xs">Ver todo el salón</button>
                     </div>
-                    <p class="text-xs text-muted">Arrastra para girar el salón, pellizca o usa la rueda para acercarte y toca una mesa libre para elegirla.</p>
+                    <p class="text-xs text-muted">Arrastra para girar el salón, pellizca o usa la rueda para acercarte y toca una mesa libre para elegirla. Con teclado o lector de pantalla, elige la mesa en la vista «Plano 2D».</p>
                 </div>
 
                 {{-- El salón de cada piso (sin mesas) lo dibuja el servidor; reserve-map-2d.js lo copia y le pone las mesas. --}}

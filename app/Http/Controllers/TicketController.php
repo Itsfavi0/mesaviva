@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\Payment\OrdersStillPending;
 use App\Exceptions\Payment\ReservationNotPayable;
+use App\Exceptions\Payment\TicketChanged;
 use App\Http\Requests\PayTicketRequest;
 use App\Models\MetodoPago;
 use App\Models\Reserva;
@@ -42,8 +43,8 @@ class TicketController extends Controller
         $metodo = MetodoPago::findOrFail($request->validated('metodo_pago_id'));
 
         try {
-            $pago = $this->tickets->pay($reserva, $metodo);
-        } catch (ReservationNotPayable|OrdersStillPending $e) {
+            $pago = $this->tickets->pay($reserva, $metodo, $request->validated('total_visto'));
+        } catch (ReservationNotPayable|OrdersStillPending|TicketChanged $e) {
             return redirect()->route('tickets.show', $reserva)->with('error', $e->getMessage());
         }
 

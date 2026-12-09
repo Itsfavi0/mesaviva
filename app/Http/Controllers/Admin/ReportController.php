@@ -3,12 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\DiaAtencion;
 use App\Services\SalesReport;
 use Carbon\CarbonImmutable;
-use Carbon\CarbonPeriodImmutable;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 
 /**
@@ -28,10 +27,16 @@ class ReportController extends Controller
 
     public function index(Request $request, SalesReport $reporte): View
     {
-        $datos = $request->validate([
-            'desde' => ['nullable', 'date_format:Y-m-d', 'required_with:hasta'],
-            'hasta' => ['bail', 'nullable', 'date_format:Y-m-d', 'required_with:desde', 'after_or_equal:desde', $this->rangoMaximo($request)],
+        // Se valida a mano (y no con `$request->validate`) para no redirigir: esta página se lee con GET, y
+        // una redirección a «la página anterior» podía llevar a otro lado sin mostrar el aviso. Si algo
+        // falla, se muestran los últimos 14 días y el motivo, y los campos conservan lo que se escribió.
+        $validador = Validator::make($request->query(), [
+            'desde' => ['nullable', 'string', 'date_format:Y-m-d', 'required_with:hasta'],
+            'hasta' => ['bail', 'nullable', 'string', 'date_format:Y-m-d', 'required_with:desde', 'after_or_equal:desde', $this->rangoMaximo($request)],
         ], [], ['desde' => 'desde', 'hasta' => 'hasta']);
+
+        $valido = ! $validador->fails();
+        $datos = $valido ? $validador->validated() : [];
 
         $hasta = isset($datos['hasta']) ? CarbonImmutable::parse($datos['hasta']) : CarbonImmutable::today();
         $desde = isset($datos['desde']) ? CarbonImmutable::parse($datos['desde']) : $hasta->subDays(self::DIAS_POR_DEFECTO - 1);
@@ -39,15 +44,9 @@ class ReportController extends Controller
         $ventas = $reporte->daily($desde, $hasta);
         $platos = $reporte->topItems(self::PLATOS_EN_RANKING, $desde, $hasta);
 
-        // La ocupación solo se calcula los días que el local abre y que ya llegaron: un día cerrado o futuro
-        // no es un día vacío (saldría 0 % y bajaría el promedio).
-        $hoy = CarbonImmutable::today();
-        $ocupacion = collect(CarbonPeriodImmutable::create($desde, '1 day', $hasta))
-            ->map(fn (CarbonImmutable $dia) => [
-                'fecha' => $dia->toDateString(),
-                'ocupacion' => $dia->lte($hoy) && DiaAtencion::estaAbierto($dia) ? $reporte->occupancy($dia) : null,
-            ])
-            ->values();
+        // La ocupación solo se calcula los días que el local abre y que ya llegaron (hoy, contra los turnos que
+        // ya empezaron): un día cerrado o futuro no es un día vacío (saldría 0 % y bajaría el promedio).
+        $ocupacion = $reporte->occupancyByDay($desde, $hasta);
         $diasAbiertos = $ocupacion->whereNotNull('ocupacion');
 
         $total = $ventas->sum(fn ($dia) => (float) $dia['total']);
@@ -56,6 +55,10 @@ class ReportController extends Controller
         return view('admin.reportes.index', [
             'desde' => $desde,
             'hasta' => $hasta,
+            // Lo que se muestra en los campos: lo escrito si hubo error (para corregirlo), si no, el rango real.
+            'valorDesde' => $valido ? $desde->toDateString() : $this->texto($request->query('desde'), $desde),
+            'valorHasta' => $valido ? $hasta->toDateString() : $this->texto($request->query('hasta'), $hasta),
+            'errores' => $validador->errors(),
             'ventas' => $ventas,
             'platos' => $platos,
             'ocupacion' => $ocupacion,
@@ -65,6 +68,12 @@ class ReportController extends Controller
             'ocupacionMedia' => $diasAbiertos->isEmpty() ? null : $diasAbiertos->avg('ocupacion'),
             'mejorDia' => $total > 0 ? $ventas->sortByDesc(fn ($dia) => (float) $dia['total'])->first() : null,
         ]);
+    }
+
+    /** Lo que se escribió en un campo, si es texto; si vino otra cosa (un arreglo), la fecha por defecto. */
+    private function texto(mixed $valor, CarbonImmutable $defecto): string
+    {
+        return is_string($valor) ? $valor : $defecto->toDateString();
     }
 
     /** Regla: entre «desde» y «hasta» no puede haber más de DIAS_MAXIMOS días. */

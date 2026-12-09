@@ -183,7 +183,8 @@ class VentasDemoSeeder extends Seeder
                 'reserva_id' => $reserva->id,
                 'metodo_pago_id' => $metodos[mt_rand(0, $metodos->count() - 1)],
                 'monto' => $tickets->total($reserva),
-                'fecha_pago' => $fin->subMinutes(mt_rand(5, 25)),
+                // Se cobra al final del turno, cuando ya se entregó la última ronda (a los 70 minutos como mucho).
+                'fecha_pago' => $fin->subMinutes(mt_rand(0, 15)),
             ]);
         }
 

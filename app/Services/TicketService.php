@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exceptions\Payment\OrdersStillPending;
 use App\Exceptions\Payment\ReservationNotPayable;
+use App\Exceptions\Payment\TicketChanged;
 use App\Models\EstadoReserva;
 use App\Models\ItemPedido;
 use App\Models\MetodoPago;
@@ -38,18 +39,28 @@ class TicketService
      *
      * Todo va en una transacción que bloquea la fila de la reserva (`lockForUpdate`). `OrderService::place`
      * bloquea la misma fila, así que una ronda que llega mientras se cobra espera y después ve la reserva
-     * completada (no se cuela un plato sin pagar). El cambio de estado es además un UPDATE condicionado
-     * (`WHERE estado = sentada`), como en ReservationService: una copia vieja no cobra dos veces.
+     * completada (no se cuela un plato sin pagar). Lo que impide cobrar dos veces con una copia vieja es la
+     * relectura de la reserva bajo ese bloqueo (si ya está `completada`, se rechaza); el UPDATE condicionado
+     * (`WHERE estado = sentada`) queda como defensa extra y `pagos.reserva_id` es único en la base.
+     *
+     * `$totalVisto` es el total que el administrador tenía en pantalla. Si se pasa y ya no coincide con el
+     * total real (entró una ronda más), no se cobra: el monto lo sigue calculando el servidor, la cifra vista
+     * solo sirve para confirmar que nadie cobra algo distinto de lo que leyó.
      *
      * La reserva sigue con `activa = 1`: la mesa queda ocupada hasta que termine el turno, como antes de pagar.
      *
      * @throws ReservationNotPayable si la reserva no está sentada (incluye «ya pagada»)
      * @throws OrdersStillPending si alguna ronda no se entregó
+     * @throws TicketChanged si `$totalVisto` ya no es el total real
      */
-    public function pay(Reserva $reserva, MetodoPago $metodo): Pago
+    public function pay(Reserva $reserva, MetodoPago $metodo, ?string $totalVisto = null): Pago
     {
-        return DB::transaction(function () use ($reserva, $metodo) {
+        return DB::transaction(function () use ($reserva, $metodo, $totalVisto) {
             $reserva = Reserva::with('estado')->lockForUpdate()->findOrFail($reserva->id);
+
+            if ($reserva->estado->codigo === 'completada') {
+                throw new ReservationNotPayable('Esta cuenta ya se cobró.');
+            }
 
             if ($reserva->estado->codigo !== 'sentada') {
                 throw new ReservationNotPayable;
@@ -61,6 +72,10 @@ class TicketService
 
             if ($sinEntregar) {
                 throw new OrdersStillPending;
+            }
+
+            if ($totalVisto !== null && $totalVisto !== $this->total($reserva)) {
+                throw new TicketChanged;
             }
 
             $filas = Reserva::whereKey($reserva->id)

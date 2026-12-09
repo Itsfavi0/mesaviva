@@ -556,6 +556,7 @@ function iniciar(raiz) {
             return;
         }
         vista = '3d';
+        aviso('vista', null);
         marcarVista(); // el contenedor debe verse antes de crear el mapa, para que tenga tamaño
 
         try {
@@ -563,20 +564,30 @@ function iniciar(raiz) {
             if (vista !== '3d' || mapa3d) {
                 return; // mientras se descargaba, la persona volvió al 2D
             }
-            mapa3d = createMap3D($('[data-mapa3d]'), {
+            const instancia = createMap3D($('[data-mapa3d]'), {
                 salon: cfg.salon,
                 onSelect: elegirPorId,
                 onError: () => {
+                    // Un mapa que ya se cerró (el navegador recoge sus contextos viejos) no debe apagar el que está abierto.
+                    if (mapa3d !== instancia) {
+                        return;
+                    }
                     ponerVista2D();
                     $('[data-vistas]').classList.add('hidden');
-                    aviso('plano', 'El mapa 3D dejó de funcionar en este navegador. Te mostramos el plano 2D.', 'info');
+                    // Zona propia (`vista`): la de `plano` se borra con cada consulta de 10 s y el aviso desaparecería solo.
+                    aviso('vista', 'El mapa 3D dejó de funcionar en este navegador. Te mostramos el plano 2D.', 'info');
                 },
             });
+            mapa3d = instancia;
             mapa3d.update({ mesas: estado.mesas, piso: estado.piso, seleccionada: estado.seleccionada });
         } catch {
-            // No se pudo descargar o crear el mapa 3D (sin conexión, WebGL bloqueado...): queda el plano 2D.
+            // No se pudo descargar o crear el mapa 3D (sin conexión, WebGL bloqueado...): queda el plano 2D. Si la persona ya
+            // volvió al 2D mientras tanto, no hace falta avisarle de nada.
+            const eraVista3D = vista === '3d';
             ponerVista2D();
-            aviso('plano', 'No se pudo abrir el mapa 3D. Te mostramos el plano 2D.', 'info');
+            if (eraVista3D) {
+                aviso('vista', 'No se pudo abrir el mapa 3D. Te mostramos el plano 2D.', 'info');
+            }
         }
     }
 
@@ -647,11 +658,16 @@ function iniciar(raiz) {
     cargar();
 }
 
-/** ¿Puede este navegador dibujar en 3D? Va aquí (y no en map3d.js) para no descargar Three.js si no hace falta. */
+/**
+ * ¿Puede este navegador dibujar en 3D? Va aquí (y no en map3d.js) para no descargar Three.js si no hace falta.
+ * Three.js 0.187 exige WebGL 2: un navegador que solo tiene WebGL 1 descargaría el 3D para nada. La sonda cierra su
+ * contexto al terminar, para no gastar uno de los pocos que admite el navegador.
+ */
 function soportaWebGL() {
     try {
-        const lienzo = document.createElement('canvas');
-        return Boolean(window.WebGLRenderingContext && (lienzo.getContext('webgl2') || lienzo.getContext('webgl')));
+        const contexto = document.createElement('canvas').getContext('webgl2');
+        contexto?.getExtension('WEBGL_lose_context')?.loseContext();
+        return Boolean(contexto);
     } catch {
         return false;
     }

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\DiaAtencion;
 use App\Models\EstadoReserva;
 use App\Models\ItemPedido;
 use App\Models\Mesa;
@@ -81,8 +82,10 @@ class SalesReport
      * La ocupación de un día, entre 0 y 1: reservas que llegaron (`sentada` o `completada`) dividido entre
      * los lugares que había (mesas activas × turnos activos). Un local sin mesas o sin turnos da 0.
      *
-     * Usa las mesas y los turnos activos de hoy: si el administrador desactiva una mesa, la ocupación de
-     * días pasados se recalcula con una mesa menos (no se guarda una foto del local de cada día).
+     * Usa las mesas y los turnos activos de hoy, tanto para contar los lugares como las llegadas: si el
+     * administrador desactiva una mesa, esa mesa sale de las dos cuentas (no se guarda una foto del local
+     * de cada día). Es el día completo; para el reporte por días (con hoy a medias y días cerrados) se usa
+     * `occupancyByDay`.
      */
     public function occupancy(CarbonImmutable $date): float
     {
@@ -92,11 +95,89 @@ class SalesReport
             return 0.0;
         }
 
-        $llegaron = Reserva::query()
-            ->whereDate('fecha_reserva', $date->toDateString())
-            ->whereIn('estado_id', EstadoReserva::whereIn('codigo', ['sentada', 'completada'])->select('id'))
-            ->count();
+        $llegaron = $this->llegadasPorDia($date, $date)[$date->toDateString()] ?? 0;
 
         return round(min(1, $llegaron / $lugares), 4);
+    }
+
+    /**
+     * La ocupación de cada día entre `$from` y `$to`, con pocas consultas (una para las mesas, una para los
+     * turnos, una para los días de atención y una para las llegadas de todo el rango).
+     *
+     * Cada día trae `ocupacion` (0 a 1, o `null`) y `motivo` (por qué es `null`):
+     *  - `futuro`: el día todavía no llega;
+     *  - `por_empezar`: es hoy y todavía no empezó ningún turno (si no, saldría 0 % hasta la primera hora);
+     *  - `cerrado`: el local no abre ese día de la semana y ese día no hubo llegadas.
+     *
+     * Hoy se cuenta solo contra los turnos que ya empezaron. Un día pasado con llegadas cuenta como abierto
+     * aunque hoy el local ya no abra ese día de la semana (cerrar los lunes no debe borrar los lunes con ventas).
+     *
+     * @return Collection<int, array{fecha: string, ocupacion: ?float, motivo: ?string}>
+     */
+    public function occupancyByDay(CarbonImmutable $from, CarbonImmutable $to): Collection
+    {
+        $ahora = CarbonImmutable::now();
+        $hoy = $ahora->startOfDay();
+
+        $mesas = Mesa::where('activa', true)->count();
+        $inicios = Turno::where('activo', true)->pluck('hora_inicio')->map(fn ($hora) => (string) $hora);
+        $diasAbiertos = DiaAtencion::where('abierto', true)->pluck('dia_semana')->all();
+        $llegadas = $this->llegadasPorDia($from, $to);
+
+        return collect(CarbonPeriodImmutable::create($from->startOfDay(), '1 day', $to->startOfDay()))
+            ->map(function (CarbonImmutable $dia) use ($ahora, $hoy, $mesas, $inicios, $diasAbiertos, $llegadas) {
+                $fecha = $dia->toDateString();
+                $llegaron = $llegadas[$fecha] ?? 0;
+                $sinDato = fn (string $motivo) => ['fecha' => $fecha, 'ocupacion' => null, 'motivo' => $motivo];
+
+                if ($dia->gt($hoy)) {
+                    return $sinDato('futuro');
+                }
+
+                if (! in_array($dia->dayOfWeek, $diasAbiertos, true) && $llegaron === 0) {
+                    return $sinDato('cerrado');
+                }
+
+                $turnos = $dia->isSameDay($hoy)
+                    ? $inicios->filter(fn (string $inicio) => $inicio <= $ahora->format('H:i:s'))
+                    : $inicios;
+
+                if ($dia->isSameDay($hoy) && $turnos->isEmpty() && $llegaron === 0) {
+                    return $sinDato('por_empezar');
+                }
+
+                $lugares = $mesas * $turnos->count();
+
+                return [
+                    'fecha' => $fecha,
+                    'ocupacion' => $lugares === 0 ? 0.0 : round(min(1, $llegaron / $lugares), 4),
+                    'motivo' => null,
+                ];
+            })
+            ->values();
+    }
+
+    /**
+     * Cuántas reservas llegaron (`sentada` o `completada`) cada día del rango, solo en mesas y turnos
+     * activos (los mismos que cuentan para los lugares). Una sola consulta con `BETWEEN`, que usa el
+     * índice de `fecha_reserva`.
+     *
+     * @return array<string, int> fecha («2026-12-05») => llegadas
+     */
+    private function llegadasPorDia(CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        return Reserva::query()
+            ->join('mesas', 'mesas.id', '=', 'reservas.mesa_id')
+            ->join('turnos', 'turnos.id', '=', 'reservas.turno_id')
+            ->where('mesas.activa', true)
+            ->where('turnos.activo', true)
+            ->whereBetween('reservas.fecha_reserva', [$from->toDateString(), $to->toDateString()])
+            ->whereIn('reservas.estado_id', EstadoReserva::whereIn('codigo', ['sentada', 'completada'])->select('id'))
+            ->groupBy('reservas.fecha_reserva')
+            ->selectRaw('reservas.fecha_reserva AS dia, COUNT(*) AS llegaron')
+            ->toBase()
+            ->get()
+            ->mapWithKeys(fn ($fila) => [substr((string) $fila->dia, 0, 10) => (int) $fila->llegaron])
+            ->all();
     }
 }

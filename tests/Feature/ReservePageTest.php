@@ -126,19 +126,9 @@ it('links to the reserve page from the public layout too', function () {
 
 // ---------- Mapa 3D (T18) ----------
 
-/** ¿El punto (x, z) cae dentro del contorno? (Se cuenta cuántos lados cruza una línea hacia la derecha: impar = adentro.) */
 function puntoDentroDeLosa(array $losa, float $x, float $z): bool
 {
-    $adentro = false;
-    for ($i = 0, $j = count($losa) - 1; $i < count($losa); $j = $i++) {
-        [$xi, $zi] = $losa[$i];
-        [$xj, $zj] = $losa[$j];
-        if (($zi > $z) !== ($zj > $z) && $x < ($xj - $xi) * ($z - $zi) / ($zj - $zi) + $xi) {
-            $adentro = ! $adentro;
-        }
-    }
-
-    return $adentro;
+    return \App\Support\Losa::dentroDelContorno($losa, $x, $z);
 }
 
 it('offers the 3D map and the 2D plan on the reserve page', function () {
@@ -183,4 +173,14 @@ it('keeps every second floor table on the slab', function () {
     foreach ($mesas as [$x, $z]) {
         expect(puntoDentroDeLosa($losa, $x, $z))->toBeTrue();
     }
+});
+
+it('leaves the open hall out of the slab, so a table there is not on the second floor', function () {
+    $losa = config('salon.pisos.2.losa');
+
+    // La muesca de la losa (z entre 12.4 y 18, x lejos de los bordes) es el hueco sobre el salón principal.
+    expect(puntoDentroDeLosa($losa, 10, 15))->toBeFalse()
+        ->and(puntoDentroDeLosa($losa, 10, 6))->toBeTrue()
+        ->and(\App\Support\Losa::admite(24.5, 11))->toBeFalse() // dentro de la escalera
+        ->and(\App\Support\Losa::admite(12, 6))->toBeTrue();
 });

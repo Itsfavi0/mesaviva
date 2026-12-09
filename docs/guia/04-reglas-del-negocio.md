@@ -313,7 +313,7 @@ mapa3d?.update({ mesas: estado.mesas, piso: estado.piso, seleccionada: estado.se
 createMap3D(contenedor, { salon: cfg.salon, onSelect: elegirPorId, onError: ponerVista2D });
 ```
 
-**Three.js se descarga solo si hace falta.** `map3d.js` pesa unos 600 kB (150 kB comprimido) porque lleva Three.js. Se carga con `import('./map3d.js')` (importación dinámica): Vite lo separa en su propio archivo y quien usa el plano 2D nunca lo descarga.
+**Three.js se descarga solo si hace falta.** `map3d.js` pesa unos 600 kB (150 kB comprimido) porque lleva Three.js. Se carga con `import('./map3d.js')` (importación dinámica): Vite lo separa en su propio archivo. Solo se descarga si el navegador tiene WebGL 2 y la persona no eligió antes el plano 2D: como el 3D es la vista por defecto, quien tiene WebGL lo descarga en su primera visita.
 
 **Lo que dibuja**, todo con geometrías simples (cajas, cilindros) y sin modelos de Blender:
 
@@ -330,7 +330,9 @@ createMap3D(contenedor, { salon: cfg.salon, onSelect: elegirPorId, onError: pone
 - Los colores no están en el JS: se leen de las variables del tema (`--c-libre`, `--c-plano-pared`...) y se repintan al cambiar entre claro y oscuro.
 - Si el navegador pierde el contexto 3D (pasa en celulares con poca memoria) o no se puede descargar `map3d.js`, la página vuelve sola al plano 2D con un aviso.
 
-**Límites conocidos:** el 3D no se maneja con teclado (para eso está el botón «Plano 2D», que sí); el modelo de Blender del edificio todavía no existe, así que el salón es de geometrías simples (cuando exista, se cargaría con `GLTFLoader` en vez de `paredes()` y `muebles()`); no se probó en un celular real.
+**Cuidados del 3D** (revisión de los Hitos 6 y 7): `destroy()` cancela el cuadro de dibujo pendiente y cierra el contexto WebGL (`forceContextLoss`), porque el navegador admite pocos contextos a la vez y alternar 3D/2D muchas veces apagaba el mapa; el aviso de «contexto perdido» solo vale para el mapa que está abierto; la mesa elegida se dibuja verde con doble anillo (como la libre del plano 2D) y no del color de la marca, que se confundía con una ocupada; una mesa del **piso 2** solo se puede guardar sobre la losa y fuera de la escalera (`App\Support\Losa`, regla en `MesaRequest`); la sonda de WebGL pide `webgl2`, que es lo que necesita Three.js 0.187.
+
+**Límites conocidos:** el 3D no se maneja con teclado (para eso está el botón «Plano 2D», que sí; el lienzo y la ayuda lo dicen); una mesa `cuadrada` se dibuja redonda en el 2D y cuadrada en el 3D (pendiente); el modelo de Blender del edificio todavía no existe, así que el salón es de geometrías simples (cuando exista, se cargaría con `GLTFLoader` en vez de `paredes()` y `muebles()`); no se probó en un celular real.
 
 ## Pedidos por rondas: `OrderService` (T15)
 
@@ -470,12 +472,13 @@ Usa `precio_unitario`, el precio **copiado al pedir** (T15), no el precio actual
 | Reserva `confirmada`, `cancelada`, `no_presentado` o `completada` (ya pagada) | `ReservationNotPayable` |
 | Mesa sentada que no pidió nada | Se cobra S/ 0.00 (así la reserva se cierra y no queda «sentada» para siempre) |
 
-El monto **no viaja en el formulario** (`PayTicketRequest` solo pide `metodo_pago_id`): lo calcula el servidor, así nadie lo cambia desde el navegador. El controlador traduce las dos excepciones a una redirección al ticket con el mensaje en rojo.
+El monto que se cobra **no sale del formulario**: lo calcula el servidor, así nadie lo cambia desde el navegador. El formulario sí manda `total_visto`, la cifra que el administrador tenía en pantalla; `pay` la compara con el total real *después* de bloquear la reserva y, si ya no coincide (por ejemplo la cocina entregó una ronda más mientras tenía la cuenta abierta), lanza `TicketChanged` y no cobra: se vuelve al ticket con el total nuevo. El controlador traduce las tres excepciones a una redirección al ticket con el mensaje en rojo. Si la reserva ya está `completada`, el mensaje es «Esta cuenta ya se cobró» (el segundo administrador que cobra a la vez).
 
 **Para no cobrar dos veces** se usan las mismas dos defensas que en las reservas y los pedidos:
 
 1. Todo va en `DB::transaction` y empieza con `lockForUpdate()` sobre la fila de la reserva. `OrderService::place` bloquea la **misma** fila, así que si una ronda llega justo mientras se cobra, una de las dos espera a la otra: o la ronda entra antes (y entonces está sin entregar y no se puede cobrar) o llega después y la reserva ya está `completada` (y `place` la rechaza con 422).
-2. El cambio de estado es un `UPDATE ... WHERE estado_id = sentada`. Si otra pantalla ya cobró, no cambia ninguna fila y se lanza `ReservationNotPayable`; la transacción se deshace y no se crea un segundo pago. La prueba `does not charge twice even from an old copy of the reservation` lo comprueba.
+2. Lo que impide cobrar dos veces con una copia vieja es la **relectura de la reserva bajo el bloqueo**: si ya está `completada`, se rechaza con `ReservationNotPayable`. El `UPDATE ... WHERE estado_id = sentada` queda como defensa extra (con la fila bloqueada nadie puede cambiar el estado entre la relectura y el `UPDATE`, así que hoy no llega a fallar). La prueba `does not charge twice even from an old copy of the reservation` comprueba la relectura.
+3. La base de datos también lo exige: `pagos.reserva_id` tiene un índice único (`pagos_una_por_reserva_unique`), así ni un seeder ni una ruta futura pueden registrar dos pagos de una misma cuenta, y el reporte de ventas nunca cuenta dos veces los platos de una cuenta. Si algún día se divide la cuenta, esta regla se revisa.
 
 **Después de pagar**, la reserva sigue con `activa = 1`: la mesa se ve **ocupada** hasta que termine el turno (la gente puede quedarse a conversar) y en «Mesas de hoy» la tarjeta dice «Pagada» con el botón «Ver ticket». Una reserva `completada` ya no admite rondas (`ReservationClosed`) y no cuenta como «pendiente» para el administrador del local (T13).
 
@@ -504,7 +507,11 @@ Ejemplo con la prueba `computes occupancy between 0 and 1`: 2 mesas activas y 2 
 
 **Las gráficas (`resources/js/report-chart.js`).** El controlador arma los datos y la vista los pone en `data-reporte` (JSON); el JS solo dibuja. Importa solo las piezas de Chart.js que usa (`Chart.register(BarController, ...)`), no `chart.js/auto`. Los colores salen de las variables del tema (`--c-primary`, `--c-brass`, `--c-libre`...) con el mismo truco del mapa 3D (un elemento de muestra y `getComputedStyle`), y se redibuja al cambiar el tema. En pantallas angostas el ranking pone el puesto (1., 2., ...) en vez del nombre, que está en la lista de abajo. Cada gráfica tiene su tabla o lista con los mismos números, para quien usa lector de pantalla.
 
-Límites: la ocupación usa las mesas y turnos activos **de hoy** (si se desactiva una mesa, los días pasados se recalculan con una menos); no hay exportación a Excel o PDF (se puede imprimir la página); las horas son las de `America/Lima`.
+**Cómo se calcula la ocupación por día** (`SalesReport::occupancyByDay`, con 4 consultas para todo el rango): *hoy* se cuenta solo contra los turnos que ya empezaron (si no, marcaría 0 % hasta la primera hora y bajaría el promedio); un día **pasado con llegadas cuenta como abierto** aunque hoy el local ya no abra ese día de la semana (cerrar los lunes no borra los lunes con ventas); un día cerrado y sin llegadas, o futuro, o hoy antes del primer turno, no tiene dato (`null` con su `motivo`: la línea de la gráfica se corta en vez de caer a 0 %). Las llegadas se cuentan solo en mesas y turnos **activos**, los mismos que forman los lugares.
+
+Si las fechas del reporte no son válidas (al revés, más de 92 días, texto), la página **no redirige**: muestra los últimos 14 días, el motivo en un aviso y conserva lo escrito en los campos.
+
+Límites: la ocupación usa las mesas y turnos activos **de hoy** (si se desactiva una mesa, los días pasados se recalculan con una menos); las ventas se agrupan por la fecha del pago y la ocupación por la fecha de la reserva (un pago pasada la medianoche cae al día siguiente); no hay exportación a Excel o PDF (se puede imprimir la página); las horas son las de `America/Lima`.
 
 ## Reglas que ya están decididas (de la revisión de código)
 

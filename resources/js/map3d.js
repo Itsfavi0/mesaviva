@@ -35,7 +35,9 @@ const ESTILOS = {
     apartada: { color: 'apartada', fondo: 'apartada-bg', texto: 'apartada', borde: 'punteado' },
     ocupada: { color: 'ocupada', fondo: 'ocupada', texto: 'on-ocupada', borde: 'solido' },
     no_cabe: { color: 'nocabe', fondo: 'nocabe-bg', texto: 'nocabe', borde: 'ninguno' },
-    elegida: { color: 'primary', fondo: 'primary', texto: 'on-primary', borde: 'solido' },
+    // La mesa elegida sigue siendo una mesa libre (verde, como en el plano 2D) con un doble anillo; el halo del suelo es
+    // el color de la marca. Antes era del color de la marca y se confundía con una ocupada (claro) o apartada (oscuro).
+    elegida: { color: 'libre', fondo: 'libre-bg', texto: 'libre', borde: 'doble' },
 };
 
 /**
@@ -45,7 +47,35 @@ const ESTILOS = {
  * @param {{ salon: object, onSelect: (id: number) => void, onError?: () => void }} opciones
  * @returns {{ update(datos: { mesas: object[], piso: number, seleccionada: number|null }): void, centrar(): void, destroy(): void }}
  */
-export function createMap3D(container, { salon, onSelect, onError = () => {} }) {
+export function createMap3D(container, opciones) {
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.domElement.className = 'block h-full w-full touch-none rounded-md outline-none';
+    renderer.domElement.setAttribute('role', 'img');
+    container.append(renderer.domElement);
+
+    // Si algo falla a medias (WebGL a medio camino, un dato raro), se libera lo creado: si no, el lienzo se quedaría en
+    // la página y el siguiente intento pondría un segundo encima.
+    try {
+        return construirMapa(container, renderer, opciones);
+    } catch (error) {
+        liberarRenderer(renderer);
+        throw error;
+    }
+}
+
+/**
+ * Libera el renderizador y su contexto WebGL. `dispose()` solo suelta la memoria de Three.js: el navegador deja
+ * hasta ~16 contextos vivos a la vez, y si cada paso por el 3D dejara uno, el más viejo se perdería y apagaría el mapa.
+ */
+function liberarRenderer(renderer) {
+    renderer.dispose();
+    renderer.forceContextLoss();
+    renderer.domElement.remove();
+}
+
+function construirMapa(container, renderer, { salon, onSelect, onError = () => {} }) {
     const ancho = Number(salon.ancho);
     const fondo = Number(salon.fondo);
     const entrepiso = Number(salon.altura_entrepiso ?? 3.2);
@@ -55,13 +85,6 @@ export function createMap3D(container, { salon, onSelect, onError = () => {} }) 
     const reducirMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     // ---------- Escena, cámara y controles ----------
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.domElement.className = 'block h-full w-full touch-none rounded-md outline-none';
-    renderer.domElement.setAttribute('role', 'img');
-    container.append(renderer.domElement);
 
     const escena = new THREE.Scene();
     const camara = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
@@ -176,7 +199,7 @@ export function createMap3D(container, { salon, onSelect, onError = () => {} }) 
     /** El número de una mesa en un círculo con el distintivo de su estado. */
     function insigniaDe(numero, nombreEstilo) {
         const estilo = ESTILOS[nombreEstilo];
-        const colores = [colorDe(estilo.color), colorDe(estilo.fondo), colorDe(estilo.texto)];
+        const colores = [colorDe(estilo.color), colorDe(estilo.fondo), colorDe(estilo.texto), colorDe('primary')];
         const textura = letrero(`insignia:${numero}:${nombreEstilo}:${colores.join()}`, (c) => {
             const centro = 64;
             c.beginPath();
@@ -189,6 +212,13 @@ export function createMap3D(container, { salon, onSelect, onError = () => {} }) 
                 c.lineWidth = 10;
                 c.strokeStyle = colores[0];
                 c.setLineDash(estilo.borde === 'punteado' ? [14, 10] : []);
+                c.stroke();
+            }
+            if (estilo.borde === 'doble') {
+                c.beginPath();
+                c.arc(centro, centro, 61, 0, Math.PI * 2);
+                c.lineWidth = 5;
+                c.strokeStyle = colores[3];
                 c.stroke();
             }
             c.fillStyle = colores[2];
@@ -504,7 +534,7 @@ export function createMap3D(container, { salon, onSelect, onError = () => {} }) 
         }
         pisos[1].paredBaja.visible = !arriba;
         paredAlta.visible = arriba;
-        renderer.domElement.setAttribute('aria-label', `Mapa 3D del piso ${datos.piso}: ${salon.pisos[datos.piso]?.nombre ?? ''}`);
+        renderer.domElement.setAttribute('aria-label', `Mapa 3D del piso ${datos.piso}: ${salon.pisos[datos.piso]?.nombre ?? ''}. Para elegir una mesa con el teclado o un lector de pantalla, usa el botón «Plano 2D».`);
     }
 
     // ---------- Movimientos de cámara ----------
@@ -558,16 +588,21 @@ export function createMap3D(container, { salon, onSelect, onError = () => {} }) 
     // ---------- Dibujo bajo pedido ----------
 
     // Solo se dibuja cuando algo cambia (un giro, una animación, datos nuevos): así el celular no gasta batería.
-    let cuadroPedido = false;
+    // Se guarda el id del cuadro pedido para poder cancelarlo en destroy(): sin eso, un giro con inercia o una animación en
+    // curso seguían dibujando (y volvían a subir a la GPU lo recién liberado) después de pasar al plano 2D.
+    let cuadroPedido = null;
+    let destruido = false;
     function pedirCuadro() {
-        if (!cuadroPedido) {
-            cuadroPedido = true;
-            requestAnimationFrame(cuadro);
+        if (!destruido && cuadroPedido === null) {
+            cuadroPedido = requestAnimationFrame(cuadro);
         }
     }
 
     function cuadro(ahora) {
-        cuadroPedido = false;
+        cuadroPedido = null;
+        if (destruido) {
+            return;
+        }
         let seguir = false;
 
         if (animacion) {
@@ -607,6 +642,10 @@ export function createMap3D(container, { salon, onSelect, onError = () => {} }) 
     }
 
     controles.addEventListener('change', pedirCuadro);
+    // Si la persona toca o arrastra mientras la cámara viaja a una mesa, manda ella.
+    controles.addEventListener('start', () => {
+        animacion = null;
+    });
 
     function ajustarTamano() {
         const { clientWidth: w, clientHeight: h } = container;
@@ -631,6 +670,9 @@ export function createMap3D(container, { salon, onSelect, onError = () => {} }) 
         const caja = renderer.domElement.getBoundingClientRect();
         puntero.set(((evento.clientX - caja.left) / caja.width) * 2 - 1, -((evento.clientY - caja.top) / caja.height) * 2 + 1);
         rayo.setFromCamera(puntero, camara);
+        // Las mallas nuevas (cada consulta de 10 s) calculan su matriz al dibujarse: se actualizan aquí por si el toque
+        // llega en el mismo cuadro, antes del dibujo.
+        escena.updateMatrixWorld();
         const golpe = rayo.intersectObjects(tocables, false)[0];
         return golpe ? datos.mesas.find((mesa) => mesa.id === golpe.object.userData.mesaId) ?? null : null;
     }
@@ -663,6 +705,9 @@ export function createMap3D(container, { salon, onSelect, onError = () => {} }) 
         pendienteSobre = true;
         requestAnimationFrame(() => {
             pendienteSobre = false;
+            if (destruido) {
+                return;
+            }
             const mesa = mesaBajo(evento);
             renderer.domElement.style.cursor = mesa ? (mesa.estado === 'libre' ? 'pointer' : 'not-allowed') : 'grab';
         });
@@ -743,6 +788,13 @@ export function createMap3D(container, { salon, onSelect, onError = () => {} }) 
         centrar,
 
         destroy() {
+            destruido = true;
+            if (cuadroPedido !== null) {
+                cancelAnimationFrame(cuadroPedido);
+                cuadroPedido = null;
+            }
+            // Primero se quita el aviso de contexto perdido: forceContextLoss() lo dispara, y no debe contar como un fallo.
+            renderer.domElement.removeEventListener('webglcontextlost', alPerderContexto);
             observador.disconnect();
             observadorTema.disconnect();
             consultaOscuro.removeEventListener('change', aplicarTema);
@@ -756,8 +808,7 @@ export function createMap3D(container, { salon, onSelect, onError = () => {} }) 
             for (const m of materiales.values()) m.dispose();
             for (const t of texturas.values()) t.dispose();
             escena.traverse((objeto) => objeto.geometry?.type === 'ExtrudeGeometry' && objeto.geometry.dispose());
-            renderer.dispose();
-            renderer.domElement.remove();
+            liberarRenderer(renderer);
             muestra.remove();
         },
     };

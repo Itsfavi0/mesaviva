@@ -54,6 +54,8 @@ function iniciar(raiz) {
                 datasets: [{ label: 'Vendido', data: datos.ventas.valores, backgroundColor: c.primary, borderRadius: 4, maxBarThickness: 48 }],
             },
             options: opciones(c, {
+                // `entero`: con pocas ventas (o ninguna) Chart.js parte el eje en décimas y «S/ 0» saldría repetido.
+                entero: true,
                 eje: (valor) => solesRedondos.format(valor),
                 tooltip: (valor) => soles.format(valor),
             }),

@@ -32,7 +32,7 @@
         <div class="flex flex-wrap items-baseline justify-between gap-3">
             <h2 class="titulo text-3xl text-fg">Reporte de ventas</h2>
             <p class="text-sm text-muted">
-                Del {{ $desde->translatedFormat('j \d\e F') }} al {{ $hasta->translatedFormat('j \d\e F \d\e Y') }}
+                Del {{ $desde->translatedFormat('j \d\e F \d\e Y') }} al {{ $hasta->translatedFormat('j \d\e F \d\e Y') }}
             </p>
         </div>
     </x-slot>
@@ -46,16 +46,21 @@
                 <div class="flex flex-wrap items-end gap-4">
                     <div>
                         <x-input-label for="desde" value="Desde" />
-                        <x-text-input id="desde" name="desde" type="date" class="mt-1 block" :value="$desde->toDateString()" required />
+                        <x-text-input id="desde" name="desde" type="date" class="mt-1 block" :value="$valorDesde" required />
                     </div>
                     <div>
                         <x-input-label for="hasta" value="Hasta" />
-                        <x-text-input id="hasta" name="hasta" type="date" class="mt-1 block" :value="$hasta->toDateString()" required />
+                        <x-text-input id="hasta" name="hasta" type="date" class="mt-1 block" :value="$valorHasta" required />
                     </div>
                     <button type="submit" class="btn btn-primary">Ver reporte</button>
                 </div>
-                <x-input-error :messages="$errors->get('desde')" />
-                <x-input-error :messages="$errors->get('hasta')" />
+                @if ($errores->any())
+                    <div role="alert" class="space-y-1">
+                        <x-input-error :messages="$errores->get('desde')" />
+                        <x-input-error :messages="$errores->get('hasta')" />
+                        <p class="text-xs text-muted">Mientras tanto se muestran los últimos 14 días.</p>
+                    </div>
+                @endif
 
                 <div class="flex flex-wrap gap-2" aria-label="Rangos rápidos">
                     @foreach ($atajos as $texto => [$inicio, $fin])
@@ -76,7 +81,7 @@
                     <dd class="titulo text-4xl text-fg mt-1">{{ $soles($total) }}</dd>
                     <dd class="text-xs text-muted mt-1">
                         @if ($mejorDia)
-                            Mejor día: {{ \Carbon\CarbonImmutable::parse($mejorDia['fecha'])->translatedFormat('l j') }} ({{ $soles($mejorDia['total']) }})
+                            Mejor día: {{ \Carbon\CarbonImmutable::parse($mejorDia['fecha'])->translatedFormat('l j \d\e F') }} ({{ $soles($mejorDia['total']) }})
                         @else
                             Sin cobros en estas fechas
                         @endif
@@ -159,7 +164,7 @@
                                 @foreach ($ocupacion as $dia)
                                     <tr>
                                         <td class="py-1 text-fg">{{ \Carbon\CarbonImmutable::parse($dia['fecha'])->translatedFormat('l j \d\e F') }}</td>
-                                        <td class="py-1 text-right text-fg tabular-nums">{{ $dia['ocupacion'] === null ? (\Carbon\CarbonImmutable::parse($dia['fecha'])->isFuture() ? 'Todavía no' : 'Cerrado') : $porcentaje($dia['ocupacion']) }}</td>
+                                        <td class="py-1 text-right text-fg tabular-nums">{{ $dia['ocupacion'] === null ? ($dia['motivo'] === 'cerrado' ? 'Cerrado' : 'Todavía no') : $porcentaje($dia['ocupacion']) }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>

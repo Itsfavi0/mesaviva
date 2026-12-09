@@ -94,6 +94,7 @@
                 <form method="POST" action="{{ route('tickets.pay', $reserva) }}" class="print:hidden tarjeta p-6 space-y-4"
                       x-data="{ enviando: false }" x-on:submit="enviando = true">
                     @csrf
+                    <input type="hidden" name="total_visto" value="{{ $total }}">
                     <h3 class="titulo text-2xl text-fg">Cobrar S/ {{ number_format((float) $total, 2) }}</h3>
 
                     @if ($sinEntregar)
@@ -115,7 +116,7 @@
                     </fieldset>
 
                     <p class="text-sm text-muted">Al cobrar, la reserva queda pagada y la mesa ya no recibe más rondas.</p>
-                    <x-primary-button x-bind:disabled="enviando">Cobrar</x-primary-button>
+                    <x-primary-button x-bind:disabled="enviando" :disabled="$sinEntregar">Cobrar</x-primary-button>
                 </form>
             @elseif (! $pago)
                 <p class="print:hidden text-sm text-muted">Esta reserva está {{ mb_strtolower($reserva->estado->etiqueta) }}: solo se cobra una mesa sentada.</p>

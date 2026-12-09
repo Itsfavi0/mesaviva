@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Support\Losa;
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -39,6 +41,25 @@ class MesaRequest extends FormRequest
             'pos_z' => ['required', 'numeric', 'decimal:0,2', 'between:0,'.config('salon.fondo')],
             'forma' => ['required', Rule::in(['redonda', 'cuadrada', 'rectangular'])],
             'activa' => ['boolean'],
+        ];
+    }
+
+    /**
+     * Una mesa del piso 2 debe quedar sobre la losa y fuera de la escalera (si no, el mapa 3D la dibuja flotando).
+     * Solo se mira el centro de la mesa, como con los límites del salón.
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validador) {
+                if ($validador->errors()->hasAny(['piso', 'pos_x', 'pos_z'])) {
+                    return;
+                }
+
+                if ((int) $this->input('piso') === 2 && ! Losa::admite((float) $this->input('pos_x'), (float) $this->input('pos_z'))) {
+                    $validador->errors()->add('pos_z', 'En el piso 2 la mesa debe quedar sobre la losa del mezzanine, no sobre el hueco del salón ni sobre la escalera.');
+                }
+            },
         ];
     }
 }

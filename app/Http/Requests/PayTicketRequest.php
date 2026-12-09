@@ -5,8 +5,9 @@ namespace App\Http\Requests;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * Cobrar una cuenta: solo se elige el método (efectivo, tarjeta o billetera). El monto no viaja en el
- * formulario: lo calcula TicketService con los pedidos, así nadie puede cambiarlo desde el navegador.
+ * Cobrar una cuenta: se elige el método (efectivo, tarjeta o billetera) y viaja el total que se veía. El monto
+ * que se cobra no sale del formulario: lo calcula TicketService con los pedidos; el total visto solo confirma
+ * que la cuenta no cambió.
  */
 class PayTicketRequest extends FormRequest
 {
@@ -20,12 +21,14 @@ class PayTicketRequest extends FormRequest
     {
         return [
             'metodo_pago_id' => ['required', 'integer', 'exists:metodos_pago,id'],
+            // El total que se veía en pantalla («117.00»): sirve para no cobrar otra cifra si la cuenta cambió.
+            'total_visto' => ['required', 'string', 'regex:/^\d{1,8}\.\d{2}$/'],
         ];
     }
 
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return ['metodo_pago_id' => 'método de pago'];
+        return ['metodo_pago_id' => 'método de pago', 'total_visto' => 'total'];
     }
 }

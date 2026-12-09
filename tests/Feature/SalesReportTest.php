@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\DiaAtencion;
 use App\Models\ItemPedido;
 use App\Models\Mesa;
 use App\Models\Pago;
@@ -10,6 +11,7 @@ use App\Models\Turno;
 use App\Models\User;
 use App\Services\SalesReport;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
     $this->seed();
@@ -168,15 +170,26 @@ it('starts with the last 14 days when no dates are given', function () {
         ->assertSee('value="2026-12-09"', false);
 });
 
-it('rejects a range that is reversed or too long', function (array $consulta) {
-    $this->actingAs($this->administrador)->from('/reportes')->get('/reportes?'.http_build_query($consulta))
-        ->assertRedirect('/reportes')
-        ->assertSessionHasErrors();
+it('explains a range that is reversed or too long on the same page, keeping what was typed', function (array $consulta) {
+    $this->actingAs($this->administrador)->get('/reportes?'.http_build_query($consulta))
+        ->assertOk()
+        ->assertSee('value="'.$consulta['desde'].'"', false)
+        ->assertSee('role="alert"', false);
 })->with([
     'al revés' => [['desde' => '2026-12-07', 'hasta' => '2026-12-01']],
     'más de 92 días' => [['desde' => '2026-01-01', 'hasta' => '2026-12-01']],
     'no es fecha' => [['desde' => 'ayer', 'hasta' => '2026-12-01']],
 ]);
+
+it('does not break with array parameters or a single date', function (string $consulta) {
+    $this->actingAs($this->administrador)->get('/reportes?'.$consulta)->assertOk();
+})->with(['arreglo' => 'desde[]=x&hasta[0][]=y', 'solo desde' => 'desde=2026-12-01', 'solo hasta' => 'hasta=2026-12-01']);
+
+it('accepts exactly 92 days', function () {
+    $this->actingAs($this->administrador)->get('/reportes?desde=2026-09-01&hasta=2026-12-01')
+        ->assertOk()
+        ->assertDontSee('role="alert"', false);
+});
 
 it('does not let the staff or a client see the report', function (string $quien) {
     $usuario = User::factory()->{$quien}()->create();
@@ -186,4 +199,102 @@ it('does not let the staff or a client see the report', function (string $quien)
 
 it('sends a guest to the login page', function () {
     $this->get('/reportes')->assertRedirect('/login');
+});
+
+// ---------- Revisión de los Hitos 6 y 7: la ocupación por día ----------
+
+beforeEach(function () {
+    // Un local de 2 mesas y 2 turnos (almuerzo 12:00 y cena 19:00): 4 lugares en un día completo.
+    $this->localPequeno = function () {
+        Mesa::query()->update(['activa' => false]);
+        Turno::query()->update(['activo' => false]);
+        $this->mesas = Mesa::factory()->count(2)->create();
+        $this->almuerzo = Turno::factory()->create(['hora_inicio' => '12:00:00', 'hora_fin' => '13:30:00']);
+        $this->cena = Turno::factory()->create(['hora_inicio' => '19:00:00', 'hora_fin' => '20:30:00']);
+    };
+
+    $this->llegada = fn (string $dia, $mesa, $turno, string $estado = 'sentada') => Reserva::factory()->{$estado}()->create([
+        'mesa_id' => $mesa->id, 'turno_id' => $turno->id, 'fecha_reserva' => $dia,
+    ]);
+});
+
+it('counts today only against the shifts that already started', function () {
+    ($this->localPequeno)();
+    $this->travelTo(CarbonImmutable::parse('2026-12-09 15:00')); // miércoles, ya empezó el almuerzo
+    ($this->llegada)('2026-12-09', $this->mesas[0], $this->almuerzo);
+
+    $hoy = $this->reporte->occupancyByDay(CarbonImmutable::parse('2026-12-09'), CarbonImmutable::parse('2026-12-09'))->first();
+
+    // 1 llegada entre 2 mesas × 1 turno que ya empezó (no entre 4 lugares del día completo).
+    expect($hoy['ocupacion'])->toBe(0.5)->and($hoy['motivo'])->toBeNull();
+});
+
+it('gives no occupancy for today before the first shift starts', function () {
+    ($this->localPequeno)();
+    $this->travelTo(CarbonImmutable::parse('2026-12-09 11:00'));
+
+    $hoy = $this->reporte->occupancyByDay(CarbonImmutable::parse('2026-12-09'), CarbonImmutable::parse('2026-12-09'))->first();
+
+    expect($hoy['ocupacion'])->toBeNull()->and($hoy['motivo'])->toBe('por_empezar');
+});
+
+it('gives no occupancy for future days and for days the place is closed', function () {
+    ($this->localPequeno)();
+    $this->travelTo(CarbonImmutable::parse('2026-12-09 15:00'));
+    DiaAtencion::where('dia_semana', 1)->update(['abierto' => false]); // lunes cerrado
+
+    $dias = $this->reporte->occupancyByDay(CarbonImmutable::parse('2026-12-07'), CarbonImmutable::parse('2026-12-10'))->keyBy('fecha');
+
+    expect($dias['2026-12-07']['motivo'])->toBe('cerrado')      // lunes, cerrado y sin llegadas
+        ->and($dias['2026-12-08']['ocupacion'])->toBe(0.0)      // martes abierto y vacío: 0 %, no «cerrado»
+        ->and($dias['2026-12-10']['motivo'])->toBe('futuro');
+});
+
+it('keeps a past day that had guests as open even if the place closes that weekday later', function () {
+    ($this->localPequeno)();
+    $this->travelTo(CarbonImmutable::parse('2026-12-09 15:00'));
+    ($this->llegada)('2026-12-07', $this->mesas[0], $this->cena, 'completada'); // un lunes con ventas
+    DiaAtencion::where('dia_semana', 1)->update(['abierto' => false]);          // desde ahora cierra los lunes
+
+    $lunes = $this->reporte->occupancyByDay(CarbonImmutable::parse('2026-12-07'), CarbonImmutable::parse('2026-12-07'))->first();
+
+    expect($lunes['ocupacion'])->toBe(0.25)->and($lunes['motivo'])->toBeNull();
+});
+
+it('ignores guests of tables and shifts that are no longer active', function () {
+    ($this->localPequeno)();
+    $this->travelTo(CarbonImmutable::parse('2026-12-09 15:00'));
+    ($this->llegada)('2026-12-08', $this->mesas[0], $this->almuerzo);
+    ($this->llegada)('2026-12-08', $this->mesas[1], $this->cena);
+
+    $this->cena->update(['activo' => false]); // sin la cena quedan 2 lugares: 2 mesas × almuerzo
+
+    $dia = $this->reporte->occupancyByDay(CarbonImmutable::parse('2026-12-08'), CarbonImmutable::parse('2026-12-08'))->first();
+
+    expect($dia['ocupacion'])->toBe(0.5); // solo la llegada del almuerzo, no 2 de 2
+});
+
+it('computes the occupancy of a whole range with a handful of queries', function () {
+    ($this->localPequeno)();
+    $this->travelTo(CarbonImmutable::parse('2026-12-09 15:00'));
+
+    DB::enableQueryLog();
+    $dias = $this->reporte->occupancyByDay(CarbonImmutable::parse('2026-09-10'), CarbonImmutable::parse('2026-12-09'));
+    $consultas = count(DB::getQueryLog());
+    DB::disableQueryLog();
+
+    expect($dias)->toHaveCount(91)->and($consultas)->toBeLessThanOrEqual(5);
+});
+
+it('shows why a day has no occupancy and the year and month of the dates', function () {
+    ($this->localPequeno)();
+    $this->travelTo(CarbonImmutable::parse('2027-01-05 15:00'));
+    ($this->pago)('2026-12-25 21:00', 120);
+
+    $this->actingAs($this->administrador)->get('/reportes?desde=2026-12-20&hasta=2027-01-08')
+        ->assertOk()
+        ->assertSee('20 de diciembre de 2026')
+        ->assertSee('8 de enero de 2027')
+        ->assertSee('viernes 25 de diciembre')
+        ->assertSee('Todavía no');
 });

@@ -109,16 +109,41 @@ it('keeps every table inside the hall measured in config/salon.php', function ()
     $ancho = config('salon.ancho');
     $fondo = config('salon.fondo');
 
-    $this->post(route('admin.local.mesas.store'), ($this->datosMesa)(['pos_x' => (string) $ancho, 'pos_z' => (string) $fondo]))->assertSessionDoesntHaveErrors();
-    $this->post(route('admin.local.mesas.store'), ($this->datosMesa)(['numero' => 901, 'pos_x' => (string) ($ancho + 0.01)]))->assertSessionHasErrors('pos_x');
-    $this->post(route('admin.local.mesas.store'), ($this->datosMesa)(['numero' => 902, 'pos_z' => (string) ($fondo + 0.01)]))->assertSessionHasErrors('pos_z');
+    $this->post(route('admin.local.mesas.store'), ($this->datosMesa)(['piso' => 1, 'pos_x' => (string) $ancho, 'pos_z' => (string) $fondo]))->assertSessionDoesntHaveErrors();
+    $this->post(route('admin.local.mesas.store'), ($this->datosMesa)(['numero' => 901, 'piso' => 1, 'pos_x' => (string) ($ancho + 0.01)]))->assertSessionHasErrors('pos_x');
+    $this->post(route('admin.local.mesas.store'), ($this->datosMesa)(['numero' => 902, 'piso' => 1, 'pos_z' => (string) ($fondo + 0.01)]))->assertSessionHasErrors('pos_z');
 
     // El formulario le pone al navegador el mismo tope.
     $this->get(route('admin.local.mesas.create'))->assertSee('max="'.$ancho.'"', false)->assertSee('max="'.$fondo.'"', false);
 
     // Si el administrador agranda el salón en la configuración, el límite se mueve con él.
     config(['salon.ancho' => 40]);
-    $this->post(route('admin.local.mesas.store'), ($this->datosMesa)(['numero' => 903, 'pos_x' => '39']))->assertSessionDoesntHaveErrors();
+    $this->post(route('admin.local.mesas.store'), ($this->datosMesa)(['numero' => 903, 'piso' => 1, 'pos_x' => '39']))->assertSessionDoesntHaveErrors();
+});
+
+it('keeps a second floor table on the slab, not over the open hall or the staircase', function () {
+    $this->actingAs($this->admin);
+
+    // Sobre la losa: se acepta. Sobre el hueco abierto del salón principal (z mayor que 12.4 y x lejos de los bordes):
+    // en el 3D quedaría flotando en el aire. Dentro de la escalera (x 24 a 25.8, z 10.5 a 16.5): tampoco.
+    $this->post(route('admin.local.mesas.store'), ($this->datosMesa)(['numero' => 910, 'pos_x' => '12', 'pos_z' => '6']))->assertSessionDoesntHaveErrors();
+    $this->post(route('admin.local.mesas.store'), ($this->datosMesa)(['numero' => 911, 'pos_x' => '10', 'pos_z' => '15']))->assertSessionHasErrors('pos_z');
+    $this->post(route('admin.local.mesas.store'), ($this->datosMesa)(['numero' => 912, 'pos_x' => '24.5', 'pos_z' => '11']))->assertSessionHasErrors('pos_z');
+
+    // La misma posición en el piso 1 es el salón principal: se acepta.
+    $this->post(route('admin.local.mesas.store'), ($this->datosMesa)(['numero' => 913, 'piso' => 1, 'pos_x' => '10', 'pos_z' => '15']))->assertSessionDoesntHaveErrors();
+
+    // Al editar, la misma regla.
+    $this->put(route('admin.local.mesas.update', $this->mesa), ($this->datosMesa)(['numero' => $this->mesa->numero, 'pos_x' => '10', 'pos_z' => '15']))->assertSessionHasErrors('pos_z');
+});
+
+it('accepts every second floor table of the real plan on the slab', function () {
+    $this->actingAs($this->admin);
+
+    // Las mesas del piso 2 del plano de R4.
+    foreach ([[3.0, 2.5], [7.5, 2.5], [12.0, 2.5], [22.0, 4.6], [3.0, 6.6], [7.5, 6.6], [12.0, 6.6], [15.8, 4.6]] as $i => [$x, $z]) {
+        $this->post(route('admin.local.mesas.store'), ($this->datosMesa)(['numero' => 920 + $i, 'pos_x' => (string) $x, 'pos_z' => (string) $z]))->assertSessionDoesntHaveErrors();
+    }
 });
 
 it('edits a table, moves it and changes its capacity', function () {
