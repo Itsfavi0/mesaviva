@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\CategoriaController;
 use App\Http\Controllers\Admin\DiaAtencionController;
 use App\Http\Controllers\Admin\MesaController;
 use App\Http\Controllers\Admin\PlatoController;
+use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\TurnoController;
 use App\Http\Controllers\AvailabilityController;
 use App\Http\Controllers\DashboardController;
@@ -79,5 +80,10 @@ Route::middleware(['auth', 'role:administrador'])->group(function () {
     Route::get('/reservas/{reserva}/ticket', [TicketController::class, 'show'])->name('tickets.show');
     Route::post('/reservas/{reserva}/pago', [TicketController::class, 'pay'])->name('tickets.pay');
 });
+
+// Reporte de ventas (T20): ventas por día, platos más vendidos y ocupación. Solo el administrador.
+Route::get('/reportes', [ReportController::class, 'index'])
+    ->middleware(['auth', 'role:administrador'])
+    ->name('reportes.index');
 
 require __DIR__.'/auth.php';

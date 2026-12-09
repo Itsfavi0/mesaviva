@@ -264,9 +264,9 @@ public function advance(Pedido $pedido): Pedido; // recibido → preparando → 
 
 **Produce:** `daily(CarbonImmutable $from, CarbonImmutable $to): Collection` con `{fecha, total}`; `topItems(int $limit): Collection` con `{nombre, cantidad}`; `occupancy(CarbonImmutable $date): float` entre 0 y 1 (reservas `sentada` o `completada` entre mesas activas por turnos).
 
-- [ ] Pruebas `tests/Feature/SalesReportTest.php`: `it('groups payments by day')`; `it('ranks dishes by quantity')`; `it('computes occupancy between 0 and 1')`.
-- [ ] Verificar que falla, implementar, verificar que pasa.
-- [ ] Commit: `feat: reporte de ventas`.
+- [x] Pruebas `tests/Feature/SalesReportTest.php`: `it('groups payments by day')`; `it('ranks dishes by quantity')`; `it('computes occupancy between 0 and 1')`.
+- [x] Verificar que falla, implementar, verificar que pasa.
+- [x] Commit: `feat: reporte de ventas`.
 
 ## Hito 8: demostración y entrega (día 14)
 
