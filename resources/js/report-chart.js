@@ -120,7 +120,9 @@ function opciones(c, { horizontal = false, entero = false, maximo, eje, tooltip 
         max: maximo,
         grid: { color: c.line },
         border: { display: false },
-        ticks: { color: c.muted, precision: entero ? 0 : undefined, callback: eje ? (valor) => eje(valor) : undefined },
+        // Ojo: `callback: undefined` no deja el formato por defecto (Chart.js pondría la posición), por eso
+        // la clave solo se agrega cuando hay una función.
+        ticks: { color: c.muted, ...(entero ? { precision: 0 } : {}), ...(eje ? { callback: (valor) => eje(valor) } : {}) },
     };
     const ejeCategorias = {
         grid: { display: false },
@@ -131,9 +133,9 @@ function opciones(c, { horizontal = false, entero = false, maximo, eje, tooltip 
             maxRotation: 0,
             // En pantallas angostas los nombres de los platos no caben: se pone su puesto (1, 2...),
             // que es el mismo número de la lista de abajo.
-            callback: horizontal
-                ? function (valor, indice) { return this.chart.width < 480 ? `${indice + 1}.` : this.getLabelForValue(valor); }
-                : undefined,
+            ...(horizontal
+                ? { callback(valor, indice) { return this.chart.width < 480 ? `${indice + 1}.` : this.getLabelForValue(valor); } }
+                : {}),
         },
     };
 
