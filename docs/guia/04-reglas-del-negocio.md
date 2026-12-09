@@ -483,6 +483,29 @@ El monto **no viaja en el formulario** (`PayTicketRequest` solo pide `metodo_pag
 
 Límites: no hay propina, descuento, división de la cuenta ni anulación de un pago; los precios incluyen impuestos y el ticket no los desglosa.
 
+## Reporte de ventas (T20)
+
+**Qué es.** La página `GET /reportes` (solo el administrador, enlace «Reportes» en el menú) muestra, entre dos fechas: lo vendido, las cuentas cobradas, el ticket promedio, la ocupación media y tres gráficas de Chart.js (ventas por día, platos más vendidos y ocupación por día). Sin fechas abre los últimos 14 días, hoy incluido; hay atajos de 7, 14 y 30 días y «Este mes». El rango puede tener hasta 92 días y «hasta» no puede ser antes que «desde» (si no, vuelve con el error).
+
+**De dónde salen los números (`App\Services\SalesReport`).** No hay tablas de reportes: se calcula al abrir la página.
+
+| Método | Qué devuelve | Cómo |
+|---|---|---|
+| `daily($desde, $hasta)` | `[{fecha: '2026-12-03', total: '150.00'}, ...]`, un elemento por día | Suma `pagos.monto` agrupado por `DATE(fecha_pago)`. Un día sin cobros sale con `'0.00'` para que la gráfica no se salte días. |
+| `topItems($limite, $desde = null, $hasta = null)` | `[{nombre: 'Lomo saltado', cantidad: 5}, ...]` | Suma `items_pedido.cantidad` por plato, **solo de cuentas pagadas** (se une con `pagos`) y, con fechas, pagadas entre esos días. Empate: por nombre. Un plato borrado sigue saliendo con su nombre. |
+| `occupancy($dia)` | Un número entre 0 y 1 | Reservas de ese día `sentada` o `completada` ÷ (mesas activas × turnos activos). Sin mesas o sin turnos da 0. |
+| `accounts($desde, $hasta)` | Cuántos pagos hubo | Cuenta filas de `pagos`, incluidas las de S/ 0.00. |
+
+Ejemplo con la prueba `computes occupancy between 0 and 1`: 2 mesas activas y 2 turnos dan 4 lugares; llegaron 2 reservas (una sentada y una completada) y las confirmadas, canceladas o de otro día no cuentan, así que la ocupación es 2 ÷ 4 = `0.5`.
+
+**Por qué las ventas salen de `pagos` y no de sumar los pedidos.** El pago guarda el monto que se cobró en T19 (el total congelado en ese momento). Una mesa sentada que todavía no paga no es una venta; por la misma razón el ranking de platos solo cuenta cuentas pagadas, así las dos gráficas hablan de lo mismo.
+
+**Ocupación en la página.** `ReportController` llama a `occupancy` día por día, pero solo para los días que el local abre (`DiaAtencion::estaAbierto`) y que ya llegaron: un día cerrado o futuro va como `null` (la línea se corta y no baja el promedio a 0 %).
+
+**Las gráficas (`resources/js/report-chart.js`).** El controlador arma los datos y la vista los pone en `data-reporte` (JSON); el JS solo dibuja. Importa solo las piezas de Chart.js que usa (`Chart.register(BarController, ...)`), no `chart.js/auto`. Los colores salen de las variables del tema (`--c-primary`, `--c-brass`, `--c-libre`...) con el mismo truco del mapa 3D (un elemento de muestra y `getComputedStyle`), y se redibuja al cambiar el tema. En pantallas angostas el ranking pone el puesto (1., 2., ...) en vez del nombre, que está en la lista de abajo. Cada gráfica tiene su tabla o lista con los mismos números, para quien usa lector de pantalla.
+
+Límites: la ocupación usa las mesas y turnos activos **de hoy** (si se desactiva una mesa, los días pasados se recalculan con una menos); no hay exportación a Excel o PDF (se puede imprimir la página); las horas son las de `America/Lima`.
+
 ## Reglas que ya están decididas (de la revisión de código)
 
 - Borrar una cuenta que tiene reservas no se permite: se muestra un aviso (las reservas son historial de pagos y reportes).

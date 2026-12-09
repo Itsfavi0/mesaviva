@@ -105,3 +105,18 @@ La clave de **todas** es `mesaviva-demo`.
 
 **Seguridad:** todas las cuentas comparten una clave conocida, así que el seeder **se niega a correr en producción** (`app()->isProduction()`), y `db:seed` además pregunta «¿seguro?» en ese entorno. No está en `DatabaseSeeder` a propósito: las pruebas usan ese seeder y no deben encontrar usuarios que no crearon ellas. La tarea T21 (datos de la demostración final) lo incluirá en su propio seeder.
 
+## Ventas de demostración (para el reporte)
+
+El reporte de ventas (`/reportes`, T20) solo muestra cuentas **cobradas**. Para verlo con datos sin cobrar mesa por mesa:
+
+```
+php artisan db:seed --class=VentasDemoSeeder
+```
+
+- Crea cuentas cobradas en los **últimos 10 días que el local abrió** (sin contar hoy): cada una es una reserva `completada`, con una o dos rondas `entregado` (el precio se copia como en `OrderService`) y su pago por el total exacto (`TicketService::total`). Los viernes y sábados se llenan más.
+- Usa las mesas, turnos y platos que **ya existen**: si no hay mesas activas o platos disponibles, avisa y no hace nada.
+- Las reservas son de 12 clientes `comensal01@` … `comensal12@mesaviva.test` (clave `mesaviva-demo`), porque un cliente solo puede tener una reserva por fecha y turno.
+- Se puede repetir: borra lo que creó antes (reservas con la nota `DEMO-VENTAS`, con sus pedidos y pagos) y lo arma otra vez con las fechas de hoy. No toca nada más. Con las mismas mesas, turnos y platos los números salen iguales (el azar tiene semilla fija).
+- Como el otro, se niega a correr en producción y no está en `DatabaseSeeder`. Pruebas: `tests/Feature/Database/VentasDemoSeederTest.php`.
+
+

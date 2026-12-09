@@ -17,6 +17,7 @@
     if ($usuario?->esAdministrador()) {
         $enlaces[] = ['Menú', 'admin.menu.index', 'admin.menu.*'];
         $enlaces[] = ['Local', 'admin.local.mesas.index', 'admin.local.*'];
+        $enlaces[] = ['Reportes', 'reportes.index', 'reportes.index'];
     }
 @endphp
 

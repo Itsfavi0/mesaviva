@@ -6,7 +6,7 @@ export default defineConfig({
     build: { chunkSizeWarningLimit: 700 },
     plugins: [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/reserve-map-2d.js', 'resources/js/kitchen.js'],
+            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/reserve-map-2d.js', 'resources/js/kitchen.js', 'resources/js/report-chart.js'],
             refresh: true,
         }),
     ],
