@@ -87,6 +87,9 @@ export function createMap3D(container, opciones) {
             actual = crear('ligera');
             actual.update(ultimosDatos);
         } catch (error) {
+            // El mapa viejo ya se destruyó y el nuevo no se pudo crear: queda un mapa vacío que no hace nada (así `update` o un
+            // segundo `destroy` no tocan nada liberado) y se avisa para que la página vuelva al plano 2D.
+            actual = { update() {}, centrar() {}, estadisticas: () => ({ calidad: 'ligera' }), destroy() {} };
             opciones.onError?.(error);
         } finally {
             reconstruyendo = false;
