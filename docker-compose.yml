@@ -1,0 +1,96 @@
+# MesaViva en contenedores (T22): Nginx + PHP-FPM + MySQL 8.4, y un programador que cierra los días pasados.
+# Solo para el despliegue; para desarrollar se usa `php artisan serve` (ver el README).
+#
+#   copy docker\env.example docker\.env        (y rellenar APP_KEY y las claves)
+#   docker compose --env-file docker/.env up -d --build
+#
+# Guía completa: docs/guia/09-despliegue-con-docker.md
+name: mesaviva
+
+# Lo que comparten `app` y `scheduler` (la misma imagen con la misma configuración).
+x-app-env: &app-env
+  APP_NAME: MesaViva
+  APP_ENV: ${APP_ENV:-production}
+  APP_DEBUG: "false"
+  APP_KEY: ${APP_KEY:?Falta APP_KEY en docker/.env (se genera con php artisan key:generate --show)}
+  APP_URL: ${APP_URL:-http://localhost:8080}
+  APP_TIMEZONE: America/Lima
+  APP_LOCALE: es
+  LOG_CHANNEL: stderr
+  DB_CONNECTION: mysql
+  DB_HOST: db
+  DB_PORT: "3306"
+  DB_DATABASE: mesaviva
+  DB_USERNAME: mesaviva
+  DB_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en docker/.env}
+  SESSION_DRIVER: database
+  SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-false}
+  CACHE_STORE: database
+  QUEUE_CONNECTION: sync
+  PEDIDOS_ACTIVOS: ${PEDIDOS_ACTIVOS:-false}
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    environment:
+      MYSQL_DATABASE: mesaviva
+      MYSQL_USER: mesaviva
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en docker/.env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Falta DB_ROOT_PASSWORD en docker/.env}
+      TZ: America/Lima
+    volumes:
+      - dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  app:
+    build:
+      context: .
+      target: app
+    image: mesaviva-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *app-env
+      RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
+      SEED_DATA: ${SEED_DATA:-none}
+    volumes:
+      # Las fotos del menú: la carpeta se comparte con Nginx para que las que suba el administrador también se vean.
+      - menu_images:/var/www/html/public/images/menu
+
+  web:
+    build:
+      context: .
+      target: web
+    image: mesaviva-web
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    volumes:
+      - menu_images:/var/www/html/public/images/menu:ro
+
+  # El programador de Laravel: cada madrugada cierra las reservas de días pasados (reservas:cerrar-dias-pasados).
+  scheduler:
+    image: mesaviva-app
+    restart: unless-stopped
+    depends_on:
+      - app
+    command: ["php", "artisan", "schedule:work"]
+    environment:
+      <<: *app-env
+      RUN_MIGRATIONS: "false"
+      SEED_DATA: none
+
+volumes:
+  dbdata:
+  menu_images:
