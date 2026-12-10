@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 
 /**
- * El reporte de ventas (T20): ventas por día, platos más vendidos y ocupación, entre dos fechas.
+ * El reporte (T20): ventas por día, platos más vendidos y ocupación, entre dos fechas. Sin pedidos, en vez de
+ * ventas y platos muestra la asistencia (cuántos llegaron y cuántos no).
  * Solo el administrador (lo exige la ruta). Los cálculos viven en SalesReport.
  */
 class ReportController extends Controller
@@ -59,6 +60,9 @@ class ReportController extends Controller
             'valorDesde' => $valido ? $desde->toDateString() : $this->texto($request->query('desde'), $desde),
             'valorHasta' => $valido ? $hasta->toDateString() : $this->texto($request->query('hasta'), $hasta),
             'errores' => $validador->errors(),
+            // Con los pedidos apagados (config/mesaviva.php) no hay ventas que reportar: se reporta la asistencia.
+            'conPedidos' => (bool) config('mesaviva.pedidos'),
+            'asistencia' => $reporte->attendance($desde, $hasta),
             'ventas' => $ventas,
             'platos' => $platos,
             'ocupacion' => $ocupacion,

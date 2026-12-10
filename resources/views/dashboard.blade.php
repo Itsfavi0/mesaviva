@@ -5,7 +5,9 @@
     $accesos = [];
     if ($usuario->tieneRol('personal', 'administrador')) {
         $accesos[] = ['Mesas de hoy', 'Mira quién tiene reserva en cada turno y sienta a quienes llegan.', 'mesas.index'];
-        $accesos[] = ['Pedidos en cocina', 'Los pedidos abiertos, del primero al último, para avanzar su estado.', 'cocina'];
+        if (config('mesaviva.pedidos')) {
+            $accesos[] = ['Pedidos en cocina', 'Los pedidos abiertos, del primero al último, para avanzar su estado.', 'cocina'];
+        }
     }
     if ($usuario->esAdministrador()) {
         $accesos[] = ['Administrar el menú', 'Platos, categorías, alérgenos y fotos de la carta.', 'admin.menu.index'];
@@ -54,10 +56,18 @@
                             <h2 id="titulo-reserva" class="titulo mt-1 text-3xl sm:text-4xl">Estás en la mesa {{ $proxima->mesa->numero }}</h2>
                             <p class="mt-1 opacity-90">
                                 {{ $proxima->mesa->zona->nombre }} · Piso {{ $proxima->mesa->piso }} · hasta las {{ substr($proxima->turno->hora_fin, 0, 5) }}.
-                                Pide cuando quieras: cada pedido es una ronda nueva que llega a la cocina.
+                                @if (config('mesaviva.pedidos'))
+                                    Pide cuando quieras: cada pedido es una ronda nueva que llega a la cocina.
+                                @else
+                                    Que disfrutes tu visita.
+                                @endif
                             </p>
                         </div>
-                        <a href="{{ route('menu') }}" class="btn shrink-0 bg-on-primary text-primary hover:bg-on-primary sm:ms-auto">Pedir a la cocina</a>
+                        @if (config('mesaviva.pedidos'))
+                            <a href="{{ route('menu') }}" class="btn shrink-0 bg-on-primary text-primary hover:bg-on-primary sm:ms-auto">Pedir a la cocina</a>
+                        @else
+                            <a href="{{ route('menu') }}" class="btn shrink-0 bg-on-primary text-primary hover:bg-on-primary sm:ms-auto">Ver la carta</a>
+                        @endif
                     </div>
                 @elseif ($proxima)
                     {{-- El boleto: el sello de la mesa a la izquierda (con su talón punteado), el detalle y el plano. --}}

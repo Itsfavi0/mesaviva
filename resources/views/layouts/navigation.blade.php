@@ -12,7 +12,9 @@
     $enlaces[] = ['Carta', 'menu', 'menu'];
     if ($usuario?->tieneRol('personal', 'administrador')) {
         $enlaces[] = ['Mesas de hoy', 'mesas.index', 'mesas.index'];
-        $enlaces[] = ['Cocina', 'cocina', 'cocina'];
+        if (config('mesaviva.pedidos')) {
+            $enlaces[] = ['Cocina', 'cocina', 'cocina'];
+        }
     }
     if ($usuario?->esAdministrador()) {
         $enlaces[] = ['Menú', 'admin.menu.index', 'admin.menu.*'];

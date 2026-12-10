@@ -55,9 +55,17 @@ class StaffTableController extends Controller
         return $this->aplicar($request, fn () => $this->reservas->markNoShow($reserva), 'Reserva marcada como no presentada.');
     }
 
+    /** Cierra la visita de una mesa sentada, sin cobrar. Con los pedidos prendidos no existe: la cierra el cobro. */
+    public function terminar(Request $request, Reserva $reserva): JsonResponse|RedirectResponse
+    {
+        abort_if(config('mesaviva.pedidos'), 404);
+
+        return $this->aplicar($request, fn () => $this->reservas->complete($reserva), 'Visita terminada.');
+    }
+
     /**
      * Ejecuta la acción y la traduce a la respuesta: JSON para JavaScript, redirección para un formulario.
-     * `DomainException` significa que la reserva ya no está confirmada: es un conflicto (409).
+     * `DomainException` significa que la reserva ya no está en el estado esperado (confirmada o sentada): es un conflicto (409).
      */
     private function aplicar(Request $request, callable $accion, string $mensaje): JsonResponse|RedirectResponse
     {

@@ -68,7 +68,8 @@ class MenuController extends Controller
     {
         $usuario = $request->user();
 
-        if ($usuario === null) {
+        // Con los pedidos apagados (config/mesaviva.php) la carta es solo para leer: no hay carrito.
+        if ($usuario === null || ! config('mesaviva.pedidos')) {
             return null;
         }
 
@@ -126,7 +127,7 @@ class MenuController extends Controller
     {
         $usuario = $request->user();
 
-        if ($usuario === null || $usuario->tieneRol('personal', 'administrador')) {
+        if ($usuario === null || ! config('mesaviva.pedidos') || $usuario->tieneRol('personal', 'administrador')) {
             return false;
         }
 

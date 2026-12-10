@@ -219,11 +219,16 @@
 
         <ol class="relative mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
             <li class="absolute left-6 right-[12%] top-6 hidden border-t-2 border-dotted border-brass lg:block" aria-hidden="true"></li>
-            @foreach ([
+            @foreach (config('mesaviva.pedidos') ? [
                 ['Reservas', 'Fecha, turno y cuántos son. El plano marca dónde no cabe tu grupo.'],
                 ['Llegas', 'Te sientan y tu mesa pasa a ocupada en el plano.'],
                 ['Pides por rondas', 'Desde tu celular; la cocina ve cada ronda al instante.'],
                 ['Tu ticket', 'Al terminar, el detalle de lo que pediste, listo para pagar.'],
+            ] : [
+                ['Reservas', 'Fecha, turno y cuántos son. El plano marca dónde no cabe tu grupo.'],
+                ['Si cambian los planes', 'Cancelas hasta 2 horas antes del turno y la mesa vuelve a quedar libre.'],
+                ['Llegas', 'Te sientan y tu mesa pasa a ocupada en el plano.'],
+                ['Disfrutas', 'La mesa es tuya durante los 90 minutos de tu turno.'],
             ] as $i => [$titulo, $texto])
                 <li class="relative">
                     <span class="sello bg-canvas" aria-hidden="true">{{ $i + 1 }}</span>

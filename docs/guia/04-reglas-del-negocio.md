@@ -517,3 +517,25 @@ Límites: la ocupación usa las mesas y turnos activos **de hoy** (si se desacti
 
 - Borrar una cuenta que tiene reservas no se permite: se muestra un aviso (las reservas son historial de pagos y reportes).
 - Categorías, mesas y turnos con datos se **desactivan**, no se borran (se aplica en T11 y T13).
+
+## Solo reservas: el interruptor de pedidos
+
+**Decisión de Favio (2026-12-09):** el sistema se usa para **reservar** y para **saber si el cliente llegó**; pedir del menú dentro del sistema se consideró innecesario. Para no perder el trabajo ya hecho y revisado (T15 a T20), no se borró nada: se puso un interruptor.
+
+`config/mesaviva.php` tiene `'pedidos' => env('PEDIDOS_ACTIVOS', false)`. En el `.env` basta `PEDIDOS_ACTIVOS=true` para volver al sistema completo; en `phpunit.xml` vale `true`, así las pruebas de pedidos, cocina y ticket siguen corriendo tal cual, y las pruebas del modo «solo reservas» lo apagan con `config(['mesaviva.pedidos' => false])`.
+
+| | Pedidos apagados (lo normal) | Pedidos prendidos |
+| :--- | :--- | :--- |
+| Rutas de pedidos, cocina, ticket y pago | `404` (middleware `pedidos`, `EnsureOrdersEnabled`) | funcionan |
+| Carta | Solo para leer, sin carrito | Con carrito para quien puede pedir |
+| Menú y panel | Sin «Cocina» ni «Pedir a la cocina»; el cliente sentado ve «Ver la carta» | Con ellos |
+| Inicio | 4 pasos: reservas, cambio de planes, llegas, disfrutas | 4 pasos con rondas y ticket |
+| «Mesas de hoy» | Una mesa sentada tiene **«Terminó»**; una completada dice «Visita terminada» | «Cuenta» (administrador) y «Pagada · Ver ticket» |
+| Cómo termina la visita | El personal pulsa «Terminó» (`ReservationService::complete`) | El cobro del ticket (`TicketService::pay`) |
+| `/reportes` | «Reporte de reservas»: reservas, llegaron, no se presentaron, asistencia y ocupación | «Reporte de ventas»: ventas, platos y ocupación |
+
+**Cómo se cierra la visita sin cobrar.** `complete` es un `UPDATE ... WHERE estado = sentada`: una copia vieja de la reserva no la completa dos veces y una reserva que no está sentada lanza `DomainException` (el controlador lo muestra como aviso). Igual que al pagar, la reserva queda con `activa = 1`: la mesa sigue ocupada hasta que termine el turno. Con los pedidos prendidos, `PATCH /reservas/{reserva}/terminar` responde 404 para que nadie cierre una cuenta sin cobrarla.
+
+**La asistencia** (`SalesReport::attendance`) cuenta las reservas del rango por su fecha: `llegaron` (sentadas o completadas), `no_presentado`, `canceladas` y `por_llegar` (confirmadas). La tasa es `llegaron ÷ (llegaron + no se presentaron)`; las canceladas no cuentan porque el cliente avisó y la mesa se liberó. Si nadie tenía que llegar, no hay tasa (`null`, se muestra «—»).
+
+**Qué quedó sin tocar:** las tablas `pedidos`, `items_pedido` y `pagos`, `OrderService`, `TicketService`, la cocina y sus pruebas. Quedan dormidos, no borrados.

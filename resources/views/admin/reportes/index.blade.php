@@ -27,10 +27,10 @@
     ];
 @endphp
 
-<x-app-layout titulo="Reporte de ventas">
+<x-app-layout :titulo="$conPedidos ? 'Reporte de ventas' : 'Reporte de reservas'">
     <x-slot name="header">
         <div class="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 class="titulo text-3xl text-fg">Reporte de ventas</h2>
+            <h2 class="titulo text-3xl text-fg">{{ $conPedidos ? 'Reporte de ventas' : 'Reporte de reservas' }}</h2>
             <p class="text-sm text-muted">
                 Del {{ $desde->translatedFormat('j \d\e F \d\e Y') }} al {{ $hasta->translatedFormat('j \d\e F \d\e Y') }}
             </p>
@@ -74,7 +74,38 @@
                 </div>
             </form>
 
-            {{-- Las cifras del rango. --}}
+            {{-- Las cifras del rango. Sin pedidos no hay ventas: se cuenta quién llegó y quién no. --}}
+            @unless ($conPedidos)
+                <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                    <div class="tarjeta p-5">
+                        <dt class="text-sm text-muted">Reservas</dt>
+                        <dd class="titulo text-4xl text-fg mt-1">{{ $asistencia['reservas'] }}</dd>
+                        <dd class="text-xs text-muted mt-1">{{ $asistencia['canceladas'] }} {{ $asistencia['canceladas'] === 1 ? 'cancelada' : 'canceladas' }} · {{ $asistencia['por_llegar'] }} por llegar</dd>
+                    </div>
+                    <div class="tarjeta p-5">
+                        <dt class="text-sm text-muted">Llegaron</dt>
+                        <dd class="titulo text-4xl text-fg mt-1">{{ $asistencia['llegaron'] }}</dd>
+                        <dd class="text-xs text-muted mt-1">Reservas que se sentaron</dd>
+                    </div>
+                    <div class="tarjeta p-5">
+                        <dt class="text-sm text-muted">No se presentaron</dt>
+                        <dd class="titulo text-4xl text-fg mt-1">{{ $asistencia['no_presentado'] }}</dd>
+                        <dd class="text-xs text-muted mt-1">Mesas que quedaron vacías</dd>
+                    </div>
+                    <div class="tarjeta p-5">
+                        <dt class="text-sm text-muted">Asistencia</dt>
+                        <dd class="titulo text-4xl text-fg mt-1">{{ $porcentaje($asistencia['asistencia']) }}</dd>
+                        <dd class="text-xs text-muted mt-1">Llegaron entre quienes tenían que llegar</dd>
+                    </div>
+                    <div class="tarjeta p-5">
+                        <dt class="text-sm text-muted">Ocupación media</dt>
+                        <dd class="titulo text-4xl text-fg mt-1">{{ $porcentaje($ocupacionMedia) }}</dd>
+                        <dd class="text-xs text-muted mt-1">Mesas que llegaron entre las disponibles, los días que abre</dd>
+                    </div>
+                </dl>
+            @endunless
+
+            @if ($conPedidos)
             <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div class="tarjeta p-5">
                     <dt class="text-sm text-muted">Vendido</dt>
@@ -103,8 +134,10 @@
                     <dd class="text-xs text-muted mt-1">Mesas que llegaron entre las disponibles, los días que abre</dd>
                 </div>
             </dl>
+            @endif
 
             {{-- Ventas por día. --}}
+            @if ($conPedidos)
             <section class="tarjeta p-4 sm:p-6 space-y-4" aria-labelledby="titulo-ventas">
                 <h3 id="titulo-ventas" class="titulo text-2xl text-fg">Ventas por día</h3>
                 <div class="relative h-72">
@@ -125,9 +158,11 @@
                     </table>
                 </details>
             </section>
+            @endif
 
-            <div class="grid gap-6 lg:grid-cols-2">
+            <div @class(['grid gap-6', 'lg:grid-cols-2' => $conPedidos])>
                 {{-- Platos más vendidos. --}}
+                @if ($conPedidos)
                 <section class="tarjeta p-4 sm:p-6 space-y-4" aria-labelledby="titulo-platos">
                     <h3 id="titulo-platos" class="titulo text-2xl text-fg">Platos más vendidos</h3>
                     @if ($platos->isEmpty())
@@ -146,6 +181,7 @@
                         </ol>
                     @endif
                 </section>
+                @endif
 
                 {{-- Ocupación. --}}
                 <section class="tarjeta p-4 sm:p-6 space-y-4" aria-labelledby="titulo-ocupacion">
@@ -154,7 +190,7 @@
                         <canvas data-grafica="ocupacion" role="img" aria-label="Gráfica de línea: porcentaje del local que se llenó cada día. Los datos están en la tabla de abajo."></canvas>
                     </div>
                     <p class="text-xs text-muted">
-                        Reservas que llegaron (sentadas o pagadas) entre mesas activas por turnos activos. Los días cerrados y los que aún no llegan no se cuentan.
+                        Reservas que llegaron ({{ $conPedidos ? 'sentadas o pagadas' : 'sentadas o terminadas' }}) entre mesas activas por turnos activos. Los días cerrados y los que aún no llegan no se cuentan.
                     </p>
                     <details class="text-sm">
                         <summary class="cursor-pointer text-link">Ver los datos en una tabla</summary>

@@ -40,11 +40,13 @@ Route::middleware('auth')->group(function () {
         ->name('reservas.store');
     Route::delete('/reservas/{reserva}', [ReservationController::class, 'destroy'])->name('reservas.destroy');
 
-    // Pedir desde la carta: cada envío es una ronda de la reserva.
-    Route::get('/reservas/{reserva}/pedidos', [OrderController::class, 'index'])->name('pedidos.index');
-    Route::post('/reservas/{reserva}/pedidos', [OrderController::class, 'store'])
-        ->middleware('throttle:pedidos')
-        ->name('pedidos.store');
+    // Pedir desde la carta: cada envío es una ronda de la reserva. Solo con los pedidos prendidos (config/mesaviva.php).
+    Route::middleware('pedidos')->group(function () {
+        Route::get('/reservas/{reserva}/pedidos', [OrderController::class, 'index'])->name('pedidos.index');
+        Route::post('/reservas/{reserva}/pedidos', [OrderController::class, 'store'])
+            ->middleware('throttle:pedidos')
+            ->name('pedidos.store');
+    });
 });
 
 // Administración del menú (T11): categorías y platos. Solo el administrador.
@@ -63,20 +65,25 @@ Route::middleware(['auth', 'role:administrador'])->prefix('admin/local')->name('
     Route::put('dias', [DiaAtencionController::class, 'update'])->name('dias.update');
 });
 
-Route::middleware(['auth', 'role:personal'])->group(function () {
-    // Cocina (T16): la pantalla, la lista en JSON (se consulta cada 10 s) y el botón «siguiente estado».
+// Cocina (T16): la pantalla, la lista en JSON (se consulta cada 10 s) y el botón «siguiente estado».
+// Solo con los pedidos prendidos (config/mesaviva.php); si no, 404.
+Route::middleware(['auth', 'pedidos', 'role:personal'])->group(function () {
     Route::get('/cocina', [KitchenController::class, 'index'])->name('cocina');
     Route::get('/cocina/pedidos', [KitchenController::class, 'pedidos'])->name('cocina.pedidos');
     Route::patch('/pedidos/{pedido}/estado', [KitchenController::class, 'avanzar'])->name('pedidos.estado');
+});
 
+Route::middleware(['auth', 'role:personal'])->group(function () {
     Route::get('/mesas', [StaffTableController::class, 'index'])->name('mesas.index');
     Route::patch('/reservas/{reserva}/sentar', [StaffTableController::class, 'sentar'])->name('reservas.sentar');
     Route::patch('/reservas/{reserva}/no-presentado', [StaffTableController::class, 'noPresentado'])->name('reservas.no-presentado');
+    // Cerrar la visita sin cobrar (solo con los pedidos apagados: con ellos, la cierra el cobro del ticket).
+    Route::patch('/reservas/{reserva}/terminar', [StaffTableController::class, 'terminar'])->name('reservas.terminar');
 });
 
 // Ticket y cobro simulado (T19): la cuenta de la mesa y el pago, que deja la reserva `completada`.
-// Solo el administrador (decisión de Renzo, 2026-12-08, como dice el diseño).
-Route::middleware(['auth', 'role:administrador'])->group(function () {
+// Solo el administrador (decisión de Renzo, 2026-12-08, como dice el diseño). Solo con los pedidos prendidos.
+Route::middleware(['auth', 'pedidos', 'role:administrador'])->group(function () {
     Route::get('/reservas/{reserva}/ticket', [TicketController::class, 'show'])->name('tickets.show');
     Route::post('/reservas/{reserva}/pago', [TicketController::class, 'pay'])->name('tickets.pay');
 });

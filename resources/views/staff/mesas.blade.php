@@ -74,15 +74,25 @@
                                                 </form>
                                             @endif
                                         </div>
-                                    {{-- El ticket y el cobro son solo del administrador (T19). --}}
-                                    @elseif ($mesa['reserva']['estado'] === 'sentada' && auth()->user()->esAdministrador())
+                                    @elseif ($mesa['reserva']['estado'] === 'sentada' && ! config('mesaviva.pedidos'))
+                                        {{-- Sin pedidos no hay cuenta: el personal cierra la visita cuando el cliente se va. --}}
+                                        <div class="flex flex-wrap gap-2 pt-1">
+                                            <form method="POST" action="{{ route('reservas.terminar', $mesa['reserva']['id']) }}"
+                                                  x-data="{ enviando: false }" x-on:submit="enviando = true">
+                                                @csrf
+                                                @method('PATCH')
+                                                <x-secondary-button type="submit" x-bind:disabled="enviando">Terminó</x-secondary-button>
+                                            </form>
+                                        </div>
+                                    {{-- El ticket y el cobro son solo del administrador (T19) y solo existen con los pedidos prendidos. --}}
+                                    @elseif ($mesa['reserva']['estado'] === 'sentada' && config('mesaviva.pedidos') && auth()->user()->esAdministrador())
                                         <div class="flex flex-wrap gap-2 pt-1">
                                             <a href="{{ route('tickets.show', $mesa['reserva']['id']) }}" class="btn btn-primary">Cuenta</a>
                                         </div>
                                     @elseif ($mesa['reserva']['estado'] === 'completada')
                                         <div class="flex flex-wrap items-center gap-2 pt-1">
-                                            <span class="text-sm text-muted">Pagada</span>
-                                            @if (auth()->user()->esAdministrador())
+                                            <span class="text-sm text-muted">{{ config('mesaviva.pedidos') ? 'Pagada' : 'Visita terminada' }}</span>
+                                            @if (config('mesaviva.pedidos') && auth()->user()->esAdministrador())
                                                 <a href="{{ route('tickets.show', $mesa['reserva']['id']) }}" class="btn btn-secondary">Ver ticket</a>
                                             @endif
                                         </div>

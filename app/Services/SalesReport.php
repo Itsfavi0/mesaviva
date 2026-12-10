@@ -79,6 +79,41 @@ class SalesReport
     }
 
     /**
+     * La asistencia entre `$from` y `$to` (por fecha de la reserva): cuántas reservas hubo y cómo terminaron.
+     * No necesita pedidos ni pagos: es lo que usa el reporte cuando el sistema es solo de reservas.
+     *
+     *  - `llegaron`: sentadas o completadas;
+     *  - `no_presentado`, `canceladas`, `por_llegar` (confirmadas que todavía no llegan);
+     *  - `asistencia`: llegaron ÷ (llegaron + no se presentaron), entre 0 y 1, o `null` si nadie tenía que llegar
+     *    (las canceladas no cuentan: el cliente avisó y la mesa se liberó).
+     *
+     * @return array{reservas: int, llegaron: int, no_presentado: int, canceladas: int, por_llegar: int, asistencia: ?float}
+     */
+    public function attendance(CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        $porEstado = Reserva::query()
+            ->join('estados_reserva', 'estados_reserva.id', '=', 'reservas.estado_id')
+            ->whereBetween('reservas.fecha_reserva', [$from->toDateString(), $to->toDateString()])
+            ->groupBy('estados_reserva.codigo')
+            ->selectRaw('estados_reserva.codigo AS codigo, COUNT(*) AS total')
+            ->toBase()
+            ->pluck('total', 'codigo');
+
+        $cuenta = fn (string ...$codigos) => (int) collect($codigos)->sum(fn (string $codigo) => (int) ($porEstado[$codigo] ?? 0));
+        $llegaron = $cuenta('sentada', 'completada');
+        $noPresentado = $cuenta('no_presentado');
+
+        return [
+            'reservas' => (int) $porEstado->sum(),
+            'llegaron' => $llegaron,
+            'no_presentado' => $noPresentado,
+            'canceladas' => $cuenta('cancelada'),
+            'por_llegar' => $cuenta('confirmada'),
+            'asistencia' => $llegaron + $noPresentado === 0 ? null : round($llegaron / ($llegaron + $noPresentado), 4),
+        ];
+    }
+
+    /**
      * La ocupación de un día, entre 0 y 1: reservas que llegaron (`sentada` o `completada`) dividido entre
      * los lugares que había (mesas activas × turnos activos). Un local sin mesas o sin turnos da 0.
      *

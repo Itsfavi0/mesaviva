@@ -124,6 +124,28 @@ class ReservationService
     }
 
     /**
+     * La visita terminó: `sentada` → `completada`, sin cobrar. Es lo que usa el personal cuando los pedidos están
+     * apagados (con ellos prendidos, `TicketService::pay` hace el mismo cambio al cobrar). La reserva sigue con
+     * `activa = 1`: la mesa queda ocupada hasta que termine el turno, como al pagar.
+     *
+     * Es un UPDATE condicionado (`WHERE estado = sentada`): una copia vieja de la reserva no la completa dos veces.
+     *
+     * @throws DomainException si la reserva no está sentada
+     */
+    public function complete(Reserva $reserva): Reserva
+    {
+        $filas = Reserva::whereKey($reserva->getKey())
+            ->where('estado_id', $this->estadoId('sentada'))
+            ->update(['estado_id' => $this->estadoId('completada')]);
+
+        if ($filas !== 1) {
+            throw new DomainException('Solo una reserva sentada puede terminar su visita.');
+        }
+
+        return $this->recargar($reserva);
+    }
+
+    /**
      * «No se presentó» libera la mesa y no se puede deshacer, por eso solo se permite para una reserva
      * de hoy y cuando el turno ya empezó (decisión de Favio, 2026-12-02).
      */

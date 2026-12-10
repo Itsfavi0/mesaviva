@@ -298,3 +298,30 @@ it('shows why a day has no occupancy and the year and month of the dates', funct
         ->assertSee('viernes 25 de diciembre')
         ->assertSee('Todavía no');
 });
+
+// ---------- Asistencia (el reporte cuando no hay pedidos) ----------
+
+it('counts the arrivals, the no-shows and the cancellations of a range', function () {
+    $dia = '2026-12-05';
+    Reserva::factory()->sentada()->create(['fecha_reserva' => $dia]);
+    Reserva::factory()->completada()->create(['fecha_reserva' => $dia]);
+    Reserva::factory()->noPresentado()->create(['fecha_reserva' => $dia]);
+    Reserva::factory()->cancelada()->create(['fecha_reserva' => $dia]);
+    Reserva::factory()->create(['fecha_reserva' => $dia]); // confirmada: todavía no llega
+    Reserva::factory()->completada()->create(['fecha_reserva' => '2026-12-20']); // fuera del rango
+
+    $asistencia = $this->reporte->attendance(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2026-12-10'));
+
+    expect($asistencia)->toMatchArray(['reservas' => 5, 'llegaron' => 2, 'no_presentado' => 1, 'canceladas' => 1, 'por_llegar' => 1])
+        // La asistencia se mide entre quienes tenían que llegar: llegaron ÷ (llegaron + no se presentaron).
+        ->and($asistencia['asistencia'])->toBe(0.6667);
+});
+
+it('gives no attendance rate when nobody was due to arrive', function () {
+    Reserva::factory()->cancelada()->create(['fecha_reserva' => '2026-12-05']);
+
+    $asistencia = $this->reporte->attendance(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2026-12-10'));
+
+    expect($asistencia['asistencia'])->toBeNull()
+        ->and($this->reporte->attendance(CarbonImmutable::parse('2026-11-01'), CarbonImmutable::parse('2026-11-02'))['reservas'])->toBe(0);
+});
