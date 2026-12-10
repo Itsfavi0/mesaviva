@@ -65,8 +65,19 @@ it('only counts reservations that are still waiting: not past, cancelled, seated
     ($this->reservar)('2027-01-12')->assertUnprocessable(); // la segunda ya no
 });
 
-it('has a default limit that still lets the demo clients book', function () {
-    expect(config('mesaviva.max_reservas_activas'))->toBeGreaterThanOrEqual(4);
+it('has a default limit of two pending reservations per client', function () {
+    expect(config('mesaviva.max_reservas_activas'))->toBe(2);
+});
+
+it('stops Ana of the demo at the limit but lets Luis, who has none, book', function () {
+    $this->seed(Database\Seeders\MesaSeeder::class);
+    $this->seed(UsuariosDemoSeeder::class);
+
+    foreach (['ana' => 422, 'luis' => 201] as $cuenta => $codigo) {
+        $this->actingAs(User::where('email', "{$cuenta}@mesaviva.test")->firstOrFail())->postJson('/reservas', [
+            'mesa_id' => Mesa::where('capacidad', 2)->firstOrFail()->id, 'turno_id' => $this->turno->id, 'fecha' => '2027-01-13', 'personas' => 2,
+        ])->assertStatus($codigo);
+    }
 });
 
 it('does not count another client\'s reservations', function () {

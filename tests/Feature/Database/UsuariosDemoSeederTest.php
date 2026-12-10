@@ -56,7 +56,7 @@ it('gives Ana upcoming reservations and one finished visit', function () {
 
     $proximas = $ana->reservas()->pendientes()->with('turno')->get()->sortBy('fecha_reserva')->values();
 
-    expect($proximas)->toHaveCount(3)
+    expect($proximas)->toHaveCount(2)
         ->and($proximas[0]->fecha_reserva->toDateString())->toBe('2027-01-11') // mañana
         ->and($ana->reservas()->whereHas('estado', fn ($e) => $e->where('codigo', 'completada'))->count())->toBe(1);
 });

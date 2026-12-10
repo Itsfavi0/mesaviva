@@ -12,7 +12,7 @@ x-app-env: &app-env
   APP_NAME: MesaViva
   APP_ENV: ${APP_ENV:-production}
   APP_DEBUG: "false"
-  APP_KEY: ${APP_KEY:?Falta APP_KEY en docker/.env (se genera con php artisan key:generate --show)}
+  APP_KEY: ${APP_KEY:?Falta APP_KEY en docker/.env (se genera con php artisan key:generate --show --no-ansi)}
   APP_URL: ${APP_URL:-http://localhost:8080}
   APP_TIMEZONE: America/Lima
   APP_LOCALE: es

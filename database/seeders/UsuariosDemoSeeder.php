@@ -45,7 +45,7 @@ class UsuariosDemoSeeder extends Seeder
     private const CUENTAS = [
         'admin' => ['Admin MesaViva', 'administrador', 'Todo: menú, local, mesas de hoy y cocina'],
         'personal' => ['Rosa Quispe', 'personal', 'Mesas de hoy, cocina y pedir por una mesa'],
-        'ana' => ['Ana Torres', 'cliente', '3 reservas próximas (mañana, en 5 y en 12 días) y 1 visita'],
+        'ana' => ['Ana Torres', 'cliente', '2 reservas próximas (mañana y en 5 días; es el máximo: si intenta otra, el sistema se lo dice) y 1 visita'],
         'carla' => ['Carla Ríos', 'cliente', 'Sentada hoy, con una ronda entregada y otra en preparación'],
         'bruno' => ['Bruno Salas', 'cliente', 'Reserva de hoy sin sentar (el personal puede sentarlo)'],
         'luis' => ['Luis Pérez', 'cliente', 'Sin reservas'],
@@ -119,10 +119,10 @@ class UsuariosDemoSeeder extends Seeder
     /** @param  array<string, User>  $usuarios */
     private function armarEscenarios(array $usuarios): void
     {
-        // Ana: tres reservas que vienen y una visita ya hecha (hace 9 días).
+        // Ana: dos reservas que vienen (el máximo de `config('mesaviva.max_reservas_activas')`: sirve para mostrar el aviso
+        // de que ya no puede reservar más) y una visita ya hecha (hace 9 días). Para mostrar cómo se reserva, Luis no tiene ninguna.
         $this->reservar($usuarios['ana'], 1, 1, 'confirmada', 2);
         $this->reservar($usuarios['ana'], 5, 2, 'confirmada', 4);
-        $this->reservar($usuarios['ana'], 12, 1, 'confirmada', 6);
         $this->reservar($usuarios['ana'], -9, 0, 'completada', 2);
 
         // Bruno: tiene mesa hoy y todavía no llega.

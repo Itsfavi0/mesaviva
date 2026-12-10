@@ -23,6 +23,7 @@ beforeEach(function () {
     $this->seed();
 
     $this->travelTo(CarbonImmutable::parse('2027-01-10 12:00', 'America/Lima'));
+    config(['mesaviva.max_reservas_activas' => 20]); // el tope por cliente tiene sus propias pruebas (HardeningTest)
 
     $this->service = new ReservationService;
     $this->turno = Turno::factory()->create(['hora_inicio' => '19:00:00', 'hora_fin' => '20:30:00']);

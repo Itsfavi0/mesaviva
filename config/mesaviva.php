@@ -29,6 +29,6 @@ return [
     | cancelada, sentada o ya pasada no cuenta. Se cambia con `MAX_RESERVAS_ACTIVAS` en el `.env`.
     */
 
-    'max_reservas_activas' => (int) env('MAX_RESERVAS_ACTIVAS', 4),
+    'max_reservas_activas' => (int) env('MAX_RESERVAS_ACTIVAS', 2),
 
 ];

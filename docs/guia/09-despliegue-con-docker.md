@@ -1,6 +1,8 @@
 # 09 · Despliegue con Docker (T22)
 
-> **Estado:** los archivos están escritos y el `docker-compose.yml` está validado (`docker compose config`), pero **la imagen todavía no se construyó ni se levantó** en este equipo (Docker Desktop estaba apagado). Antes de usarlo en un servidor hay que correr una vez `docker compose up` y seguir los pasos de «Probarlo» abajo.
+> **Estado: probado el 2026-12-09 en la laptop de Favio** (Docker 29.9 y Compose 5.7). Las imágenes se construyen, los cuatro servicios arrancan, MySQL 8.4 corre todas las migraciones, el sitio responde con estilos, JavaScript y fotos, el login y la búsqueda del personal funcionan, la cocina da 404 (pedidos apagados), el comando de cierre de días corre y **los datos siguen ahí después de `docker compose down` y `up`**. Lo que **no** se probó: un servidor real, HTTPS ni las copias de seguridad.
+
+**Lo que salió de la prueba:** con la clave generada desde un script, `APP_KEY` capturó los códigos de color de la terminal y *todas* las páginas daban error 500 («Unsupported cipher»). Ahora el contenedor se niega a arrancar con una clave mal formada y dice por qué, y los pasos piden `php artisan key:generate --show --no-ansi`.
 
 Docker se usa **solo para el despliegue**, no para desarrollar. En la laptop se sigue trabajando con `php artisan serve` y `npm run dev`. La demostración principal corre en la laptop con los datos ya cargados; esto sirve para levantar el mismo entorno en un servidor (por ejemplo, el servidor virtual del crédito de DigitalOcean del GitHub Student Developer Pack) con un solo comando, sin instalar PHP, Nginx ni MySQL a mano.
 
@@ -21,13 +23,13 @@ Las fotos del menú están en un volumen compartido (`menu_images`) entre `app` 
 
 ```bash
 copy docker\env.example docker\.env           # en Linux o macOS: cp docker/env.example docker/.env
-php artisan key:generate --show               # copia el resultado en APP_KEY de docker/.env
+php artisan key:generate --show --no-ansi      # copia el resultado en APP_KEY de docker/.env
 # en docker/.env: pon DB_PASSWORD y DB_ROOT_PASSWORD (valores propios) y elige SEED_DATA
 
 docker compose --env-file docker/.env up -d --build
 ```
 
-Abre http://localhost:8080 (o el `APP_URL` y `WEB_PORT` que hayas puesto).
+Abre http://localhost:8080 (o el `APP_URL` y `WEB_PORT` que hayas puesto; si el 8080 ya lo usa otro programa, pon otro puerto en `WEB_PORT`, por ejemplo 8088, y el mismo en `APP_URL`).
 
 `docker/.env` **no se sube a GitHub** (el `.gitignore` ignora cualquier archivo `.env`) y no hay claves por defecto: si falta `APP_KEY`, `DB_PASSWORD` o `DB_ROOT_PASSWORD`, `docker compose` se niega a arrancar y lo dice.
 
@@ -48,7 +50,7 @@ docker compose exec app php artisan tinker
 >>> $u = App\Models\User::where('email', 'tu@correo')->firstOrFail(); $u->rol()->associate(App\Models\Rol::where('codigo', 'administrador')->first()); $u->save();
 ```
 
-## Probarlo (hacerlo una vez, antes de confiar en él)
+## Probarlo (la lista que se siguió; repetirla en cada servidor nuevo)
 
 1. `docker compose --env-file docker/.env up -d --build` termina sin errores y `docker compose ps` muestra los cuatro servicios en marcha (`db` como `healthy`).
 2. http://localhost:8080 muestra el inicio **con estilos y con las fotos** (si se ve sin estilo, falló la etapa `assets`).

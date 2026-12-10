@@ -4,7 +4,14 @@ set -e
 cd /var/www/html
 
 if [ -z "$APP_KEY" ]; then
-    echo "Falta APP_KEY. Genera una con:  php artisan key:generate --show" >&2
+    echo "Falta APP_KEY. Genera una con:  php artisan key:generate --show --no-ansi" >&2
+    exit 1
+fi
+
+# Laravel exige una clave de 32 bytes en base64 («base64:...»). Si trae un carácter de más (un espacio, un salto de línea o los códigos
+# de color de la terminal al generarla desde un script), da un error críptico en cada página: mejor avisar aquí.
+if ! php -r '$k = getenv("APP_KEY"); exit(strncmp($k, "base64:", 7) === 0 && strlen((string) base64_decode(substr($k, 7), true)) === 32 ? 0 : 1);'; then
+    echo "APP_KEY no es válida: debe ser «base64:» seguida de 32 bytes en base64, sin espacios ni caracteres extra. Genera una con:  php artisan key:generate --show --no-ansi" >&2
     exit 1
 fi
 

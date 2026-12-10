@@ -101,7 +101,7 @@ Se puede correr cuantas veces se quiera. **`MesaSeeder` y `DatabaseSeeder` no in
 **Guion para mostrar en vivo** (con `DemoSeeder` ya corrido):
 
 1. Inicio público (`/`) y la carta (`/menu`), con el filtro de alérgenos.
-2. Entra como `ana@` y reserva una mesa en `/reservar`: primero en el plano 2D y luego en el mapa 3D; mira «Mis reservas» y cancela una.
+2. Entra como `luis@` (no tiene reservas) y reserva una mesa en `/reservar`: primero en el plano 2D y luego en el mapa 3D; mira «Mis reservas». Después entra como `ana@`, que ya tiene 2 reservas (el máximo): al intentar otra, el sistema le dice que cancele una; cancela una desde «Mis reservas».
 3. Entra como `personal@`, abre «Mesas de hoy»: sienta a Bruno, marca «no se presentó» donde el turno ya empezó y pulsa «Terminó» en la mesa de Carla.
 4. Vuelve a `carla@`: su panel dice «Estás en la mesa N».
 5. Entra como `admin@`: administra el menú y el local (mesas, turnos, días) y abre `/reportes` para ver la asistencia y la ocupación.
@@ -120,7 +120,7 @@ La clave de **todas** es `mesaviva-demo`.
 | --- | --- | --- |
 | `admin@mesaviva.test` | administrador | Todo: menú, local, mesas de hoy y el reporte de asistencia (con los pedidos prendidos, también la cocina) |
 | `personal@mesaviva.test` | personal | Mesas de hoy: sentar, «no se presentó» y «terminó» (con los pedidos prendidos, también la cocina y pedir por una mesa) |
-| `ana@mesaviva.test` | cliente | 3 reservas próximas (mañana, en 5 y en 12 días) y 1 visita: el boleto, la lista de reservas y «Tus visitas» |
+| `ana@mesaviva.test` | cliente | 2 reservas próximas (mañana y en 5 días; es el máximo por cliente, así que si intenta reservar otra el sistema se lo dice) y 1 visita: el boleto, la lista de reservas y «Tus visitas» |
 | `carla@mesaviva.test` | cliente | **Sentada hoy**: «Estás en la mesa N» y el personal puede cerrar su visita. Con los pedidos prendidos, además una ronda entregada y otra en preparación, el carrito y la cocina con pedidos |
 | `bruno@mesaviva.test` | cliente | Reserva de hoy **sin sentar**: el aviso «cuando te sienten» y, desde «Mesas de hoy», se le puede sentar |
 | `luis@mesaviva.test` | cliente | Sin reservas: el inicio vacío |

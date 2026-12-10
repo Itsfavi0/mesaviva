@@ -78,12 +78,12 @@ La clave de **todas** es `mesaviva-demo`.
 | --- | --- | --- |
 | `admin@mesaviva.test` | administrador | Menú, local, mesas de hoy y reporte |
 | `personal@mesaviva.test` | personal | Mesas de hoy: sentar, «no se presentó» y «terminó» |
-| `ana@mesaviva.test` | cliente | 3 reservas próximas y 1 visita ya hecha |
+| `ana@mesaviva.test` | cliente | 2 reservas próximas (el máximo por cliente: no puede reservar más) y 1 visita ya hecha |
 | `carla@mesaviva.test` | cliente | Sentada hoy: «Estás en la mesa N» |
 | `bruno@mesaviva.test` | cliente | Reserva de hoy sin sentar (el personal puede sentarlo) |
-| `luis@mesaviva.test` | cliente | Sin reservas |
+| `luis@mesaviva.test` | cliente | Sin reservas: la cuenta para mostrar cómo se reserva |
 
-**Guion para mostrar el sistema:** inicio y carta → `ana@` reserva en `/reservar` (plano 2D y mapa 3D) y cancela una → `personal@` en «Mesas de hoy» sienta a Bruno, marca un «no se presentó» y pulsa «Terminó» en la mesa de Carla → `carla@` ve «Estás en la mesa N» → `admin@` administra el local y abre `/reportes`. Más detalle en [`docs/guia/06-herramientas-y-flujo.md`](docs/guia/06-herramientas-y-flujo.md).
+**Guion para mostrar el sistema:** inicio y carta → `luis@` (sin reservas) reserva en `/reservar` (plano 2D y mapa 3D) → `ana@` ya tiene el máximo de 2 reservas: al intentar otra, el sistema se lo dice, y cancela una → `personal@` en «Mesas de hoy» sienta a Bruno, marca un «no se presentó» y pulsa «Terminó» en la mesa de Carla → `carla@` ve «Estás en la mesa N» → `admin@` administra el local y abre `/reportes`. Más detalle en [`docs/guia/06-herramientas-y-flujo.md`](docs/guia/06-herramientas-y-flujo.md).
 
 ## Pruebas
 
@@ -157,7 +157,7 @@ Tiempo real con Reverb, códigos QR, clima, programa de fidelidad, recomendador 
 
 ## Despliegue con Docker
 
-Solo para el servidor; para desarrollar no hace falta. `docker compose --env-file docker/.env up -d --build` levanta Nginx, PHP-FPM, MySQL 8.4 y el programador de tareas (copia `docker/env.example` a `docker/.env` y rellena `APP_KEY` y las claves). Los pasos, los datos que puede cargar y lo que **no** incluye (HTTPS, copias de seguridad) están en [`docs/guia/09-despliegue-con-docker.md`](docs/guia/09-despliegue-con-docker.md). Los archivos están escritos y validados, pero la imagen todavía no se construyó en un equipo: la guía dice qué comprobar la primera vez.
+Solo para el servidor; para desarrollar no hace falta. `docker compose --env-file docker/.env up -d --build` levanta Nginx, PHP-FPM, MySQL 8.4 y el programador de tareas (copia `docker/env.example` a `docker/.env` y rellena `APP_KEY` y las claves). Los pasos, los datos que puede cargar y lo que **no** incluye (HTTPS, copias de seguridad) están en [`docs/guia/09-despliegue-con-docker.md`](docs/guia/09-despliegue-con-docker.md). Está probado en una laptop (imágenes, migraciones en MySQL 8.4, sitio, login y datos que sobreviven a reiniciar); no se probó en un servidor real ni con HTTPS.
 
 ## Documentación
 
