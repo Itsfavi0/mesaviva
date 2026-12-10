@@ -1,58 +1,164 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# MesaViva
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Plataforma web de reservas para un restaurante fino de dos pisos que **solo atiende con reserva**. El cliente elige fecha, turno y la mesa exacta en un plano 2D o en un mapa 3D; el personal sabe quién llegó, quién no se presentó y cuándo termina cada visita; el administrador gestiona el local y lee un reporte de asistencia y ocupación.
 
-## About Laravel
+Proyecto final de **Programación Web 1**, hecho por Favio y Renzo (equipo de 2).
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Qué hace
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+| Rol | Qué puede hacer |
+| --- | --- |
+| **Visitante** | Ver el inicio y la **carta** (30 platos con foto, filtro por categoría y por alérgenos). |
+| **Cliente** | Reservar una mesa en un plano 2D o en un mapa 3D (los colores muestran si está libre, apartada, ocupada o si no cabe su grupo), ver y cancelar sus reservas (hasta 2 horas antes del turno) y ver su mesa cuando lo sientan. |
+| **Personal** | «Mesas de hoy», por piso y turno: **sentar** a quien llega, marcar **«no se presentó»** y cerrar la visita con **«Terminó»**. |
+| **Administrador** | Todo lo del personal, más: administrar el menú (platos, categorías, alérgenos, fotos), el local (mesas, turnos, días de atención) y el **reporte de reservas** (reservas, llegaron, no se presentaron, asistencia y ocupación por día). |
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Los permisos se verifican en el servidor (middleware y políticas), no solo ocultando botones.
 
-## Learning Laravel
+> **Decisión de alcance (9 de diciembre de 2026):** el sistema sirve para reservar y saber si el cliente llegó. Pedir el menú dentro del sistema, la pantalla de cocina, el ticket y el pago simulado **están hechos, pero apagados** (`PEDIDOS_ACTIVOS=false`). Se reactivan con una línea en el `.env`; ver [Interruptor de pedidos](#interruptor-de-pedidos).
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Tecnología
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Versiones fijadas en `composer.lock` y `package-lock.json`.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+| | |
+| --- | --- |
+| Backend | PHP 8.4 · Laravel 13.45 · MySQL 8.0.46 · Breeze (Blade) |
+| Front-end | Blade · Tailwind 3 · Alpine.js 3 · Vite 7 · plano SVG propio · Three.js 0.187 (mapa 3D) · Chart.js 4.6 (gráficas) |
+| Pruebas | Pest 5.3 sobre MySQL (`mesaviva_testing`), **488 pruebas** |
+| Herramientas | Git y GitHub · Trello · Node 24 |
 
-## Agentic Development
+Sin `api.php`, sin Sanctum y sin tiempo real (Reverb): todo va en `routes/web.php` con sesión y CSRF, y el mapa consulta la disponibilidad cada 10 segundos.
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Instalación
+
+Requisitos: **PHP 8.4**, **Composer**, **Node 24** y **MySQL 8**.
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+git clone https://github.com/Itsfavi0/mesaviva.git
+cd mesaviva
+composer install
+npm install
+copy .env.example .env          # en Linux o macOS: cp .env.example .env
+php artisan key:generate
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+1. Crea dos bases vacías en MySQL: `mesaviva` (para trabajar) y `mesaviva_testing` (para las pruebas).
+2. Edita `.env` y pon tu contraseña en `DB_PASSWORD` (el `.env` no se sube a GitHub).
+3. Carga todo para la demostración con **un solo comando**:
 
-## Contributing
+```bash
+php artisan migrate:fresh --seeder=DemoSeeder
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+4. Compila el front-end y levanta el servidor:
 
-## Code of Conduct
+```bash
+npm run build
+php artisan serve               # http://localhost:8000
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Para desarrollar con recarga automática, en otra terminal: `npm run dev`.
 
-## Security Vulnerabilities
+### Qué carga `DemoSeeder`
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+| Seeder | Deja |
+| --- | --- |
+| `DatabaseSeeder` | Roles, estados, métodos de pago, zonas, 3 turnos de 90 minutos, 7 días abiertos, alérgenos y la carta de 30 platos con sus fotos. |
+| `MesaSeeder` | Las 19 mesas de los dos pisos (11 en el piso 1 y 8 en el 2; de 2, 4, 6 y 8 personas), con zona, forma y posición. |
+| `UsuariosDemoSeeder` | Las 6 cuentas de abajo, con reservas con las fechas de **hoy**. |
 
-## License
+Se puede repetir sin duplicar nada. Sin ningún seeder (`php artisan migrate` a secas), **registrarse falla**: el registro busca el rol `cliente`. En un local real se usan `DatabaseSeeder` y `MesaSeeder`; las cuentas de demostración tienen una clave conocida y se niegan a crearse en producción.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Cuentas de prueba
+
+La clave de **todas** es `mesaviva-demo`.
+
+| Correo | Rol | Qué se ve |
+| --- | --- | --- |
+| `admin@mesaviva.test` | administrador | Menú, local, mesas de hoy y reporte |
+| `personal@mesaviva.test` | personal | Mesas de hoy: sentar, «no se presentó» y «terminó» |
+| `ana@mesaviva.test` | cliente | 3 reservas próximas y 1 visita ya hecha |
+| `carla@mesaviva.test` | cliente | Sentada hoy: «Estás en la mesa N» |
+| `bruno@mesaviva.test` | cliente | Reserva de hoy sin sentar (el personal puede sentarlo) |
+| `luis@mesaviva.test` | cliente | Sin reservas |
+
+**Guion para mostrar el sistema:** inicio y carta → `ana@` reserva en `/reservar` (plano 2D y mapa 3D) y cancela una → `personal@` en «Mesas de hoy» sienta a Bruno, marca un «no se presentó» y pulsa «Terminó» en la mesa de Carla → `carla@` ve «Estás en la mesa N» → `admin@` administra el local y abre `/reportes`. Más detalle en [`docs/guia/06-herramientas-y-flujo.md`](docs/guia/06-herramientas-y-flujo.md).
+
+## Pruebas
+
+```bash
+php artisan test
+```
+
+Corren en MySQL (`mesaviva_testing`), no en SQLite, para que se comporten igual que el sistema real. Tras bajar código nuevo hay que correr antes `npm run build`: algunas pruebas renderizan páginas que cargan los archivos compilados. `tests/Feature/FullJourneyTest.php` es el ensayo de la demostración escrito como prueba: tres clientes reservan, una cancela, otra llega y termina, a otra se la marca «no se presentó», y el administrador lee la asistencia.
+
+## Cómo está hecho
+
+```
+Navegador (Blade + Tailwind + Alpine, plano SVG, Three.js)
+   ↓
+Rutas y middleware        routes/web.php · auth, role:…, pedidos
+   ↓
+Controladores             validan y llaman al servicio
+   ↓
+Servicios                 app/Services: ReservationService, AvailabilityService, SalesReport…
+   ↓
+Modelos y MySQL           app/Models · database/migrations (la base tiene la última palabra)
+```
+
+Las reglas del negocio viven en `app/Services` y cada regla rota lanza una excepción con nombre y mensaje en español (`TableAlreadyBooked`, `CancellationTooLate`...). Los nombres de tablas, columnas y modelos están **en español** (`Reserva`, `Mesa`, `reservas`, `fecha_reserva`...); se quedan en inglés las tablas de Laravel y los servicios, excepciones y títulos de pruebas.
+
+### Base de datos (17 tablas del negocio)
+
+```mermaid
+erDiagram
+  roles ||--o{ users : "tiene"
+  users ||--o{ reservas : "hace"
+  zonas ||--o{ mesas : "agrupa"
+  mesas ||--o{ reservas : "se asigna"
+  turnos ||--o{ reservas : "define"
+  estados_reserva ||--o{ reservas : "estado"
+  reservas ||--o{ pedidos : "tiene rondas"
+  estados_pedido ||--o{ pedidos : "estado"
+  pedidos ||--|{ items_pedido : "contiene"
+  platos ||--o{ items_pedido : "se pide en"
+  categorias ||--o{ platos : "agrupa"
+  platos ||--o{ plato_alergeno : "tiene"
+  alergenos ||--o{ plato_alergeno : "aplica a"
+  reservas ||--o| pagos : "se paga con"
+  metodos_pago ||--o{ pagos : "método"
+```
+
+Además: `dias_atencion` (qué días abre el local). `pedidos`, `items_pedido` y `pagos` existen pero hoy están dormidas (ver el interruptor).
+
+### Decisiones de diseño
+
+- **Una mesa, un turno, una reserva: lo garantiza la base de datos.** Un índice único `(mesa_id, fecha_reserva, turno_id, activa)` rechaza una segunda reserva igual aunque dos personas reserven a la vez; al cancelar, `activa` pasa a `NULL` y la mesa queda libre sin perder el historial. Un segundo índice impide que un cliente tenga dos reservas en el mismo turno.
+- **Las mesas no guardan estado.** El color del mapa (libre, apartada, ocupada, no cabe) se calcula con las reservas del día y el turno, así no hay un dato que pueda quedar desactualizado.
+- **Cuántas personas admite cada mesa:** de su capacidad menos 1 a su capacidad (una mesa de 4 admite 3 o 4), para no sentar a una pareja en una mesa de 8.
+- **Los cambios de estado son un `UPDATE` condicional** (`WHERE estado = confirmada`): una pantalla desactualizada no pisa un estado más nuevo.
+- **Turnos fijos de 90 minutos**, reservas hasta 30 días antes y cancelación hasta 2 horas antes del turno.
+- **Un solo repositorio** (monolito Laravel) y plano 2D primero, mapa 3D después: si el navegador no tiene WebGL 2, queda el plano 2D.
+- **Textos de personas siempre como texto** (nunca como HTML) y avisos de confirmación con `@js`, para que un nombre como `</script>` no rompa la página.
+- **Identidad visual «Casa Alba»**, con tema claro y oscuro (el del dispositivo por defecto); detalle en [`DESIGN.md`](DESIGN.md).
+
+### Interruptor de pedidos
+
+`config/mesaviva.php` lee `PEDIDOS_ACTIVOS` del `.env` (apagado por defecto). Con él apagado, las rutas de pedidos, cocina, ticket y pago responden 404, la carta es solo de lectura y el reporte mide asistencia. Con `PEDIDOS_ACTIVOS=true` vuelve el sistema completo: carrito por rondas, pantalla de cocina, ticket imprimible, pago simulado y reporte de ventas. En las pruebas vale `true` (`phpunit.xml`).
+
+## Qué quedó fuera
+
+Tiempo real con Reverb, códigos QR, clima, programa de fidelidad, recomendador de platos, plato en 3D, varios restaurantes, pagos reales, Docker para el despliegue y el asistente de IA (los dos últimos eran opcionales). La demostración corre en la computadora, con los datos ya cargados.
+
+## Documentación
+
+- [`docs/guia/`](docs/guia/README.md): guía para entender el proyecto (Laravel básico, mapa de carpetas, base de datos, reglas, pruebas, herramientas, decisiones y glosario).
+- [`docs/Diseno final - MesaViva.md`](docs/Diseno%20final%20-%20MesaViva.md): el diseño aprobado.
+- [`docs/Plan de implementacion - MesaViva.md`](docs/Plan%20de%20implementacion%20-%20MesaViva.md): las tareas del plan.
+- [`PRODUCT.md`](PRODUCT.md) y [`DESIGN.md`](DESIGN.md): producto e identidad visual.
+- Tablero de tareas: <https://trello.com/b/DmGZBoTR/mesaviva>
+
+## Autores
+
+Favio y Renzo, para el curso de Programación Web 1.
