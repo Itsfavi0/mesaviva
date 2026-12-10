@@ -71,6 +71,17 @@ it('seats Carla today with a delivered round and one being prepared in the kitch
         ->and($rondas->map(fn ($ronda) => $ronda->estado->codigo)->all())->toBe(['entregado', 'preparando']);
 });
 
+it('seats Carla without any round when orders are off', function () {
+    config(['mesaviva.pedidos' => false]);
+
+    ($this->sembrar)();
+    $reserva = ($this->demo)('carla')->reservas()->with('estado')->firstOrFail();
+
+    // Sin pedidos no hay cocina: Carla solo está sentada, y el personal puede pulsar «Terminó».
+    expect($reserva->estado->codigo)->toBe('sentada')
+        ->and(Pedido::count())->toBe(0);
+});
+
 it('gives Bruno a confirmed reservation for today and Luis none', function () {
     ($this->sembrar)();
 

@@ -26,6 +26,8 @@ npm run dev                    # en otra terminal; compila CSS y JS
 
 `--seed` es importante: sin los roles cargados, **registrarse falla** (el registro busca el rol `cliente`).
 
+Eso deja solo los **datos de referencia** (roles, estados, turnos, días, la carta de 30 platos...). Para la demostración, con las 19 mesas y las cuentas de prueba, usa en su lugar el comando de la sección «La demostración en un solo comando» (más abajo).
+
 ## Variables del `.env` que importan
 
 | Variable | Qué hace |
@@ -77,6 +79,33 @@ php artisan migrate:fresh --seed     # CUIDADO: borra y recrea la base de trabaj
 
 Una con `php artisan serve` (el servidor de PHP, en el puerto 8000) y otra con `npm run dev` (Vite, en el 5173; solo sirve los archivos del front-end). El sitio se abre siempre en **http://localhost:8000**.
 
+## La demostración en un solo comando (T21)
+
+```
+php artisan migrate:fresh --seeder=DemoSeeder     # base nueva, todo cargado
+php artisan db:seed --class=DemoSeeder            # sobre una base que ya existe
+```
+
+`DemoSeeder` llama a tres seeders, en este orden:
+
+| Seeder | Qué deja |
+| --- | --- |
+| `DatabaseSeeder` | Datos de referencia: roles, estados, métodos de pago, zonas, 3 turnos, 7 días abiertos, alérgenos y la carta de 30 platos con sus fotos |
+| `MesaSeeder` | Las **19 mesas** de los dos pisos (11 en el piso 1 y 8 en el 2: 5 de 2 personas, 10 de 4, 2 de 6 y 2 de 8), con zona, forma y posición. Solo **crea las que faltan** por número de mesa: no deshace lo que el administrador movió o cambió |
+| `UsuariosDemoSeeder` | Las 6 cuentas de demostración (abajo) con reservas con las fechas de **hoy** |
+
+Se puede correr cuantas veces se quiera. **`MesaSeeder` y `DatabaseSeeder` no incluyen cuentas**: en producción se usan esos dos y no `DemoSeeder` (los datos del local sí hacen falta; las cuentas con clave conocida, no, y `UsuariosDemoSeeder` se niega a correr ahí). Ninguno de los dos está en `DatabaseSeeder` por una razón de pruebas: cada prueba parte de una base **sin mesas ni usuarios** y crea los suyos. Pruebas: `tests/Feature/Database/DemoSeederTest.php`.
+
+**El ensayo de la demostración** está escrito como prueba: `tests/Feature/FullJourneyTest.php` recorre el sistema de punta a punta con tres clientes (una reserva, una cancelación, una llegada con «Terminó», un «no se presentó») y lee la asistencia en el reporte. Si esa prueba pasa, el guion de la demostración funciona.
+
+**Guion para mostrar en vivo** (con `DemoSeeder` ya corrido):
+
+1. Inicio público (`/`) y la carta (`/menu`), con el filtro de alérgenos.
+2. Entra como `ana@` y reserva una mesa en `/reservar`: primero en el plano 2D y luego en el mapa 3D; mira «Mis reservas» y cancela una.
+3. Entra como `personal@`, abre «Mesas de hoy»: sienta a Bruno, marca «no se presentó» donde el turno ya empezó y pulsa «Terminó» en la mesa de Carla.
+4. Vuelve a `carla@`: su panel dice «Estás en la mesa N».
+5. Entra como `admin@`: administra el menú y el local (mesas, turnos, días) y abre `/reportes` para ver la asistencia y la ocupación.
+
 ## Usuarios de demostración
 
 Para ver cada pantalla sin armar datos a mano hay un seeder con cuentas de prueba:
@@ -89,10 +118,10 @@ La clave de **todas** es `mesaviva-demo`.
 
 | Correo | Rol | Qué se ve |
 | --- | --- | --- |
-| `admin@mesaviva.test` | administrador | Todo: menú, local, mesas de hoy y cocina |
-| `personal@mesaviva.test` | personal | Mesas de hoy, cocina y pedir por una mesa |
+| `admin@mesaviva.test` | administrador | Todo: menú, local, mesas de hoy y el reporte de asistencia (con los pedidos prendidos, también la cocina) |
+| `personal@mesaviva.test` | personal | Mesas de hoy: sentar, «no se presentó» y «terminó» (con los pedidos prendidos, también la cocina y pedir por una mesa) |
 | `ana@mesaviva.test` | cliente | 3 reservas próximas (mañana, en 5 y en 12 días) y 1 visita: el boleto, la lista de reservas y «Tus visitas» |
-| `carla@mesaviva.test` | cliente | **Sentada hoy**, con una ronda entregada y otra en preparación: «Estás en la mesa N», el carrito y la cocina con pedidos |
+| `carla@mesaviva.test` | cliente | **Sentada hoy**: «Estás en la mesa N» y el personal puede cerrar su visita. Con los pedidos prendidos, además una ronda entregada y otra en preparación, el carrito y la cocina con pedidos |
 | `bruno@mesaviva.test` | cliente | Reserva de hoy **sin sentar**: el aviso «cuando te sienten» y, desde «Mesas de hoy», se le puede sentar |
 | `luis@mesaviva.test` | cliente | Sin reservas: el inicio vacío |
 
@@ -101,13 +130,13 @@ La clave de **todas** es `mesaviva-demo`.
 - Las cuentas se crean o se actualizan por su correo (`@mesaviva.test` es un dominio reservado para pruebas: no existe de verdad).
 - Las reservas y pedidos de los escenarios llevan la nota `DEMO`. Al volver a correr el seeder se **borran y se arman de nuevo con las fechas de hoy**: así «mañana» siempre es mañana y Carla siempre está sentada hoy. Las reservas sin esa marca (las de verdad) no se tocan.
 - Para cada reserva busca una mesa libre que admita a ese grupo en ese día y turno; si no hay mesa, esa reserva se omite y el resto sigue.
-- Los pedidos de Carla se crean con `OrderService::place` y `advance`, como los haría ella, así que cumplen las mismas reglas.
+- Los pedidos de Carla solo se crean con los pedidos prendidos (`PEDIDOS_ACTIVOS=true`); se hacen con `OrderService::place` y `advance`, como los haría ella, así que cumplen las mismas reglas.
 
-**Seguridad:** todas las cuentas comparten una clave conocida, así que el seeder **se niega a correr en producción** (`app()->isProduction()`), y `db:seed` además pregunta «¿seguro?» en ese entorno. No está en `DatabaseSeeder` a propósito: las pruebas usan ese seeder y no deben encontrar usuarios que no crearon ellas. La tarea T21 (datos de la demostración final) lo incluirá en su propio seeder.
+**Seguridad:** todas las cuentas comparten una clave conocida, así que el seeder **se niega a correr en producción** (`app()->isProduction()`), y `db:seed` además pregunta «¿seguro?» en ese entorno. No está en `DatabaseSeeder` a propósito: las pruebas usan ese seeder y no deben encontrar usuarios que no crearon ellas. Lo incluye `DemoSeeder` (T21).
 
 ## Ventas de demostración (para el reporte)
 
-El reporte de ventas (`/reportes`, T20) solo muestra cuentas **cobradas**. Para verlo con datos sin cobrar mesa por mesa:
+Solo sirve con los pedidos prendidos (`PEDIDOS_ACTIVOS=true`): el reporte de ventas (`/reportes`, T20) solo muestra cuentas **cobradas**. Con los pedidos apagados, `/reportes` muestra asistencia y ocupación a partir de las reservas, y no hace falta este seeder. Para ver el reporte de ventas con datos sin cobrar mesa por mesa:
 
 ```
 php artisan db:seed --class=VentasDemoSeeder

@@ -9,7 +9,9 @@ class DatabaseSeeder extends Seeder
     /**
      * Seed the application's database.
      *
-     * Los usuarios de prueba y las mesas se agregan en T21.
+     * Solo datos de referencia (roles, estados, zonas, turnos, días, alérgenos, métodos de pago y la carta). Las mesas
+     * (MesaSeeder) y las cuentas de demostración (UsuariosDemoSeeder) van aparte: las pruebas parten sin mesas ni
+     * usuarios. Para la demostración completa, `DemoSeeder`.
      */
     public function run(): void
     {

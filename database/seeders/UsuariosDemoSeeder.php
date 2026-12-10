@@ -18,8 +18,8 @@ use Illuminate\Support\Facades\Hash;
 
 /**
  * Cuentas de demostración para ver cada vista del sitio: un administrador, un personal y cuatro clientes en
- * situaciones distintas (con reservas próximas, sentada con pedidos en la cocina, con reserva de hoy sin sentar
- * y sin reservas).
+ * situaciones distintas (con reservas próximas, sentada hoy, con reserva de hoy sin sentar y sin reservas).
+ * Con los pedidos prendidos, Carla además tiene rondas en la cocina.
  *
  *     php artisan db:seed --class=UsuariosDemoSeeder
  *
@@ -68,8 +68,22 @@ class UsuariosDemoSeeder extends Seeder
         $this->command?->info('Cuentas de demostración (clave de todas: '.self::CLAVE.')');
         $this->command?->table(
             ['Correo', 'Rol', 'Qué se ve'],
-            collect(self::CUENTAS)->map(fn (array $cuenta, string $clave) => ["{$clave}@mesaviva.test", $cuenta[1], $cuenta[2]])->values()->all(),
+            collect(self::CUENTAS)->map(fn (array $cuenta, string $clave) => ["{$clave}@mesaviva.test", $cuenta[1], $this->queSeVe($clave, $cuenta[2])])->values()->all(),
         );
+    }
+
+    /** Lo que se ve con cada cuenta; sin pedidos (lo normal) no hay cocina ni rondas que mencionar. */
+    private function queSeVe(string $clave, string $conPedidos): string
+    {
+        if (config('mesaviva.pedidos')) {
+            return $conPedidos;
+        }
+
+        return [
+            'admin' => 'Todo: menú, local, mesas de hoy y el reporte de asistencia',
+            'personal' => 'Mesas de hoy: sentar, «no se presentó» y «terminó»',
+            'carla' => 'Sentada hoy (el personal puede cerrar su visita con «Terminó»)',
+        ][$clave] ?? $conPedidos;
     }
 
     /** Crea la cuenta o la deja como debe estar (nombre, clave, correo verificado y rol). */
@@ -107,10 +121,10 @@ class UsuariosDemoSeeder extends Seeder
         // Bruno: tiene mesa hoy y todavía no llega.
         $this->reservar($usuarios['bruno'], 0, 1, 'confirmada', 3);
 
-        // Carla: ya está sentada, con dos rondas en la cocina.
+        // Carla: ya está sentada. Con los pedidos prendidos (config/mesaviva.php), además con dos rondas en la cocina.
         $sentada = $this->reservar($usuarios['carla'], 0, 0, 'sentada', 2);
 
-        if ($sentada !== null) {
+        if ($sentada !== null && config('mesaviva.pedidos')) {
             $this->pedirComoCarla($sentada, $usuarios['carla']);
         }
     }
