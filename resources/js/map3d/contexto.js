@@ -5,15 +5,21 @@
  */
 
 import * as THREE from 'three';
-import { ESTILOS } from './paleta.js';
+import { crearMateriales } from './materiales.js';
+import { PALETA } from './paleta.js';
+import { crearTexturas } from './texturas.js';
 
-export function crearContexto({ container, salon }) {
+export function crearContexto({ container, salon, calidad = 'alta' }) {
     const ancho = Number(salon.ancho);
     const fondo = Number(salon.fondo);
     const entrepiso = Number(salon.altura_entrepiso ?? 3.2);
     const alturaDe = (piso) => (piso === 2 ? entrepiso : 0);
     const enX = (x) => Number(x) - ancho / 2;
     const enZ = (z) => Number(z) - fondo / 2;
+
+    // La escena nocturna: texturas procedurales y materiales compartidos (ver texturas.js y materiales.js).
+    const texturas = crearTexturas(calidad);
+    const materiales = crearMateriales(texturas, calidad);
 
     // ---------- Colores del tema ----------
 
@@ -29,16 +35,16 @@ export function crearContexto({ container, salon }) {
     }
 
     // Un material por nombre de color; al cambiar el tema se les cambia el color y listo.
-    const materiales = new Map();
+    const materialesDeTema = new Map();
     function material(nombre, extra = {}) {
         const clave = nombre + JSON.stringify(extra);
-        if (!materiales.has(clave)) {
+        if (!materialesDeTema.has(clave)) {
             const nuevo = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, ...extra });
             nuevo.userData.nombreColor = nombre;
             nuevo.color.set(colorDe(nombre));
-            materiales.set(clave, nuevo);
+            materialesDeTema.set(clave, nuevo);
         }
-        return materiales.get(clave);
+        return materialesDeTema.get(clave);
     }
 
     // ---------- Geometrías y ayudas ----------
@@ -59,19 +65,18 @@ export function crearContexto({ container, salon }) {
     }
 
     // Letreros que siempre miran a la cámara: los números de las mesas y los rótulos del salón.
-    const texturas = new Map();
+    const letreros = new Map();
     function letrero(clave, dibujar, anchoPx, altoPx) {
-        if (!texturas.has(clave)) {
+        if (!letreros.has(clave)) {
             const lienzo = document.createElement('canvas');
             lienzo.width = anchoPx;
             lienzo.height = altoPx;
             dibujar(lienzo.getContext('2d'));
             const textura = new THREE.CanvasTexture(lienzo);
-            textura.colorSpace = THREE.SRGBColorSpace;
             textura.anisotropy = 4;
-            texturas.set(clave, textura);
+            letreros.set(clave, textura);
         }
-        return texturas.get(clave);
+        return letreros.get(clave);
     }
 
     const rotulos = []; // los letreros del edificio: al cambiar el tema se repintan
@@ -85,7 +90,8 @@ export function crearContexto({ container, salon }) {
         medidor.font = fuente;
         const anchoPx = Math.ceil(medidor.measureText(texto).width) + 24;
         const altoPx = Math.ceil(tamano * 1.2);
-        const [tinta, contorno] = [colorDe('fg'), colorDe('surface')];
+        const tinta = '#f2e8d5';
+        const contorno = '#120b0d';
 
         sprite.material.map = letrero(`texto:${texto}:${tinta}:${contorno}`, (c) => {
             c.font = fuente;
@@ -109,60 +115,34 @@ export function crearContexto({ container, salon }) {
         return sprite;
     }
 
-    /** El número de una mesa en un círculo con el distintivo de su estado. */
+    /** El número de una mesa en un círculo con el distintivo de su estado (ver texturas.js). */
     function insigniaDe(numero, nombreEstilo) {
-        const estilo = ESTILOS[nombreEstilo];
-        const colores = [colorDe(estilo.color), colorDe(estilo.fondo), colorDe(estilo.texto), colorDe('primary')];
-        const textura = letrero(`insignia:${numero}:${nombreEstilo}:${colores.join()}`, (c) => {
-            const centro = 64;
-            c.beginPath();
-            c.arc(centro, centro, 52, 0, Math.PI * 2);
-            c.fillStyle = colores[1];
-            c.globalAlpha = nombreEstilo === 'no_cabe' ? 0.85 : 1;
-            c.fill();
-            c.globalAlpha = 1;
-            if (estilo.borde !== 'ninguno') {
-                c.lineWidth = 10;
-                c.strokeStyle = colores[0];
-                c.setLineDash(estilo.borde === 'punteado' ? [14, 10] : []);
-                c.stroke();
-            }
-            if (estilo.borde === 'doble') {
-                c.beginPath();
-                c.arc(centro, centro, 61, 0, Math.PI * 2);
-                c.lineWidth = 5;
-                c.strokeStyle = colores[3];
-                c.stroke();
-            }
-            c.fillStyle = colores[2];
-            c.font = '600 60px Jost Variable, Jost, sans-serif';
-            c.textAlign = 'center';
-            c.textBaseline = 'middle';
-            c.fillText(String(numero), centro, centro + 3);
-        }, 128, 128);
-        return textura;
+        return texturas.insignia(numero, nombreEstilo);
     }
 
     /** Vuelve a pintar lo que depende del tema: colores de los materiales y letreros. */
     function repintar() {
-        for (const mat of materiales.values()) {
+        for (const mat of materialesDeTema.values()) {
             mat.color.set(colorDe(mat.userData.nombreColor));
         }
         // Los letreros llevan los colores pintados en su imagen: se rehacen.
-        for (const textura of texturas.values()) {
+        for (const textura of letreros.values()) {
             textura.dispose();
         }
-        texturas.clear();
+        letreros.clear();
+        texturas.invalidarInsignias();
         rotulos.forEach(pintarRotulo);
     }
 
     /** Libera lo que el contexto creó (geometrías, materiales, texturas y el elemento de muestra). */
     function liberar() {
         for (const g of geometrias.values()) g.dispose();
-        for (const m of materiales.values()) m.dispose();
-        for (const t of texturas.values()) t.dispose();
+        for (const m of materialesDeTema.values()) m.dispose();
+        for (const t of letreros.values()) t.dispose();
+        texturas.liberar();
+        materiales.liberar();
         muestra.remove();
     }
 
-    return { salon, ancho, fondo, entrepiso, alturaDe, enX, enZ, colorDe, material, geometria, caja, letrero, letreroDeTexto, insigniaDe, repintar, liberar };
+    return { salon, calidad, ancho, fondo, entrepiso, alturaDe, enX, enZ, colorDe, material, geometria, caja, letrero, letreroDeTexto, insigniaDe, texturas, materiales, repintar, liberar };
 }

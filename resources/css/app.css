@@ -446,3 +446,8 @@
         box-shadow: none !important;
     }
 }
+
+/* El fondo de la escena 3D: una noche cálida detrás del salón. Es igual con el tema claro y con el oscuro. */
+.mapa-noche {
+    background: radial-gradient(ellipse at 35% 40%, #2a1418 0%, #170c0f 55%, #0c0608 100%);
+}

@@ -9,7 +9,7 @@ import { ALTURA_PARED_BAJA, ALTURA_ANTEPECHO, GROSOR_PARED, GROSOR_LOSA } from '
 
 /** @returns {{ pisos: Record<number, { grupo: THREE.Group, paredBaja: THREE.Group, mesas: THREE.Group }>, paredAlta: THREE.Group }} */
 export function construirEdificio(ctx) {
-    const { salon, ancho, fondo, entrepiso, alturaDe, enX, enZ, material, geometria, caja, letreroDeTexto } = ctx;
+    const { salon, ancho, fondo, entrepiso, alturaDe, enX, enZ, material, materiales, geometria, caja, letreroDeTexto } = ctx;
 
     // ---------- El edificio ----------
 
@@ -59,7 +59,8 @@ export function construirEdificio(ctx) {
             for (const tramo of tramosDePared(largo, ventanas, puerta)) {
                 const [x, z, anchoTramo, largoTramo] = medidas(tramo.desde, tramo.hasta);
                 if (tramo.tipo === 'muro') {
-                    grupo.add(caja(x, z, anchoTramo, largoTramo, alto, y, muro));
+                    // La pared de Casa Alba: verde con molduras de latón (la textura se repite cada 4 m de largo).
+                    grupo.add(caja(x, z, anchoTramo, largoTramo, alto, y, materiales.pared(Math.max(anchoTramo, largoTramo), alto)));
                 } else {
                     grupo.add(caja(x, z, anchoTramo, largoTramo, ALTURA_ANTEPECHO, y, muro));
                     grupo.add(caja(x, z, anchoTramo, largoTramo, alto - ALTURA_ANTEPECHO, y + ALTURA_ANTEPECHO, vidrio));
@@ -97,7 +98,7 @@ export function construirEdificio(ctx) {
         const grosor = numeroPiso === 2 ? GROSOR_LOSA : 0.05;
         const malla = new THREE.Mesh(
             new THREE.ExtrudeGeometry(forma, { depth: grosor, bevelEnabled: false }),
-            material('plano-a'),
+            materiales.madera(1 / 8, 1 / 8), // el UV de la extrusión está en metros: un tablero de 8 m por vuelta
         );
         malla.rotation.x = -Math.PI / 2;
         malla.position.y = alturaDe(numeroPiso) - grosor;

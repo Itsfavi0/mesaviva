@@ -20,6 +20,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ladoDe } from './geometria-mesa.js';
 import { crearContexto } from './map3d/contexto.js';
+import { PALETA } from './map3d/paleta.js';
 import { construirEdificio } from './map3d/edificio.js';
 import { dibujarMesa } from './map3d/mobiliario.js';
 
@@ -35,7 +36,10 @@ const MOVIMIENTO_MAXIMO_CLIC = 6; // píxeles: si el dedo se movió más, fue un
 export function createMap3D(container, opciones) {
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    // La escena usa la misma tubería de color que el prototipo «Casa Alba» (sin gestión de color, salida lineal): así los colores,
+    // la madera y las luces se ven igual que allí sin afinarlos de nuevo. Es una opción global de este módulo de Three.js.
+    THREE.ColorManagement.enabled = false;
+    renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     renderer.domElement.className = 'block h-full w-full touch-none rounded-md outline-none';
     renderer.domElement.setAttribute('role', 'img');
     container.append(renderer.domElement);
@@ -74,8 +78,8 @@ function liberarRenderer(renderer) {
     renderer.domElement.remove();
 }
 
-function construirMapa(container, renderer, { salon, onSelect, onError = () => {} }) {
-    const ctx = crearContexto({ container, salon });
+function construirMapa(container, renderer, { salon, onSelect, onError = () => {}, calidad: opcionesDeCalidad = 'alta' }) {
+    const ctx = crearContexto({ container, salon, calidad: opcionesDeCalidad });
     const { ancho, fondo, entrepiso, alturaDe, enX, enZ, material, geometria } = ctx;
     const reducirMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -92,9 +96,10 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
     controles.maxPolarAngle = 1.3; // nunca por debajo del piso
     controles.screenSpacePanning = false; // arrastrar con dos dedos desliza sobre el piso, no hacia el cielo
 
-    escena.add(new THREE.HemisphereLight(0xffffff, 0x8a7a6a, 2.2));
-    const sol = new THREE.DirectionalLight(0xffffff, 1.6);
-    sol.position.set(-8, 20, 12);
+    // Luces de la escena nocturna. Desde Three.js r155 las intensidades son físicas: las del prototipo (r128) se multiplican por π.
+    escena.add(new THREE.HemisphereLight(PALETA.luzAmbiente, PALETA.suelo, 0.62 * Math.PI));
+    const sol = new THREE.DirectionalLight(PALETA.sol, 0.55 * Math.PI);
+    sol.position.set(-12, 26, 18);
     escena.add(sol);
 
     // ---------- El edificio ----------
@@ -343,21 +348,15 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
     renderer.domElement.addEventListener('pointermove', alMover);
     renderer.domElement.addEventListener('webglcontextlost', alPerderContexto);
 
-    // ---------- Tema claro u oscuro ----------
+    // ---------- Letras ----------
 
+    // La escena es nocturna con colores propios: ya no depende del tema claro u oscuro de la página. Solo se rehacen los
+    // letreros y los números cuando termina de cargar la letra del sitio.
     function aplicarTema() {
         ctx.repintar();
         dibujarMesas();
         pedirCuadro();
     }
-
-    const metaTema = document.querySelector('meta[name="color-scheme"]');
-    const observadorTema = new MutationObserver(aplicarTema);
-    if (metaTema) {
-        observadorTema.observe(metaTema, { attributes: true, attributeFilter: ['content'] });
-    }
-    const consultaOscuro = window.matchMedia('(prefers-color-scheme: dark)');
-    consultaOscuro.addEventListener('change', aplicarTema);
 
     // ---------- Arranque ----------
 
@@ -420,8 +419,6 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
             // Primero se quita el aviso de contexto perdido: forceContextLoss() lo dispara, y no debe contar como un fallo.
             renderer.domElement.removeEventListener('webglcontextlost', alPerderContexto);
             observador.disconnect();
-            observadorTema.disconnect();
-            consultaOscuro.removeEventListener('change', aplicarTema);
             controles.dispose();
             escena.traverse((objeto) => {
                 if (objeto.isSprite) {

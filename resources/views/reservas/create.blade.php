@@ -80,7 +80,7 @@
                 {{-- El mapa 3D (T18): lo dibuja map3d.js dentro de [data-mapa3d] con las mismas mesas del plano 2D. --}}
                 <div data-vista-3d class="hidden space-y-2">
                     <div class="relative">
-                        <div data-mapa3d class="h-[26rem] w-full rounded-md bg-surface2 sm:h-[32rem]"></div>
+                        <div data-mapa3d class="mapa-noche h-[26rem] w-full rounded-md sm:h-[32rem]"></div>
                         <button type="button" data-centrar class="btn btn-secondary absolute end-2 top-2 text-xs">Ver todo el salón</button>
                     </div>
                     <p class="text-xs text-muted">Arrastra para girar el salón, pellizca o usa la rueda para acercarte y toca una mesa libre para elegirla. Con teclado o lector de pantalla, elige la mesa en la vista «Plano 2D».</p>
