@@ -143,13 +143,21 @@ Además: `dias_atencion` (qué días abre el local). `pedidos`, `items_pedido` y
 - **Textos de personas siempre como texto** (nunca como HTML) y avisos de confirmación con `@js`, para que un nombre como `</script>` no rompa la página.
 - **Identidad visual «Casa Alba»**, con tema claro y oscuro (el del dispositivo por defecto); detalle en [`DESIGN.md`](DESIGN.md).
 
+### Cierre de días pasados
+
+Si el personal olvida pulsar «Terminó» o «No se presentó», el comando `php artisan reservas:cerrar-dias-pasados` cierra las reservas de **días que ya pasaron**: las sentadas pasan a «completada» y las confirmadas que nunca llegaron, a «no se presentó» (hoy y el futuro no se tocan). Está programado todos los días a las 4:00 (hora de Lima) en `routes/console.php`; para que corra solo hace falta el programador de Laravel (`php artisan schedule:work` en otra terminal, o el servicio `scheduler` de Docker). Con los pedidos prendidos, las sentadas se dejan como están: todavía tienen una cuenta que cobrar.
+
 ### Interruptor de pedidos
 
 `config/mesaviva.php` lee `PEDIDOS_ACTIVOS` del `.env` (apagado por defecto). Con él apagado, las rutas de pedidos, cocina, ticket y pago responden 404, la carta es solo de lectura y el reporte mide asistencia. Con `PEDIDOS_ACTIVOS=true` vuelve el sistema completo: carrito por rondas, pantalla de cocina, ticket imprimible, pago simulado y reporte de ventas. En las pruebas vale `true` (`phpunit.xml`).
 
 ## Qué quedó fuera
 
-Tiempo real con Reverb, códigos QR, clima, programa de fidelidad, recomendador de platos, plato en 3D, varios restaurantes, pagos reales, Docker para el despliegue y el asistente de IA (los dos últimos eran opcionales). La demostración corre en la computadora, con los datos ya cargados.
+Tiempo real con Reverb, códigos QR, clima, programa de fidelidad, recomendador de platos, plato en 3D, varios restaurantes, pagos reales y el asistente de IA (opcional). La demostración corre en la computadora, con los datos ya cargados. Para un servidor hay un despliegue con Docker, descrito abajo.
+
+## Despliegue con Docker
+
+Solo para el servidor; para desarrollar no hace falta. `docker compose --env-file docker/.env up -d --build` levanta Nginx, PHP-FPM, MySQL 8.4 y el programador de tareas (copia `docker/env.example` a `docker/.env` y rellena `APP_KEY` y las claves). Los pasos, los datos que puede cargar y lo que **no** incluye (HTTPS, copias de seguridad) están en [`docs/guia/09-despliegue-con-docker.md`](docs/guia/09-despliegue-con-docker.md). Los archivos están escritos y validados, pero la imagen todavía no se construyó en un equipo: la guía dice qué comprobar la primera vez.
 
 ## Documentación
 

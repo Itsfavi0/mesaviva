@@ -146,6 +146,34 @@ class ReservationService
     }
 
     /**
+     * Cierra las reservas de los días que ya pasaron (antes de `$hoy`, por defecto hoy en Lima) cuando el personal dejó
+     * la reserva abierta: las confirmadas que nunca llegaron pasan a `no_presentado` (y liberan su lugar, como en
+     * `markNoShow`) y las sentadas a `completada`. Hoy y el futuro no se tocan: el día todavía no termina.
+     *
+     * Con los pedidos prendidos (config/mesaviva.php) las sentadas se dejan como están: todavía tienen una cuenta que
+     * cobrar y solo el cobro las cierra.
+     *
+     * Son `UPDATE` condicionados por estado, así que se puede repetir sin cambiar nada y no pisa a quien cambió una
+     * reserva mientras tanto.
+     *
+     * @return array{completadas: int, no_presentadas: int}
+     */
+    public function closePastDays(?CarbonImmutable $hoy = null): array
+    {
+        $fecha = ($hoy ?? CarbonImmutable::today())->toDateString();
+
+        $noPresentadas = Reserva::where('fecha_reserva', '<', $fecha)
+            ->where('estado_id', $this->estadoId('confirmada'))
+            ->update(['estado_id' => $this->estadoId('no_presentado'), 'activa' => null]);
+
+        $completadas = config('mesaviva.pedidos') ? 0 : Reserva::where('fecha_reserva', '<', $fecha)
+            ->where('estado_id', $this->estadoId('sentada'))
+            ->update(['estado_id' => $this->estadoId('completada')]);
+
+        return ['completadas' => $completadas, 'no_presentadas' => $noPresentadas];
+    }
+
+    /**
      * «No se presentó» libera la mesa y no se puede deshacer, por eso solo se permite para una reserva
      * de hoy y cuando el turno ya empezó (decisión de Favio, 2026-12-02).
      */
