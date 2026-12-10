@@ -299,40 +299,27 @@ Lo que **no** se valida: que dos turnos no se superpongan. Si se superponen, «M
 
 **Qué se aprendió en el navegador:** el SVG está dibujado en **metros** (`viewBox="0 0 26 18"`), así que cualquier medida «en píxeles» se escala unas 28 veces. El contorno de foco que el navegador pone a un elemento enfocado (`outline: auto 4.8px`) se convirtió en una mancha negra que tapaba la mesa. Se le quitó el contorno y se dibujó un foco propio con CSS (`:focus-visible`). En el celular el plano conserva su tamaño (`min-w-[720px]`) y se desliza hacia los lados: así las mesas siguen siendo fáciles de tocar.
 
-## El mapa 3D (T18)
+## El mapa 3D (T18) y su nuevo estilo
 
-La misma página `GET /reservar` abre ahora un **mapa 3D** del salón si el navegador puede dibujar en 3D (WebGL). Arriba a la derecha del plano hay dos botones, **3D** y **Plano 2D**; la elección se recuerda en el navegador (`localStorage`, clave `mesaviva.vista`). Sin WebGL los botones no aparecen y queda el plano 2D de siempre.
+La misma página `GET /reservar` abre un **mapa 3D** del salón si el navegador puede dibujar en 3D (WebGL). Arriba a la derecha del plano hay dos botones, **3D** y **Plano 2D**; la elección se recuerda en el navegador (`localStorage`, clave `mesaviva.vista`). Sin WebGL los botones no aparecen y queda el plano 2D de siempre. Desde el 2026-12-09 el 3D y el 2D tienen el estilo del prototipo «Casa Alba» (dos pisos a la vez, escena nocturna, calidad ligera para celulares): **todo está explicado en [`10-mapa-estilo-casa-alba.md`](10-mapa-estilo-casa-alba.md)**.
 
-**Quién hace qué.** `reserve-map-2d.js` sigue siendo el que manda: consulta la disponibilidad cada 10 s, decide qué mesa se puede elegir, muestra los avisos y reserva con `POST /reservas`. El 3D (`resources/js/map3d.js`) **solo dibuja** y avisa cuando tocan una mesa. Así las reglas no se escriben dos veces:
+**Quién hace qué.** `reserve-map-2d.js` sigue siendo el que manda: consulta la disponibilidad cada 10 s, decide qué mesa se puede elegir, muestra los avisos y reserva con `POST /reservas`. El 3D (`resources/js/map3d.js` y los módulos de `resources/js/map3d/`) **solo dibuja** y avisa cuando tocan una mesa. Así las reglas no se escriben dos veces:
 
 ```js
 // reserve-map-2d.js: cada vez que redibuja el plano 2D, le pasa lo mismo al 3D
-mapa3d?.update({ mesas: estado.mesas, piso: estado.piso, seleccionada: estado.seleccionada });
+mapa3d?.update({ mesas: estado.mesas, piso: estado.piso, seleccionada: estado.seleccionada }); // piso: 1, 2 o 'ambos'
 
 // y al crearlo le dice qué hacer con un toque: lo mismo que un clic en el plano 2D
-createMap3D(contenedor, { salon: cfg.salon, onSelect: elegirPorId, onError: ponerVista2D });
+createMap3D(contenedor, { salon: cfg.salon, onSelect: elegirPorId, onError: ponerVista2D, describirMesa });
 ```
 
-**Three.js se descarga solo si hace falta.** `map3d.js` pesa unos 600 kB (150 kB comprimido) porque lleva Three.js. Se carga con `import('./map3d.js')` (importación dinámica): Vite lo separa en su propio archivo. Solo se descarga si el navegador tiene WebGL 2 y la persona no eligió antes el plano 2D: como el 3D es la vista por defecto, quien tiene WebGL lo descarga en su primera visita.
+**Three.js se descarga solo si hace falta.** El 3D se carga con `import('./map3d.js')` (importación dinámica): Vite lo separa en su propio archivo. Solo se descarga si el navegador tiene WebGL 2 y la persona no eligió antes el plano 2D.
 
-**Lo que dibuja**, todo con geometrías simples (cajas, cilindros) y sin modelos de Blender:
+**Cómo se mueve.** Con `OrbitControls`: arrastrar gira, la rueda o el pellizco acercan, dos dedos deslizan (sin salirse del salón). Al elegir una mesa la cámara se acerca a ella en 0,7 s (de golpe si el sistema pide menos movimiento); «Ver todo el salón» vuelve a la vista general. Un toque que se movió más de 6 píxeles cuenta como giro y no elige nada. Para saber qué mesa se tocó se usa un `Raycaster`.
 
-- El salón sale de `config/salon.php`, el mismo archivo del plano 2D: tamaño, paredes con sus ventanas y la puerta, barra con taburetes, recepción, plantas, alfombra, escalera y rótulos. Se agregaron dos datos: `altura_entrepiso` (3,2 m: a esa altura va el piso 2) y `pisos.2.losa`, el contorno del piso 2. La losa no cubre todo el salón: junto a la baranda queda el hueco abierto sobre el salón principal, y el mapa le abre además el hueco de la escalera.
-- Las paredes son bajas (1,1 m), como una casa de muñecas, para ver las mesas desde arriba. Al mirar el piso 2, las del piso 1 suben hasta la losa y por el hueco se ven las mesas de abajo (no se pueden tocar: solo responden las del piso elegido).
-- Cada mesa: tablero del color de su estado, pata y una silla por persona. Las cuentas de tamaño y sillas están en `resources/js/geometria-mesa.js`, que ahora comparten el 2D y el 3D (y repiten las de `App\Support\GeometriaMesa`).
-- Sobre cada mesa flota su número en un círculo con el mismo distintivo que el plano 2D (anillo para libre, punteado para reservada, relleno para ocupada, apagado para «no cabe»), así el estado no depende solo del color.
+**Detalles que importan:** solo se dibuja cuando algo cambia (el celular no gasta batería con el mapa quieto, salvo los 4 s iniciales en que se mide la velocidad); si el navegador pierde el contexto 3D o no se puede descargar `map3d.js`, la página vuelve sola al plano 2D con un aviso; `destroy()` cancela el cuadro pendiente y cierra el contexto WebGL (`forceContextLoss`), porque el navegador admite pocos a la vez; la mesa elegida se dibuja verde con doble anillo; una mesa del **piso 2** solo se puede guardar sobre la losa y fuera de la escalera (`App\Support\Losa`, regla en `MesaRequest`); la sonda de WebGL pide `webgl2`.
 
-**Cómo se mueve.** Con `OrbitControls`: arrastrar gira, la rueda o el pellizco acercan, dos dedos deslizan (sin salirse del salón). Al elegir una mesa la cámara se acerca a ella en 0,7 s (de golpe si el sistema pide menos movimiento); «Ver todo el salón» vuelve a la vista general. Un toque que se movió más de 6 píxeles cuenta como giro y no elige nada. Para saber qué mesa se tocó se usa un `Raycaster`: un rayo desde la cámara por el punto tocado, y la primera mesa que cruza es la elegida.
-
-**Detalles que importan:**
-
-- Solo se dibuja cuando algo cambia (un giro, una animación, datos nuevos), no 60 veces por segundo: el celular no gasta batería con el mapa quieto.
-- Los colores no están en el JS: se leen de las variables del tema (`--c-libre`, `--c-plano-pared`...) y se repintan al cambiar entre claro y oscuro.
-- Si el navegador pierde el contexto 3D (pasa en celulares con poca memoria) o no se puede descargar `map3d.js`, la página vuelve sola al plano 2D con un aviso.
-
-**Cuidados del 3D** (revisión de los Hitos 6 y 7): `destroy()` cancela el cuadro de dibujo pendiente y cierra el contexto WebGL (`forceContextLoss`), porque el navegador admite pocos contextos a la vez y alternar 3D/2D muchas veces apagaba el mapa; el aviso de «contexto perdido» solo vale para el mapa que está abierto; la mesa elegida se dibuja verde con doble anillo (como la libre del plano 2D) y no del color de la marca, que se confundía con una ocupada; una mesa del **piso 2** solo se puede guardar sobre la losa y fuera de la escalera (`App\Support\Losa`, regla en `MesaRequest`); la sonda de WebGL pide `webgl2`, que es lo que necesita Three.js 0.187.
-
-**Límites conocidos:** el 3D no se maneja con teclado (para eso está el botón «Plano 2D», que sí; el lienzo y la ayuda lo dicen); una mesa `cuadrada` se dibuja redonda en el 2D y cuadrada en el 3D (pendiente); el modelo de Blender del edificio todavía no existe, así que el salón es de geometrías simples (cuando exista, se cargaría con `GLTFLoader` en vez de `paredes()` y `muebles()`); no se probó en un celular real.
+**Límites conocidos:** el 3D no se maneja con teclado (para eso está «Plano 2D»); una mesa `cuadrada` se dibuja redonda en el 2D y cuadrada en el 3D (pendiente); no se probó en un celular real.
 
 ## Pedidos por rondas: `OrderService` (T15)
 

@@ -16,6 +16,7 @@ Para **Favio y Renzo**: qué es cada cosa del proyecto, por qué está así y c�
 | 6 | [06-herramientas-y-flujo.md](06-herramientas-y-flujo.md) | Arrancar el proyecto, Git, Trello y comandos útiles |
 | 7 | [07-por-que-lo-hicimos-asi.md](07-por-que-lo-hicimos-asi.md) | Las decisiones y sus razones |
 | 8 | [08-identidad-visual.md](08-identidad-visual.md) | Colores, tema claro/oscuro, letras, el inicio con datos reales, el panel del cliente y el plano de arquitecto |
+| 10 | [10-mapa-estilo-casa-alba.md](10-mapa-estilo-casa-alba.md) | El mapa 3D y el plano 2D con el estilo de «Casa Alba»: módulos, `config/salon.php`, calidad ligera y cómo añadir decoración |
 | - | [glosario.md](glosario.md) | Términos, una línea cada uno |
 
 ## Si solo tienes 10 minutos

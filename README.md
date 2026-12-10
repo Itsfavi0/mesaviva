@@ -140,6 +140,7 @@ Además: `dias_atencion` (qué días abre el local). `pedidos`, `items_pedido` y
 - **Los cambios de estado son un `UPDATE` condicional** (`WHERE estado = confirmada`): una pantalla desactualizada no pisa un estado más nuevo.
 - **Turnos fijos de 90 minutos**, reservas hasta 30 días antes y cancelación hasta 2 horas antes del turno.
 - **Un solo repositorio** (monolito Laravel) y plano 2D primero, mapa 3D después: si el navegador no tiene WebGL 2, queda el plano 2D.
+- **Mapa con el estilo de «Casa Alba»** (3D y 2D): un local nocturno de dos pisos que se ven a la vez («Ambos pisos»), con calidad ligera automática en celulares. `?calidad=alta|ligera` fuerza una calidad y `?diagnostico=1` muestra cifras en la consola (`window.__mapa3d.estadisticas()`). Detalle en [`docs/guia/10-mapa-estilo-casa-alba.md`](docs/guia/10-mapa-estilo-casa-alba.md).
 - **Textos de personas siempre como texto** (nunca como HTML) y avisos de confirmación con `@js`, para que un nombre como `</script>` no rompa la página.
 - **Identidad visual «Casa Alba»**, con tema claro y oscuro (el del dispositivo por defecto); detalle en [`DESIGN.md`](DESIGN.md).
 
