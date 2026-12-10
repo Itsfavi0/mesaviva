@@ -55,3 +55,6 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Registro de avance de la ejecución de planes (borrador local)
+/.superpowers
