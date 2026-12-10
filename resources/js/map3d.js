@@ -18,10 +18,14 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { elegirCalidad, vigilarCuadros } from './map3d/calidad.js';
 import { crearContexto } from './map3d/contexto.js';
 import { ALTURA_MESA, PALETA } from './map3d/paleta.js';
 import { construirEdificio, ocultarParedes } from './map3d/edificio.js';
 import { aplicarEstados, construirMesas, construirMobiliarioFijo, crearPoolDeEstados, huellaDeMesas, zonasDeToque } from './map3d/mobiliario.js';
+
+// Si en esta página el aparato ya demostró ser lento, los siguientes mapas (al volver del plano 2D, por ejemplo) arrancan en «ligera».
+let aparatoLento = false;
 
 const MOVIMIENTO_MAXIMO_CLIC = 6; // píxeles: si el dedo se movió más, fue un giro y no un toque
 
@@ -38,6 +42,91 @@ export function createMap3D(container, opciones) {
         container.style.position = 'relative';
     }
 
+    // La calidad: la que fije `?calidad=alta|ligera` (o la opción `calidad`) y, si no, la que convenga al aparato.
+    const parametros = new URLSearchParams(window.location.search);
+    const forzada = [parametros.get('calidad'), opciones.calidad].find((valor) => valor === 'alta' || valor === 'ligera') ?? null;
+    const calidadInicial = elegirCalidad({
+        ancho: window.innerWidth,
+        alto: window.innerHeight,
+        tactil: window.matchMedia?.('(pointer: coarse)').matches ?? false,
+        forzada: forzada ?? (aparatoLento ? 'ligera' : null),
+    });
+
+    let actual = null;
+    let ultimosDatos = { mesas: [], piso: 1, seleccionada: null };
+    let reconstruyendo = false;
+    let destruido = false;
+
+    function crear(calidad) {
+        // Con la calidad forzada no se vigila nada: si pidieron «alta», se queda en alta. Tampoco hay a dónde bajar desde «ligera».
+        const vigilante = forzada === null && calidad === 'alta'
+            ? vigilarCuadros({ alLento: () => setTimeout(bajarALigera, 0) })
+            : null;
+        const renderer = crearRenderer();
+
+        // Si algo falla a medias (WebGL a medio camino, un dato raro), se libera lo creado: si no, el lienzo se quedaría en
+        // la página y el siguiente intento pondría un segundo encima.
+        try {
+            return construirMapa(container, renderer, { ...opciones, calidad }, vigilante);
+        } catch (error) {
+            vigilante?.detener();
+            liberarRenderer(renderer);
+            throw error;
+        }
+    }
+
+    /** El mapa en alta calidad va lento: se vuelve a construir una sola vez en ligera, con los mismos datos. */
+    function bajarALigera() {
+        if (destruido || reconstruyendo || actual.estadisticas().calidad === 'ligera') {
+            return;
+        }
+        reconstruyendo = true;
+        aparatoLento = true;
+        try {
+            actual.destroy();
+            actual = crear('ligera');
+            actual.update(ultimosDatos);
+        } catch (error) {
+            opciones.onError?.(error);
+        } finally {
+            reconstruyendo = false;
+        }
+    }
+
+    actual = crear(calidadInicial);
+
+    // El que se devuelve no cambia aunque el mapa de adentro se reconstruya en ligera.
+    const mapa = {
+        update(datos) {
+            ultimosDatos = datos;
+            actual.update(datos);
+        },
+        centrar: () => actual.centrar(),
+        estadisticas: () => actual.estadisticas(),
+        destroy() {
+            destruido = true;
+            actual.destroy();
+        },
+    };
+
+    // Con `?diagnostico=1` en la dirección, la consola puede leer `window.__mapa3d.estadisticas()`.
+    if (parametros.get('diagnostico') === '1') {
+        mapa.bajarALigera = bajarALigera; // para probar a mano la bajada de calidad sin tener un aparato lento
+        window.__mapa3d = mapa;
+        const destruir = mapa.destroy;
+        mapa.destroy = () => {
+            if (window.__mapa3d === mapa) {
+                delete window.__mapa3d;
+            }
+            destruir();
+        };
+    }
+
+    return mapa;
+}
+
+/** El renderizador de Three.js ya puesto en la página, con la tubería de color de «Casa Alba». */
+function crearRenderer() {
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     // La escena usa la misma tubería de color que el prototipo «Casa Alba» (sin gestión de color, salida lineal): así los colores,
@@ -46,30 +135,7 @@ export function createMap3D(container, opciones) {
     renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     renderer.domElement.className = 'block h-full w-full touch-none rounded-md outline-none';
     renderer.domElement.setAttribute('role', 'img');
-    container.append(renderer.domElement);
-
-    // Si algo falla a medias (WebGL a medio camino, un dato raro), se libera lo creado: si no, el lienzo se quedaría en
-    // la página y el siguiente intento pondría un segundo encima.
-    try {
-        const mapa = construirMapa(container, renderer, opciones);
-
-        // Con `?diagnostico=1` en la dirección, la consola puede leer `window.__mapa3d.estadisticas()`.
-        if (new URLSearchParams(window.location.search).get('diagnostico') === '1') {
-            window.__mapa3d = mapa;
-            const destruir = mapa.destroy;
-            mapa.destroy = () => {
-                if (window.__mapa3d === mapa) {
-                    delete window.__mapa3d;
-                }
-                destruir();
-            };
-        }
-
-        return mapa;
-    } catch (error) {
-        liberarRenderer(renderer);
-        throw error;
-    }
+    return renderer;
 }
 
 /**
@@ -82,8 +148,14 @@ function liberarRenderer(renderer) {
     renderer.domElement.remove();
 }
 
-function construirMapa(container, renderer, { salon, onSelect, onError = () => {}, describirMesa = (mesa) => ({ titulo: `Mesa ${mesa.numero}`, detalle: '' }), calidad: opcionesDeCalidad = 'alta' }) {
-    const ctx = crearContexto({ salon, calidad: opcionesDeCalidad });
+function construirMapa(container, renderer, { salon, onSelect, onError = () => {}, describirMesa = (mesa) => ({ titulo: `Mesa ${mesa.numero}`, detalle: '' }), calidad = 'alta' }, vigilante = null) {
+    // En calidad ligera la pantalla se dibuja con menos píxeles: es lo que más alivia a una tarjeta gráfica de celular.
+    if (calidad === 'ligera') {
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    }
+    container.append(renderer.domElement);
+
+    const ctx = crearContexto({ salon, calidad });
     const { ancho, fondo, entrepiso, alturaDe, enX, enZ } = ctx;
     const reducirMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -245,6 +317,12 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
             return;
         }
         let seguir = false;
+
+        // Durante los primeros segundos se dibuja sin parar para medir cuánto tarda cada cuadro (ver calidad.js).
+        if (vigilante?.activo()) {
+            vigilante.cuadro(ahora);
+            seguir = true;
+        }
 
         if (animacion) {
             const t = Math.min(1, (ahora - animacion.inicio) / animacion.duracion);
@@ -516,7 +594,7 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
             let objetos = 0;
             escena.traverse(() => objetos++);
 
-            return { calidad: 'alta', objetos, reconstrucciones, geometrias: memory.geometries, texturas: memory.textures, programas: programs?.length ?? 0, llamadas: render.calls, cuadro_ms: Number(promedio.toFixed(2)) };
+            return { calidad, objetos, reconstrucciones, geometrias: memory.geometries, texturas: memory.textures, programas: programs?.length ?? 0, llamadas: render.calls, cuadro_ms: Number(promedio.toFixed(2)) };
         },
 
         destroy() {
@@ -542,6 +620,7 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
                     material?.dispose();
                 }
             });
+            vigilante?.detener();
             rotulosDePiso.forEach((rotulo) => rotulo.el.remove());
             aviso.remove();
             mesasConstruidas?.liberar();
