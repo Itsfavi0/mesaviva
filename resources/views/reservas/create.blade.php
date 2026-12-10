@@ -49,6 +49,11 @@
             <div class="tarjeta space-y-4 p-4 sm:p-8 lg:col-start-1 lg:row-span-2 lg:row-start-1">
                 {{-- Un botón por piso; el número de mesas libres lo escribe el JavaScript. --}}
                 <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Piso">
+                    {{-- «Ambos pisos» muestra los dos a la vez (en el 3D, el edificio completo). --}}
+                    <button type="button" data-piso="ambos" aria-pressed="false" class="btn btn-secondary">
+                        Ambos pisos
+                        <span data-libres="ambos" class="ms-1 text-xs opacity-75"></span>
+                    </button>
                     @foreach ($configuracion['salon']['pisos'] as $numero => $piso)
                         <button type="button" data-piso="{{ $numero }}" aria-pressed="false"
                                 class="btn btn-secondary">
@@ -80,8 +85,8 @@
                 {{-- El mapa 3D (T18): lo dibuja map3d.js dentro de [data-mapa3d] con las mismas mesas del plano 2D. --}}
                 <div data-vista-3d class="hidden space-y-2">
                     <div class="relative">
-                        <div data-mapa3d class="mapa-noche h-[26rem] w-full rounded-md sm:h-[32rem]"></div>
-                        <button type="button" data-centrar class="btn btn-secondary absolute end-2 top-2 text-xs">Ver todo el salón</button>
+                        <div data-mapa3d class="mapa-noche relative h-[30rem] w-full overflow-hidden rounded-md sm:h-[38rem] lg:h-[44rem]"></div>
+                        <button type="button" data-centrar class="boton-noche absolute end-2 top-2">Ver todo el salón</button>
                     </div>
                     <p class="text-xs text-muted">Arrastra para girar el salón, pellizca o usa la rueda para acercarte y toca una mesa libre para elegirla. Con teclado o lector de pantalla, elige la mesa en la vista «Plano 2D».</p>
                 </div>

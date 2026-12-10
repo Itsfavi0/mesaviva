@@ -451,3 +451,73 @@
 .mapa-noche {
     background: radial-gradient(ellipse at 35% 40%, #2a1418 0%, #170c0f 55%, #0c0608 100%);
 }
+
+/* Rótulos de piso y aviso de mesa del mapa 3D: flotan sobre la escena nocturna (colores fijos, igual con tema claro y oscuro). */
+.rotulo-piso {
+    position: absolute;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+    white-space: nowrap;
+    padding: 0.3rem 0.75rem;
+    border-radius: 999px;
+    background: rgba(18, 11, 13, 0.78);
+    border: 1px solid rgba(201, 164, 92, 0.35);
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #a99a86;
+    will-change: transform;
+}
+.rotulo-piso b {
+    color: #c9a45c;
+    font-weight: 600;
+    margin-right: 0.4rem;
+}
+.aviso-mesa {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 5;
+    pointer-events: none;
+    white-space: nowrap;
+    padding: 0.45rem 0.75rem;
+    border-radius: 0.6rem;
+    background: rgba(18, 11, 13, 0.92);
+    border: 1px solid rgba(201, 164, 92, 0.35);
+    color: #f2e8d5;
+    font-size: 0.8rem;
+    line-height: 1.35;
+}
+.aviso-mesa b {
+    display: block;
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 1.05rem;
+    font-weight: 600;
+}
+.aviso-mesa span {
+    display: block;
+    color: #a99a86;
+}
+
+/* Botón que flota sobre la escena nocturna del 3D: colores fijos, así se lee igual con el tema claro y con el oscuro. */
+.boton-noche {
+    min-height: 2.25rem;
+    padding: 0.35rem 0.9rem;
+    border-radius: 999px;
+    background: rgba(18, 11, 13, 0.78);
+    border: 1px solid rgba(201, 164, 92, 0.45);
+    color: #f2e8d5;
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    backdrop-filter: blur(6px);
+}
+.boton-noche:hover {
+    background: rgba(42, 20, 24, 0.9);
+    border-color: #c9a45c;
+}
+.boton-noche:focus-visible {
+    outline: 2px solid #c9a45c;
+    outline-offset: 2px;
+}

@@ -398,9 +398,9 @@ export function construirMesas(ctx, mesas, pool) {
  *
  * @param {Map<number, object>} vistas lo que devolvió `construirMesas`
  * @param {object[]} mesas las mesas con su estado actual
- * @param {{ seleccionada: number|null, hover: number|null, pisoInteractivo: number, texturas: object, pool: object }} opciones
+ * @param {{ seleccionada: number|null, hover: number|null, pisosInteractivos: number[], texturas: object, pool: object }} opciones
  */
-export function aplicarEstados(vistas, mesas, { seleccionada, hover, pisoInteractivo, texturas, pool }) {
+export function aplicarEstados(vistas, mesas, { seleccionada, hover, pisosInteractivos, texturas, pool }) {
     for (const mesa of mesas) {
         const vista = vistas.get(mesa.id);
         if (!vista) {
@@ -419,7 +419,7 @@ export function aplicarEstados(vistas, mesas, { seleccionada, hover, pisoInterac
 
         // El número: la textura depende del estilo; el material, de si el piso es el que se está mirando (los números del otro piso
         // no deben atravesar la losa).
-        const interactiva = vista.piso === pisoInteractivo;
+        const interactiva = pisosInteractivos.includes(vista.piso);
         const clave = `${estilo}:${interactiva ? 1 : 0}`;
         if (!vista.materialesDeInsignia.has(clave)) {
             vista.materialesDeInsignia.set(clave, new THREE.SpriteMaterial({ map: texturas.insignia(mesa.numero, estilo), transparent: true, depthTest: !interactiva, depthWrite: false }));
@@ -430,7 +430,7 @@ export function aplicarEstados(vistas, mesas, { seleccionada, hover, pisoInterac
     }
 }
 
-/** Las zonas de toque de las mesas del piso que se está mirando (lo único que responde al toque). */
-export function zonasDeToque(vistas, piso) {
-    return [...vistas.values()].filter((v) => v.piso === piso).map((v) => v.zonaDeToque);
+/** Las zonas de toque de las mesas de los pisos que se están mirando (lo único que responde al toque). */
+export function zonasDeToque(vistas, pisos) {
+    return [...vistas.values()].filter((v) => pisos.includes(v.piso)).map((v) => v.zonaDeToque);
 }

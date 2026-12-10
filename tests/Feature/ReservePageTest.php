@@ -184,3 +184,14 @@ it('leaves the open hall out of the slab, so a table there is not on the second 
         ->and(\App\Support\Losa::admite(24.5, 11))->toBeFalse() // dentro de la escalera
         ->and(\App\Support\Losa::admite(12, 6))->toBeTrue();
 });
+
+it('offers the three floor buttons: both floors, floor 1 and floor 2', function () {
+    $this->actingAs($this->cliente)
+        ->get('/reservar')
+        ->assertOk()
+        ->assertSee('data-piso="ambos"', false)
+        ->assertSee('data-piso="1"', false)
+        ->assertSee('data-piso="2"', false)
+        ->assertSee('Ambos pisos');
+});
+

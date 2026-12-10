@@ -316,12 +316,14 @@ function iniciar(raiz) {
 
         // El salón (piso de madera, paredes, ventanas, puerta, barra, escalera...) lo dibuja el servidor con
         // components/plano-salon y llega en una <template> por piso; aquí solo se copia y se le agregan las mesas.
-        const plantilla = raiz.querySelector(`template[data-decoracion="${estado.piso}"]`);
+        // Con «Ambos pisos» el plano 2D muestra el piso 1 (los dos planos a la vez llegan con el nuevo estilo del 2D).
+        const pisoDelPlano = estado.piso === 'ambos' ? 1 : estado.piso;
+        const plantilla = raiz.querySelector(`template[data-decoracion="${pisoDelPlano}"]`);
         const dibujo = plantilla.content.firstElementChild.cloneNode(true);
         dibujo.setAttribute('role', 'group');
-        dibujo.setAttribute('aria-label', `Plano del piso ${estado.piso}`);
+        dibujo.setAttribute('aria-label', `Plano del piso ${pisoDelPlano}`);
 
-        for (const mesa of estado.mesas.filter((m) => m.piso === estado.piso)) {
+        for (const mesa of estado.mesas.filter((m) => m.piso === pisoDelPlano)) {
             dibujo.append(dibujarMesa(mesa));
         }
 
@@ -340,17 +342,17 @@ function iniciar(raiz) {
 
     function actualizarPisos() {
         for (const boton of raiz.querySelectorAll('[data-piso]')) {
-            const numero = Number(boton.dataset.piso);
+            const numero = boton.dataset.piso === 'ambos' ? 'ambos' : Number(boton.dataset.piso);
             const activo = numero === estado.piso;
 
             boton.setAttribute('aria-pressed', activo ? 'true' : 'false');
             boton.className = 'btn ' + (activo ? 'btn-primary' : 'btn-secondary');
 
-            const libres = estado.mesas.filter((mesa) => mesa.piso === numero && mesa.estado === 'libre').length;
+            const libres = estado.mesas.filter((mesa) => (numero === 'ambos' || mesa.piso === numero) && mesa.estado === 'libre').length;
             $(`[data-libres="${numero}"]`).textContent = estado.mesas.length ? `· ${libres} ${libres === 1 ? 'libre' : 'libres'}` : '';
         }
 
-        $('[data-nombre-piso]').textContent = cfg.salon.pisos[estado.piso].nombre;
+        $('[data-nombre-piso]').textContent = estado.piso === 'ambos' ? 'Los dos pisos' : cfg.salon.pisos[estado.piso].nombre;
     }
 
     function actualizarPanel() {
@@ -494,7 +496,7 @@ function iniciar(raiz) {
 
     for (const boton of raiz.querySelectorAll('[data-piso]')) {
         boton.addEventListener('click', () => {
-            estado.piso = Number(boton.dataset.piso);
+            estado.piso = boton.dataset.piso === 'ambos' ? 'ambos' : Number(boton.dataset.piso);
             dibujar();
         });
     }
@@ -567,6 +569,7 @@ function iniciar(raiz) {
             const instancia = createMap3D($('[data-mapa3d]'), {
                 salon: cfg.salon,
                 onSelect: elegirPorId,
+                describirMesa: (mesa) => ({ titulo: `Mesa ${mesa.numero} · ${mesa.capacidad} personas`, detalle: (ESTADOS[mesa.estado] ?? ESTADOS.no_cabe).etiqueta }),
                 onError: () => {
                     // Un mapa que ya se cerró (el navegador recoge sus contextos viejos) no debe apagar el que está abierto.
                     if (mapa3d !== instancia) {

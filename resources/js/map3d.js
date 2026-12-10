@@ -33,6 +33,11 @@ const MOVIMIENTO_MAXIMO_CLIC = 6; // píxeles: si el dedo se movió más, fue un
  * @returns {{ update(datos: { mesas: object[], piso: number, seleccionada: number|null }): void, centrar(): void, estadisticas(): object, destroy(): void }}
  */
 export function createMap3D(container, opciones) {
+    // Los rótulos de piso y el aviso de mesa se colocan sobre el mapa: el contenedor debe ser su referencia.
+    if (getComputedStyle(container).position === 'static') {
+        container.style.position = 'relative';
+    }
+
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     // La escena usa la misma tubería de color que el prototipo «Casa Alba» (sin gestión de color, salida lineal): así los colores,
@@ -77,9 +82,9 @@ function liberarRenderer(renderer) {
     renderer.domElement.remove();
 }
 
-function construirMapa(container, renderer, { salon, onSelect, onError = () => {}, calidad: opcionesDeCalidad = 'alta' }) {
+function construirMapa(container, renderer, { salon, onSelect, onError = () => {}, describirMesa = (mesa) => ({ titulo: `Mesa ${mesa.numero}`, detalle: '' }), calidad: opcionesDeCalidad = 'alta' }) {
     const ctx = crearContexto({ salon, calidad: opcionesDeCalidad });
-    const { ancho, fondo, alturaDe, enX, enZ } = ctx;
+    const { ancho, fondo, entrepiso, alturaDe, enX, enZ } = ctx;
     const reducirMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     // ---------- Escena, cámara y controles ----------
@@ -90,7 +95,7 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
     controles.enableDamping = true;
     controles.dampingFactor = 0.12;
     controles.minDistance = 5;
-    controles.maxDistance = 42;
+    controles.maxDistance = 64; // con los dos pisos a la vez la cámara se aleja más
     controles.minPolarAngle = 0.12;
     controles.maxPolarAngle = 1.3; // nunca por debajo del piso
     controles.screenSpacePanning = false; // arrastrar con dos dedos desliza sobre el piso, no hacia el cielo
@@ -117,7 +122,8 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
     }
 
     const pool = crearPoolDeEstados();
-    let datos = { mesas: [], piso: 1, seleccionada: null };
+    let datos = { mesas: [], piso: 1, seleccionada: null }; // `piso`: 1, 2 o 'ambos' (los dos a la vez)
+    const pisosAVer = () => (datos.piso === 'ambos' ? [1, 2] : [datos.piso]);
     let hover = null; // la mesa bajo el mouse
     let mesasConstruidas = null; // { grupos, vistas, liberar }
     let huella = null; // identifica el conjunto de mesas: si no cambia entre dos consultas, no se reconstruyen
@@ -140,19 +146,21 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
             reconstrucciones++;
         }
 
-        aplicarEstados(mesasConstruidas.vistas, datos.mesas, { seleccionada: datos.seleccionada, hover, pisoInteractivo: datos.piso, texturas: ctx.texturas, pool });
-        tocables = zonasDeToque(mesasConstruidas.vistas, datos.piso);
+        aplicarEstados(mesasConstruidas.vistas, datos.mesas, { seleccionada: datos.seleccionada, hover, pisosInteractivos: pisosAVer(), texturas: ctx.texturas, pool });
+        tocables = zonasDeToque(mesasConstruidas.vistas, pisosAVer());
     }
 
     sincronizarMesas();
 
     function mostrarPiso() {
-        const arriba = datos.piso === 2;
+        const ambos = datos.piso === 'ambos';
+        pisos[1].grupo.visible = ambos || datos.piso === 1;
         if (pisos[2]) {
-            pisos[2].grupo.visible = arriba;
+            pisos[2].grupo.visible = ambos || datos.piso === 2;
         }
-        columnas.visible = arriba; // sin el mezzanine, las columnas no sostienen nada
-        renderer.domElement.setAttribute('aria-label', `Mapa 3D del piso ${datos.piso}: ${salon.pisos[datos.piso]?.nombre ?? ''}. Para elegir una mesa con el teclado o un lector de pantalla, usa el botón «Plano 2D».`);
+        columnas.visible = ambos; // las columnas sostienen el mezzanine: solo se ven con los dos pisos
+        const donde = ambos ? 'los dos pisos' : `el piso ${datos.piso}: ${salon.pisos[datos.piso]?.nombre ?? ''}`;
+        renderer.domElement.setAttribute('aria-label', `Mapa 3D de ${donde}. Para elegir una mesa con el teclado o un lector de pantalla, usa el botón «Plano 2D».`);
     }
 
     // ---------- Movimientos de cámara ----------
@@ -179,13 +187,27 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
         pedirCuadro();
     }
 
-    function vistaGeneral(piso) {
-        const y = alturaDe(piso);
+    /** La vista de conjunto: de un piso (1 o 2) o de los dos a la vez ('ambos'), más lejos en el celular de pie. */
+    function vistaGeneral(modo) {
         const vertical = camara.aspect < 1; // en el celular, de pie: la cámara se aleja para que entre todo el salón
-        const distancia = vertical ? 30 : 24;
+
+        // Qué tan lejos debe estar la cámara para que entre `mitadAncho` metros a cada lado (más un margen), según la forma del mapa.
+        // `factor` es lo que mide la cámara, en el sentido de la mirada, por cada unidad de `distancia`.
+        const paraElAncho = (mitadAncho, factor) => (mitadAncho + 1.5) / (Math.tan(THREE.MathUtils.degToRad(camara.fov / 2)) * camara.aspect) / factor;
+
+        if (modo === 'ambos') {
+            const distancia = Math.max(vertical ? 54 : 40, paraElAncho(ancho / 2 + 1, 1.04));
+            const destino = new THREE.Vector3(0, entrepiso * 0.5, 0.5);
+            return { destino, posicion: new THREE.Vector3(-distancia * 0.25, destino.y + distancia * 0.62, distancia * 0.8) };
+        }
+
+        const y = alturaDe(modo);
+        const distancia = Math.max(vertical ? 30 : 24, paraElAncho(ancho / 2, 1.1));
+        // El mezzanine ocupa solo la parte de atrás del edificio (hasta el borde de su baranda): se mira su centro, no el del salón.
+        const centroZ = modo === 2 ? enZ((salon.pisos[2]?.decoracion?.baranda?.[0]?.[1] ?? fondo) / 2) : 0.5;
         return {
-            destino: new THREE.Vector3(0, y, 0.5),
-            posicion: new THREE.Vector3(0, y + distancia * 0.8, distancia * 0.75),
+            destino: new THREE.Vector3(0, y, centroZ),
+            posicion: new THREE.Vector3(0, y + distancia * 0.8, centroZ + distancia * 0.75),
         };
     }
 
@@ -244,6 +266,7 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
         const inicioDelCuadro = performance.now();
         renderer.render(escena, camara);
         tiemposDeCuadro.push(performance.now() - inicioDelCuadro);
+        colocarRotulos();
         if (tiemposDeCuadro.length > 60) {
             tiemposDeCuadro.shift();
         }
@@ -285,6 +308,63 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
     const observador = new ResizeObserver(ajustarTamano);
     observador.observe(container);
 
+    // ---------- Rótulos de piso y aviso de mesa ----------
+
+    // Los rótulos «Piso 1 · Salón principal» flotan junto a cada piso cuando se ven los dos a la vez. Son elementos de la página
+    // (no de la escena): se colocan proyectando un punto del edificio a la pantalla.
+    const rotulosDePiso = [1, 2].filter((n) => salon.pisos[n]).map((numero) => {
+        const el = document.createElement('div');
+        el.className = 'rotulo-piso';
+        el.hidden = true;
+        const piso = document.createElement('b');
+        piso.textContent = `Piso ${numero}`;
+        el.append(piso, salon.pisos[numero].nombre);
+        container.append(el);
+
+        // El rótulo del piso 2 va delante del borde de su baranda; el del piso 1, delante del salón.
+        const borde = numero === 2 ? salon.pisos[2].decoracion?.baranda?.[0]?.[1] : null;
+        return { el, x: -ancho / 2 + 3, y: alturaDe(numero) + 0.3, z: (borde ? enZ(borde) : fondo / 2) + 1.4 };
+    });
+
+    const puntoProyectado = new THREE.Vector3();
+    function colocarRotulos() {
+        const visibles = datos.piso === 'ambos' && datos.seleccionada === null;
+        for (const rotulo of rotulosDePiso) {
+            puntoProyectado.set(rotulo.x, rotulo.y, rotulo.z).project(camara);
+            rotulo.el.hidden = !visibles || puntoProyectado.z > 1;
+            if (!rotulo.el.hidden) {
+                rotulo.el.style.transform = `translate(${(puntoProyectado.x * 0.5 + 0.5) * container.clientWidth}px, ${(-puntoProyectado.y * 0.5 + 0.5) * container.clientHeight}px) translate(-50%, -50%)`;
+            }
+        }
+    }
+
+    // El aviso con el nombre y el estado de la mesa, al pasar el mouse (no en pantallas táctiles: ahí se toca).
+    const aviso = document.createElement('div');
+    aviso.className = 'aviso-mesa';
+    aviso.setAttribute('role', 'tooltip');
+    aviso.hidden = true;
+    container.append(aviso);
+
+    function mostrarAviso(mesa, evento) {
+        const { titulo, detalle } = describirMesa(mesa);
+        const negrita = document.createElement('b');
+        negrita.textContent = titulo; // siempre como texto, nunca como HTML
+        aviso.replaceChildren(negrita);
+        if (detalle) {
+            const linea = document.createElement('span');
+            linea.textContent = detalle;
+            aviso.append(linea);
+        }
+        aviso.hidden = false;
+        const caja = container.getBoundingClientRect();
+        const x = Math.min(evento.clientX - caja.left + 16, caja.width - aviso.offsetWidth - 8);
+        aviso.style.transform = `translate(${Math.max(8, x)}px, ${Math.max(8, evento.clientY - caja.top + 16)}px)`;
+    }
+
+    function ocultarAviso() {
+        aviso.hidden = true;
+    }
+
     // ---------- Toques y clics ----------
 
     const rayo = new THREE.Raycaster();
@@ -304,6 +384,18 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
 
     function alPresionar(evento) {
         presion = evento.isPrimary ? { x: evento.clientX, y: evento.clientY } : null;
+        ocultarAviso();
+    }
+
+    function alSalir(evento) {
+        if (evento.pointerType === 'mouse') {
+            ocultarAviso();
+            if (hover !== null) {
+                hover = null;
+                sincronizarMesas();
+                pedirCuadro();
+            }
+        }
     }
 
     function alSoltar(evento) {
@@ -336,6 +428,12 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
             const mesa = mesaBajo(evento);
             renderer.domElement.style.cursor = mesa ? (mesa.estado === 'libre' ? 'pointer' : 'not-allowed') : 'grab';
 
+            if (mesa && !presion) {
+                mostrarAviso(mesa, evento);
+            } else {
+                ocultarAviso();
+            }
+
             if ((mesa?.id ?? null) !== hover) {
                 hover = mesa?.id ?? null;
                 sincronizarMesas();
@@ -352,6 +450,7 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
     renderer.domElement.addEventListener('pointerdown', alPresionar);
     renderer.domElement.addEventListener('pointerup', alSoltar);
     renderer.domElement.addEventListener('pointermove', alMover);
+    renderer.domElement.addEventListener('pointerleave', alSalir);
     renderer.domElement.addEventListener('webglcontextlost', alPerderContexto);
 
     // ---------- Letras ----------
@@ -443,6 +542,8 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
                     material?.dispose();
                 }
             });
+            rotulosDePiso.forEach((rotulo) => rotulo.el.remove());
+            aviso.remove();
             mesasConstruidas?.liberar();
             pool.liberar();
             ctx.liberar();
