@@ -57,7 +57,7 @@ function iniciar(raiz) {
     }
 
     const estado = {
-        piso: 1,
+        piso: 'ambos', // 1, 2 o 'ambos' (los dos pisos a la vez)
         mesas: [],
         seleccionada: null, // id de la mesa elegida
         enviando: false,

@@ -4,7 +4,7 @@ Esta guía explica cómo está armado el mapa de `/reservar` desde que lo rehici
 
 ## Qué cambió para la persona que reserva
 
-- El 3D dibuja los **dos pisos a la vez** (botón «Ambos pisos») o uno solo («Piso 1», «Piso 2»), con rótulos que flotan junto a cada piso. Con el mouse, al pasar sobre una mesa sale un aviso («Mesa 9 · 2 personas / Libre»); en pantallas táctiles se toca.
+- La página **arranca en «Ambos pisos»** (decisión de Favio). El 3D dibuja los **dos pisos a la vez** o uno solo («Piso 1», «Piso 2»), con rótulos que flotan junto a cada piso. Con el mouse, al pasar sobre una mesa sale un aviso («Mesa 9 · 2 personas / Libre»); en pantallas táctiles se toca.
 - El 2D usa el **mismo lenguaje** (madera oscura, paredes verdes con filo de latón, columnas, arañas, cuadros, apliques, jardineras y el cristal del salón privado). «Ambos pisos» dibuja los dos planos, apilados (uno al lado del otro desde 1536 px de ancho). El inicio y el panel del cliente usan el mismo plano.
 - La escena es **siempre nocturna**, con tema claro u oscuro de la página: así los números y los estados se leen igual.
 - Los estados no dependen solo del color: libre = anillo fino, reservada = anillo punteado, ocupada = relleno, «no cabe» = apagada, elegida = doble anillo.
