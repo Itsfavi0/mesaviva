@@ -192,6 +192,7 @@ export function construirEdificio(ctx) {
         const losa = new THREE.Mesh(geometria, [materiales.techo, materiales.losa]);
         losa.rotation.x = -Math.PI / 2;
         losa.position.y = -GROSOR_LOSA;
+        losa.userData.bloqueaToque = true; // el rayo del toque no debe atravesarla (ver mesaBajo en map3d.js)
         grupo.add(losa);
         const borde = bordeDeLaton(geometria, -GROSOR_LOSA);
         borde.rotation.x = -Math.PI / 2;
@@ -200,6 +201,7 @@ export function construirEdificio(ctx) {
         const tablones = new THREE.Mesh(new THREE.ShapeGeometry(forma), materiales.madera(1 / 8, 1 / 8));
         tablones.rotation.x = -Math.PI / 2;
         tablones.position.y = 0.005;
+        tablones.userData.bloqueaToque = true;
         grupo.add(tablones);
 
         // Luces empotradas bajo la losa: son el «techo» iluminado del salón de abajo.

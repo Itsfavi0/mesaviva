@@ -78,7 +78,7 @@
                 <div data-vista-2d>
                     <p class="sm:hidden mb-2 text-xs text-muted">Desliza el plano hacia los lados para ver todo el salón.</p>
                     <div class="overflow-x-auto">
-                        <div data-plano class="min-w-[720px] 2xl:min-w-0"></div>
+                        <div data-plano class="min-w-[720px]"></div>
                     </div>
                 </div>
 

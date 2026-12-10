@@ -417,12 +417,14 @@ export function aplicarEstados(vistas, mesas, { seleccionada, hover, pisosIntera
         vista.anilloPunteado.material = pool.material(`anillo:${estilo}:${encima}`);
         vista.relleno.material = pool.material(`relleno:${estilo}:${encima}`);
 
-        // El número: la textura depende del estilo; el material, de si el piso es el que se está mirando (los números del otro piso
-        // no deben atravesar la losa).
+        // El número: la textura depende del estilo; el material, de si debe verse siempre encima (el del piso que se está mirando) o
+        // detrás de lo que lo tape. Los números del piso de abajo no deben atravesar la losa: ni cuando el piso 2 es el único a la vista
+        // (no interactivo), ni con «Ambos pisos», donde el mezzanine tapa parte del piso 1.
         const interactiva = pisosInteractivos.includes(vista.piso);
-        const clave = `${estilo}:${interactiva ? 1 : 0}`;
+        const siempreEncima = interactiva && !(vista.piso === 1 && pisosInteractivos.length > 1);
+        const clave = `${estilo}:${siempreEncima ? 1 : 0}`;
         if (!vista.materialesDeInsignia.has(clave)) {
-            vista.materialesDeInsignia.set(clave, new THREE.SpriteMaterial({ map: texturas.insignia(mesa.numero, estilo), transparent: true, depthTest: !interactiva, depthWrite: false }));
+            vista.materialesDeInsignia.set(clave, new THREE.SpriteMaterial({ map: texturas.insignia(mesa.numero, estilo), transparent: true, depthTest: !siempreEncima, depthWrite: false }));
         }
         vista.insignia.material = vista.materialesDeInsignia.get(clave);
         const escala = encima ? 1.1 : estilo === 'elegida' ? 0.95 : 0.85;

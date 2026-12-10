@@ -30,7 +30,7 @@ export function elegirCalidad({ ancho, alto, tactil, forzada }) {
  * @param {{ ventanaMs?: number, umbralMs?: number, alLento: () => void }} opciones
  * @returns {{ cuadro(ahoraMs: number): void, detener(): void, activo(): boolean }}
  */
-export function vigilarCuadros({ ventanaMs = 4000, umbralMs = 33, alLento }) {
+export function vigilarCuadros({ ventanaMs = 4000, umbralMs = 40, alLento }) {
     const CUADROS_DE_CALENTAMIENTO = 5;
     const PAUSA_MAXIMA_MS = 250;
     let activo = true;

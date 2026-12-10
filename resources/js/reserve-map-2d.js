@@ -584,7 +584,11 @@ function iniciar(raiz) {
             const instancia = createMap3D($('[data-mapa3d]'), {
                 salon: cfg.salon,
                 onSelect: elegirPorId,
-                describirMesa: (mesa) => ({ titulo: `Mesa ${mesa.numero} · ${mesa.capacidad} personas`, detalle: (ESTADOS[mesa.estado] ?? ESTADOS.no_cabe).etiqueta }),
+                pisoInicial: estado.piso,
+                describirMesa: (mesa) => ({
+                    titulo: `Mesa ${mesa.numero} · ${mesa.capacidad} personas`,
+                    detalle: mesa.id === estado.seleccionada ? SELECCIONADA.etiqueta : (ESTADOS[mesa.estado] ?? ESTADOS.no_cabe).etiqueta,
+                }),
                 onError: () => {
                     // Un mapa que ya se cerró (el navegador recoge sus contextos viejos) no debe apagar el que está abierto.
                     if (mapa3d !== instancia) {

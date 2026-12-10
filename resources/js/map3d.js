@@ -53,7 +53,7 @@ export function createMap3D(container, opciones) {
     });
 
     let actual = null;
-    let ultimosDatos = { mesas: [], piso: 1, seleccionada: null };
+    let ultimosDatos = { mesas: [], piso: opciones.pisoInicial ?? 1, seleccionada: null };
     let reconstruyendo = false;
     let destruido = false;
 
@@ -67,7 +67,7 @@ export function createMap3D(container, opciones) {
         // Si algo falla a medias (WebGL a medio camino, un dato raro), se libera lo creado: si no, el lienzo se quedaría en
         // la página y el siguiente intento pondría un segundo encima.
         try {
-            return construirMapa(container, renderer, { ...opciones, calidad }, vigilante);
+            return construirMapa(container, renderer, { ...opciones, calidad, pisoInicial: ultimosDatos.piso }, vigilante);
         } catch (error) {
             vigilante?.detener();
             liberarRenderer(renderer);
@@ -83,13 +83,15 @@ export function createMap3D(container, opciones) {
         reconstruyendo = true;
         aparatoLento = true;
         try {
+            const vista = actual.vista(); // la cámara donde la dejó la persona: el mapa nuevo no vuelve a la vista de conjunto
             actual.destroy();
             actual = crear('ligera');
+            actual.vista(vista);
             actual.update(ultimosDatos);
         } catch (error) {
             // El mapa viejo ya se destruyó y el nuevo no se pudo crear: queda un mapa vacío que no hace nada (así `update` o un
             // segundo `destroy` no tocan nada liberado) y se avisa para que la página vuelva al plano 2D.
-            actual = { update() {}, centrar() {}, estadisticas: () => ({ calidad: 'ligera' }), destroy() {} };
+            actual = { update() {}, centrar() {}, vista() {}, estadisticas: () => ({ calidad: 'ligera' }), destroy() {} };
             opciones.onError?.(error);
         } finally {
             reconstruyendo = false;
@@ -151,7 +153,7 @@ function liberarRenderer(renderer) {
     renderer.domElement.remove();
 }
 
-function construirMapa(container, renderer, { salon, onSelect, onError = () => {}, describirMesa = (mesa) => ({ titulo: `Mesa ${mesa.numero}`, detalle: '' }), calidad = 'alta' }, vigilante = null) {
+function construirMapa(container, renderer, { salon, onSelect, onError = () => {}, describirMesa = (mesa) => ({ titulo: `Mesa ${mesa.numero}`, detalle: '' }), calidad = 'alta', pisoInicial = 1 }, vigilante = null) {
     // En calidad ligera la pantalla se dibuja con menos píxeles: es lo que más alivia a una tarjeta gráfica de celular.
     if (calidad === 'ligera') {
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
@@ -184,6 +186,12 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
     // ---------- El edificio ----------
 
     const { pisos, paredes, columnas } = construirEdificio(ctx);
+    const bloqueadoresDeToque = []; // lo que tapa a las mesas de abajo: la losa del mezzanine
+    pisos[2]?.grupo.traverse((objeto) => {
+        if (objeto.userData.bloqueaToque) {
+            bloqueadoresDeToque.push(objeto);
+        }
+    });
     for (const piso of Object.values(pisos)) {
         escena.add(piso.grupo);
     }
@@ -197,7 +205,7 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
     }
 
     const pool = crearPoolDeEstados();
-    let datos = { mesas: [], piso: 1, seleccionada: null }; // `piso`: 1, 2 o 'ambos' (los dos a la vez)
+    let datos = { mesas: [], piso: pisoInicial, seleccionada: null }; // `piso`: 1, 2 o 'ambos' (los dos a la vez)
     const pisosAVer = () => (datos.piso === 'ambos' ? [1, 2] : [datos.piso]);
     let hover = null; // la mesa bajo el mouse
     let mesasConstruidas = null; // { grupos, vistas, liberar }
@@ -439,7 +447,8 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
         aviso.hidden = false;
         const caja = container.getBoundingClientRect();
         const x = Math.min(evento.clientX - caja.left + 16, caja.width - aviso.offsetWidth - 8);
-        aviso.style.transform = `translate(${Math.max(8, x)}px, ${Math.max(8, evento.clientY - caja.top + 16)}px)`;
+        const y = Math.min(evento.clientY - caja.top + 16, caja.height - aviso.offsetHeight - 8);
+        aviso.style.transform = `translate(${Math.max(8, x)}px, ${Math.max(8, y)}px)`;
     }
 
     function ocultarAviso() {
@@ -459,8 +468,10 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
         // Las mallas nuevas (cada consulta de 10 s) calculan su matriz al dibujarse: se actualizan aquí por si el toque
         // llega en el mismo cuadro, antes del dibujo.
         escena.updateMatrixWorld();
-        const golpe = rayo.intersectObjects(tocables, false)[0];
-        return golpe ? datos.mesas.find((mesa) => mesa.id === golpe.object.userData.mesaId) ?? null : null;
+        // El rayo también prueba la losa del mezzanine (si se ve): una mesa del piso 1 tapada por ella no se toca ni da aviso.
+        const bloqueadores = pisos[2]?.grupo.visible ? bloqueadoresDeToque : [];
+        const primero = rayo.intersectObjects([...tocables, ...bloqueadores], false)[0];
+        return primero?.object.userData.mesaId === undefined ? null : datos.mesas.find((mesa) => mesa.id === primero.object.userData.mesaId) ?? null;
     }
 
     function alPresionar(evento) {
@@ -557,7 +568,7 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
     ajustarTamano();
     mostrarPiso();
     {
-        const { destino, posicion } = vistaGeneral(1);
+        const { destino, posicion } = vistaGeneral(pisoInicial);
         controles.target.copy(destino);
         camara.position.copy(posicion);
     }
@@ -584,6 +595,19 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
         },
 
         centrar,
+
+        /** Sin argumentos, la posición de la cámara; con una posición guardada, la restaura (al reconstruir el mapa en calidad ligera). */
+        vista(guardada) {
+            if (guardada) {
+                controles.target.copy(guardada.destino);
+                camara.position.copy(guardada.posicion);
+                animacion = null;
+                pedirCuadro();
+                return undefined;
+            }
+
+            return { destino: controles.target.clone(), posicion: camara.position.clone() };
+        },
 
         /**
          * Cifras para diagnosticar (se leen desde la consola con `?diagnostico=1`): cuánta memoria de GPU usa la escena y

@@ -5,7 +5,7 @@ Esta guía explica cómo está armado el mapa de `/reservar` desde que lo rehici
 ## Qué cambió para la persona que reserva
 
 - La página **arranca en «Ambos pisos»** (decisión de Favio). El 3D dibuja los **dos pisos a la vez** o uno solo («Piso 1», «Piso 2»), con rótulos que flotan junto a cada piso. Con el mouse, al pasar sobre una mesa sale un aviso («Mesa 9 · 2 personas / Libre»); en pantallas táctiles se toca.
-- El 2D usa el **mismo lenguaje** (madera oscura, paredes verdes con filo de latón, columnas, arañas, cuadros, apliques, jardineras y el cristal del salón privado). «Ambos pisos» dibuja los dos planos, apilados (uno al lado del otro desde 1536 px de ancho). El inicio y el panel del cliente usan el mismo plano.
+- El 2D usa el **mismo lenguaje** (madera oscura, paredes verdes con filo de latón, columnas, arañas, cuadros, apliques, jardineras y el cristal del salón privado). «Ambos pisos» dibuja los dos planos, apilados, uno debajo del otro (lado a lado, con el tope de 1280 px de ancho de la página, cada plano quedaba de ~380 px y las mesas de unos 12 px). El inicio y el panel del cliente usan el mismo plano.
 - La escena es **siempre nocturna**, con tema claro u oscuro de la página: así los números y los estados se leen igual.
 - Los estados no dependen solo del color: libre = anillo fino, reservada = anillo punteado, ocupada = relleno, «no cabe» = apagada, elegida = doble anillo.
 
@@ -56,7 +56,7 @@ Ideas que conviene tener claras:
 - **Alta** (computadoras): luces puntuales (una por piso), brillos (sprites) y texturas completas.
 - **Ligera:** sin `PointLight`, sin sprites de brillo, texturas a la mitad, botellas y copas con menos detalle y resolución de pantalla limitada a 1,5.
 - Arranca en ligera si el aparato es táctil (`pointer: coarse`) y el lado menor de la ventana es de 820 px o menos. Si no, en alta.
-- **Baja sola:** durante los primeros 4 segundos el mapa dibuja sin parar y `vigilarCuadros` mide el tiempo **entre** cuadros (descarta 5 de calentamiento y pausas de más de 250 ms). Si el promedio pasa de 33 ms, el mapa se reconstruye **una sola vez** en ligera (con los mismos datos) y no vuelve a subir; los mapas que se abran después en esa página (al volver del 2D) ya arrancan en ligera.
+- **Baja sola:** durante los primeros 4 segundos el mapa dibuja sin parar y `vigilarCuadros` mide el tiempo **entre** cuadros (descarta 5 de calentamiento y pausas de más de 250 ms). Si el promedio pasa de 40 ms (un aparato que limita los cuadros a 30 Hz da ~33 ms y no cuenta como lento), el mapa se reconstruye **una sola vez** en ligera (con los mismos datos) y no vuelve a subir; los mapas que se abran después en esa página (al volver del 2D) ya arrancan en ligera.
 - `?calidad=alta` o `?calidad=ligera` en la dirección **fuerza** una: con `alta` nunca cambia sola.
 - **Diagnóstico:** con `?diagnostico=1`, `window.__mapa3d.estadisticas()` devuelve `{ calidad, objetos, reconstrucciones, geometrias, texturas, programas, llamadas, cuadro_ms }`, y `window.__mapa3d.bajarALigera()` fuerza la bajada para probarla. Para buscar fugas: alterna 3D/2D 20 veces **en el mismo estado de vista** y compara `objetos`, `geometrias` y `texturas`.
 
@@ -71,7 +71,7 @@ Ejemplo: una columna más en el piso 1.
 
 ## Límites conocidos
 
-- No se probó en un celular real todavía (el 3D se verificó con la ventana del navegador, en escritorio y con tema claro y oscuro); la calidad ligera y su umbral de 33 ms se ajustarán con esa prueba.
+- No se probó en un celular real todavía (el 3D se verificó con la ventana del navegador, en escritorio y con tema claro y oscuro); la calidad ligera y su umbral de 40 ms se ajustarán con esa prueba.
 - La mesa `cuadrada` se dibuja redonda en el 2D y cuadrada en el 3D.
 - No hay pantalla completa ni manejo del 3D con teclado (para eso está el botón «Plano 2D»).
 - El primer cuadro tarda (compilar programas de la GPU); después queda fluido en computadora.
