@@ -13,6 +13,76 @@
                 <p class="font-medium text-sm text-ocupada">{{ session('error') }}</p>
             @endif
 
+            {{-- Buscar a quien llega: por su nombre, entre las reservas de hoy. --}}
+            <form method="GET" action="{{ route('mesas.index') }}" role="search" class="tarjeta p-4 sm:p-6 space-y-3">
+                <label for="buscar" class="block text-sm font-medium text-fg">Buscar a un cliente de hoy</label>
+                <div class="flex flex-wrap items-center gap-2">
+                    <x-text-input id="buscar" name="buscar" type="search" class="block w-full sm:w-80" :value="$buscar" maxlength="60"
+                                  placeholder="Nombre o apellido" autocomplete="off" />
+                    @if ($turno)
+                        <input type="hidden" name="turno_id" value="{{ $turno->id }}">
+                    @endif
+                    <button type="submit" class="btn btn-primary">Buscar</button>
+                    @if ($buscar !== '')
+                        <a href="{{ route('mesas.index', array_filter(['turno_id' => $turno?->id])) }}" class="btn btn-secondary">Limpiar</a>
+                    @endif
+                </div>
+                @if ($avisoBusqueda)
+                    <p role="alert" class="text-sm font-medium text-ocupada">{{ $avisoBusqueda }}</p>
+                @endif
+            </form>
+
+            @if ($resultados !== null)
+                <section class="tarjeta p-4 sm:p-6 space-y-3" aria-labelledby="titulo-resultados">
+                    <h3 id="titulo-resultados" class="titulo text-2xl text-fg">
+                        {{ $resultados->count() }} {{ $resultados->count() === 1 ? 'reserva' : 'reservas' }} de hoy para «{{ $buscar }}»
+                    </h3>
+
+                    @forelse ($resultados as $r)
+                        <div class="border border-line rounded-xl p-4 flex flex-wrap items-center gap-3">
+                            <span class="sello" aria-hidden="true">{{ $r['mesa'] }}</span>
+                            <div class="min-w-0 flex-1">
+                                <p class="titulo text-xl text-fg">{{ $r['cliente'] }}</p>
+                                <p class="text-sm text-muted">
+                                    {{ $r['personas'] }} {{ $r['personas'] === 1 ? 'persona' : 'personas' }} · Mesa {{ $r['mesa'] }} · {{ $r['zona'] }} · Piso {{ $r['piso'] }}
+                                    · {{ $r['turno'] }} ({{ $r['hora_inicio'] }} a {{ $r['hora_fin'] }})
+                                    @if ($r['hora_llegada'])
+                                        · llegó a las {{ $r['hora_llegada'] }}
+                                    @endif
+                                </p>
+                            </div>
+                            <span @class(['etiqueta', 'etiqueta-apartada' => $r['estado'] === 'confirmada', 'etiqueta-ocupada' => $r['estado'] === 'sentada'])>
+                                {{ ['confirmada' => 'Reservada', 'sentada' => 'Sentada', 'completada' => config('mesaviva.pedidos') ? 'Pagada' : 'Visita terminada'][$r['estado']] ?? $r['estado'] }}
+                            </span>
+
+                            <div class="flex flex-wrap gap-2">
+                                @if ($r['estado'] === 'confirmada')
+                                    {{-- El botón se desactiva al enviar: un doble clic no repite la acción. --}}
+                                    <form method="POST" action="{{ route('reservas.sentar', $r['id']) }}" x-data="{ enviando: false }" x-on:submit="enviando = true">
+                                        @csrf
+                                        @method('PATCH')
+                                        <x-volver-a-mesas :buscar="$buscar" :turno="$turno?->id" />
+                                        <x-primary-button x-bind:disabled="enviando">Sentar</x-primary-button>
+                                    </form>
+                                @elseif ($r['estado'] === 'sentada' && ! config('mesaviva.pedidos'))
+                                    <form method="POST" action="{{ route('reservas.terminar', $r['id']) }}" x-data="{ enviando: false }" x-on:submit="enviando = true">
+                                        @csrf
+                                        @method('PATCH')
+                                        <x-volver-a-mesas :buscar="$buscar" :turno="$turno?->id" />
+                                        <x-secondary-button type="submit" x-bind:disabled="enviando">Terminó</x-secondary-button>
+                                    </form>
+                                @elseif ($r['estado'] === 'sentada' && config('mesaviva.pedidos') && auth()->user()->esAdministrador())
+                                    <a href="{{ route('tickets.show', $r['id']) }}" class="btn btn-primary">Cuenta</a>
+                                @endif
+                                <a href="{{ route('mesas.index', ['turno_id' => $r['turno_id']]) }}" class="btn btn-secondary">Ver el turno</a>
+                            </div>
+                        </div>
+                    @empty
+                        <p class="text-sm text-muted">No hay reservas de hoy a nombre de «{{ $buscar }}».</p>
+                    @endforelse
+                </section>
+            @endif
+
             <div class="space-y-3">
                 <p class="text-sm text-muted">{{ $hoy->translatedFormat('l j \d\e F \d\e Y') }}</p>
 
@@ -63,6 +133,7 @@
                                                   x-data="{ enviando: false }" x-on:submit="enviando = true">
                                                 @csrf
                                                 @method('PATCH')
+                <x-volver-a-mesas :buscar="$buscar" :turno="$turno?->id" />
                                                 <x-primary-button x-bind:disabled="enviando">Sentar</x-primary-button>
                                             </form>
                                             @if ($turnoIniciado)
@@ -70,6 +141,7 @@
                                                       x-data="{ enviando: false }" x-on:submit="enviando = true">
                                                     @csrf
                                                     @method('PATCH')
+                <x-volver-a-mesas :buscar="$buscar" :turno="$turno?->id" />
                                                     <x-secondary-button type="submit" x-bind:disabled="enviando">No se presentó</x-secondary-button>
                                                 </form>
                                             @endif
@@ -81,6 +153,7 @@
                                                   x-data="{ enviando: false }" x-on:submit="enviando = true">
                                                 @csrf
                                                 @method('PATCH')
+                <x-volver-a-mesas :buscar="$buscar" :turno="$turno?->id" />
                                                 <x-secondary-button type="submit" x-bind:disabled="enviando">Terminó</x-secondary-button>
                                             </form>
                                         </div>

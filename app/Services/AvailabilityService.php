@@ -69,6 +69,46 @@ class AvailabilityService
     }
 
     /**
+     * Las reservas vivas de un día cuyo cliente tiene `$nombre` en su nombre (sin importar mayúsculas ni tildes),
+     * para que el personal encuentre a quien llega sin recorrer los pisos y los turnos. Cuentan las confirmadas,
+     * las sentadas y las completadas; no las canceladas ni las «no se presentó». Ordenadas por turno y mesa.
+     *
+     * Los comodines del `LIKE` (`%`, `_`) y la barra se escapan: lo que se escribe se busca tal cual.
+     *
+     * @return Collection<int, array{id: int, cliente: string, personas: int, estado: string, mesa: int, zona: string, piso: int, turno_id: int, turno: string, hora_inicio: string, hora_fin: string, hora_llegada: ?string}>
+     */
+    public function buscarReservas(CarbonImmutable $date, string $nombre): Collection
+    {
+        $patron = '%'.addcslashes($nombre, '\\%_').'%';
+
+        return Reserva::query()
+            ->where('fecha_reserva', $date->toDateString())
+            ->whereHas('estado', fn ($estado) => $estado->whereIn('codigo', ['confirmada', 'sentada', 'completada']))
+            ->whereHas('user', fn ($usuario) => $usuario->where('name', 'like', $patron))
+            ->with(['user', 'mesa.zona', 'turno', 'estado'])
+            ->get()
+            ->sortBy([
+                fn (Reserva $a, Reserva $b) => $a->turno->hora_inicio <=> $b->turno->hora_inicio,
+                fn (Reserva $a, Reserva $b) => $a->mesa->numero <=> $b->mesa->numero,
+            ])
+            ->map(fn (Reserva $reserva) => [
+                'id' => $reserva->id,
+                'cliente' => $reserva->user->name,
+                'personas' => $reserva->personas,
+                'estado' => $reserva->estado->codigo,
+                'mesa' => $reserva->mesa->numero,
+                'zona' => $reserva->mesa->zona->nombre,
+                'piso' => $reserva->mesa->piso,
+                'turno_id' => $reserva->turno_id,
+                'turno' => $reserva->turno->nombre,
+                'hora_inicio' => substr($reserva->turno->hora_inicio, 0, 5),
+                'hora_fin' => substr($reserva->turno->hora_fin, 0, 5),
+                'hora_llegada' => $reserva->hora_llegada?->format('H:i'),
+            ])
+            ->values();
+    }
+
+    /**
      * Cuántas mesas activas hay libres, reservadas y ocupadas en un turno. No hay tamaño de grupo: sirve
      * para contar «cuánto queda» en general (por ejemplo, el inicio del sitio).
      *

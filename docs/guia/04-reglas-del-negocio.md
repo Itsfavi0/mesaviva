@@ -539,3 +539,15 @@ Límites: la ocupación usa las mesas y turnos activos **de hoy** (si se desacti
 **La asistencia** (`SalesReport::attendance`) cuenta las reservas del rango por su fecha: `llegaron` (sentadas o completadas), `no_presentado`, `canceladas` y `por_llegar` (confirmadas). La tasa es `llegaron ÷ (llegaron + no se presentaron)`; las canceladas no cuentan porque el cliente avisó y la mesa se liberó. Si nadie tenía que llegar, no hay tasa (`null`, se muestra «—»).
 
 **Qué quedó sin tocar:** las tablas `pedidos`, `items_pedido` y `pagos`, `OrderService`, `TicketService`, la cocina y sus pruebas. Quedan dormidos, no borrados.
+
+## Buscar a un cliente en «Mesas de hoy»
+
+Cuando alguien llega, el personal no tiene por qué saber en qué piso ni en qué turno está su mesa: en «Mesas de hoy» hay un buscador, **«Buscar a un cliente de hoy»**. Se escribe una parte del nombre o del apellido (`ana`, `quispe`, `qui`) y aparecen **sus reservas de hoy** con la mesa, la zona, el piso, el turno y su estado, y el botón **Sentar** (o **Terminó**, si ya está sentada y los pedidos están apagados) en la misma tarjeta.
+
+- **Qué encuentra** (`AvailabilityService::buscarReservas`): las reservas de **hoy** que están `confirmada`, `sentada` o `completada`, de un cliente cuyo nombre contiene lo escrito. No aparecen las canceladas ni las «no se presentó», ni las de otros días. Sin importar mayúsculas ni tildes (`aná` encuentra a Ana), porque la comparación de MySQL (`utf8mb4_unicode_ci`) las ignora. Ordenadas por turno y número de mesa: si Ana almuerza y cena, salen las dos.
+- **Lo que se escribe se busca tal cual:** los comodines del `LIKE` (`%`, `_`) y la barra se escapan, así que `%%` no lista a todo el mundo. Hacen falta **2 letras como mínimo** (con una sola, avisa) y el texto se recorta a 60 letras; un `?buscar[]=x` raro en la dirección se ignora en vez de dar error. Lo que se escribe y el nombre del cliente salen siempre como **texto**, nunca como HTML.
+- **Después de sentar o terminar, se vuelve a la misma pantalla:** los formularios mandan escondidos `buscar` y `turno_id` (componente `<x-volver-a-mesas>`) y el controlador redirige a `mesas.index` con esos dos valores (`StaffTableController::volverA`). Solo acepta un texto corto y un número, y la dirección es siempre la de esta pantalla (no hay redirección abierta). Antes, al sentar desde una tarjeta se perdía el turno elegido; ahora se conserva.
+- **Quién puede:** el personal y el administrador (es la misma ruta de «Mesas de hoy», con `role:personal`); un cliente recibe 403.
+
+Pruebas: `tests/Feature/StaffSearchTest.php` (22).
+
