@@ -18,11 +18,10 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { ladoDe } from './geometria-mesa.js';
 import { crearContexto } from './map3d/contexto.js';
-import { PALETA } from './map3d/paleta.js';
+import { ALTURA_MESA, PALETA } from './map3d/paleta.js';
 import { construirEdificio, ocultarParedes } from './map3d/edificio.js';
-import { dibujarMesa } from './map3d/mobiliario.js';
+import { aplicarEstados, construirMesas, construirMobiliarioFijo, crearPoolDeEstados, huellaDeMesas, zonasDeToque } from './map3d/mobiliario.js';
 
 const MOVIMIENTO_MAXIMO_CLIC = 6; // píxeles: si el dedo se movió más, fue un giro y no un toque
 
@@ -79,8 +78,8 @@ function liberarRenderer(renderer) {
 }
 
 function construirMapa(container, renderer, { salon, onSelect, onError = () => {}, calidad: opcionesDeCalidad = 'alta' }) {
-    const ctx = crearContexto({ container, salon, calidad: opcionesDeCalidad });
-    const { ancho, fondo, entrepiso, alturaDe, enX, enZ, material, geometria } = ctx;
+    const ctx = crearContexto({ salon, calidad: opcionesDeCalidad });
+    const { ancho, fondo, alturaDe, enX, enZ } = ctx;
     const reducirMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     // ---------- Escena, cámara y controles ----------
@@ -109,42 +108,43 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
         escena.add(piso.grupo);
     }
 
-    // ---------- Las mesas ----------
+    // ---------- Mobiliario fijo y mesas ----------
 
-    const tocables = []; // los tableros: lo único que responde al clic
-    let datos = { mesas: [], piso: 1, seleccionada: null };
-    let halo = null;
-
-    function dibujarMesas() {
-        tocables.length = 0;
-        if (halo) {
-            halo.removeFromParent();
-            halo = null;
-        }
-
-        for (const [numero, piso] of Object.entries(pisos)) {
-            for (const hijo of [...piso.mesas.children]) {
-                hijo.traverse((objeto) => objeto.isSprite && objeto.material.dispose());
-                piso.mesas.remove(hijo);
-            }
-            const delPiso = datos.mesas.filter((mesa) => mesa.piso === Number(numero));
-            for (const mesa of delPiso) {
-                piso.mesas.add(dibujarMesa(ctx, mesa, { interactiva: Number(numero) === datos.piso, seleccionada: datos.seleccionada, tocables }));
-            }
-        }
-
-        const elegida = datos.mesas.find((mesa) => mesa.id === datos.seleccionada);
-        if (elegida && pisos[elegida.piso]) {
-            const radio = ladoDe(salon, elegida.capacidad) * (elegida.forma === 'rectangular' ? 0.9 : 0.5) + 0.75;
-            halo = new THREE.Mesh(
-                geometria(`halo:${radio}`, () => new THREE.RingGeometry(radio, radio + 0.14, 48)),
-                material('primary', { side: THREE.DoubleSide }),
-            );
-            halo.rotation.x = -Math.PI / 2;
-            halo.position.set(enX(elegida.pos_x), 0.03, enZ(elegida.pos_z));
-            pisos[elegida.piso].mesas.add(halo);
-        }
+    // La barra, las arañas y la recepción no dependen de las mesas: se construyen una vez.
+    const fijo = construirMobiliarioFijo(ctx);
+    for (const [numero, grupo] of Object.entries(fijo)) {
+        pisos[numero].grupo.add(grupo);
     }
+
+    const pool = crearPoolDeEstados();
+    let datos = { mesas: [], piso: 1, seleccionada: null };
+    let hover = null; // la mesa bajo el mouse
+    let mesasConstruidas = null; // { grupos, vistas, liberar }
+    let huella = null; // identifica el conjunto de mesas: si no cambia entre dos consultas, no se reconstruyen
+    let reconstrucciones = 0; // cuántas veces se construyeron las mesas (para el diagnóstico)
+    let tocables = []; // las zonas de toque del piso que se está mirando: lo único que responde al clic
+
+    /**
+     * Pone al día las mesas con los datos nuevos. Las mesas (mantel, sillas, vela...) se construyen una vez y solo se rehacen si
+     * cambia el conjunto de mesas del local; con cada consulta de 10 s solo cambian los anillos, rellenos y números.
+     */
+    function sincronizarMesas() {
+        const nueva = huellaDeMesas(datos.mesas);
+        if (nueva !== huella) {
+            mesasConstruidas?.liberar();
+            mesasConstruidas = construirMesas(ctx, datos.mesas, pool);
+            for (const [numero, grupo] of Object.entries(mesasConstruidas.grupos)) {
+                pisos[numero].mesas.add(grupo);
+            }
+            huella = nueva;
+            reconstrucciones++;
+        }
+
+        aplicarEstados(mesasConstruidas.vistas, datos.mesas, { seleccionada: datos.seleccionada, hover, pisoInteractivo: datos.piso, texturas: ctx.texturas, pool });
+        tocables = zonasDeToque(mesasConstruidas.vistas, datos.piso);
+    }
+
+    sincronizarMesas();
 
     function mostrarPiso() {
         const arriba = datos.piso === 2;
@@ -335,6 +335,12 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
             }
             const mesa = mesaBajo(evento);
             renderer.domElement.style.cursor = mesa ? (mesa.estado === 'libre' ? 'pointer' : 'not-allowed') : 'grab';
+
+            if ((mesa?.id ?? null) !== hover) {
+                hover = mesa?.id ?? null;
+                sincronizarMesas();
+                pedirCuadro();
+            }
         });
     }
 
@@ -354,7 +360,8 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
     // letreros y los números cuando termina de cargar la letra del sitio.
     function aplicarTema() {
         ctx.repintar();
-        dibujarMesas();
+        mesasConstruidas.reiniciarInsignias();
+        sincronizarMesas();
         pedirCuadro();
     }
 
@@ -383,7 +390,7 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
             datos = { mesas: nuevos.mesas ?? [], piso: nuevos.piso ?? 1, seleccionada: nuevos.seleccionada ?? null };
 
             mostrarPiso();
-            dibujarMesas();
+            sincronizarMesas();
 
             if (datos.piso !== anterior.piso) {
                 centrar();
@@ -407,7 +414,10 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
             const { memory, render, programs } = renderer.info;
             const promedio = tiemposDeCuadro.length ? tiemposDeCuadro.reduce((a, b) => a + b, 0) / tiemposDeCuadro.length : 0;
 
-            return { calidad: 'alta', geometrias: memory.geometries, texturas: memory.textures, programas: programs?.length ?? 0, llamadas: render.calls, cuadro_ms: Number(promedio.toFixed(2)) };
+            let objetos = 0;
+            escena.traverse(() => objetos++);
+
+            return { calidad: 'alta', objetos, reconstrucciones, geometrias: memory.geometries, texturas: memory.textures, programas: programs?.length ?? 0, llamadas: render.calls, cuadro_ms: Number(promedio.toFixed(2)) };
         },
 
         destroy() {
@@ -433,6 +443,8 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
                     material?.dispose();
                 }
             });
+            mesasConstruidas?.liberar();
+            pool.liberar();
             ctx.liberar();
             liberarRenderer(renderer);
         },
