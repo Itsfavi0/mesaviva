@@ -51,7 +51,7 @@
                                     @endif
                                 </p>
                             </div>
-                            <span @class(['etiqueta', 'etiqueta-apartada' => $r['estado'] === 'confirmada', 'etiqueta-ocupada' => $r['estado'] === 'sentada'])>
+                            <span @class(['etiqueta', 'etiqueta-apartada' => $r['estado'] === 'confirmada', 'etiqueta-ocupada' => $r['estado'] === 'sentada', 'border border-line text-muted' => $r['estado'] === 'completada'])>
                                 {{ ['confirmada' => 'Reservada', 'sentada' => 'Sentada', 'completada' => config('mesaviva.pedidos') ? 'Pagada' : 'Visita terminada'][$r['estado']] ?? $r['estado'] }}
                             </span>
 
@@ -65,7 +65,7 @@
                                         <x-primary-button x-bind:disabled="enviando">Sentar</x-primary-button>
                                     </form>
                                 @elseif ($r['estado'] === 'sentada' && ! config('mesaviva.pedidos'))
-                                    <form method="POST" action="{{ route('reservas.terminar', $r['id']) }}" x-data="{ enviando: false }" x-on:submit="enviando = true">
+                                    <form method="POST" action="{{ route('reservas.terminar', $r['id']) }}" x-data="{ enviando: false }" x-on:submit="if (! confirm(@js('¿Marcar que la visita terminó? No se puede deshacer.'))) { $event.preventDefault(); return; } enviando = true">
                                         @csrf
                                         @method('PATCH')
                                         <x-volver-a-mesas :buscar="$buscar" :turno="$turno?->id" />
@@ -74,7 +74,7 @@
                                 @elseif ($r['estado'] === 'sentada' && config('mesaviva.pedidos') && auth()->user()->esAdministrador())
                                     <a href="{{ route('tickets.show', $r['id']) }}" class="btn btn-primary">Cuenta</a>
                                 @endif
-                                <a href="{{ route('mesas.index', ['turno_id' => $r['turno_id']]) }}" class="btn btn-secondary">Ver el turno</a>
+                                <a href="{{ route('mesas.index', array_filter(['turno_id' => $r['turno_id'], 'buscar' => $buscar])) }}" class="btn btn-secondary">Ver el turno</a>
                             </div>
                         </div>
                     @empty
@@ -88,7 +88,7 @@
 
                 <div class="flex flex-wrap gap-2">
                     @foreach ($turnos as $t)
-                        <a href="{{ route('mesas.index', ['turno_id' => $t->id]) }}"
+                        <a href="{{ route('mesas.index', array_filter(['turno_id' => $t->id, 'buscar' => $buscar])) }}"
                            @class(['btn', 'btn-primary' => $turno?->is($t), 'btn-secondary' => ! $turno?->is($t)])
                            @if ($turno?->is($t)) aria-current="true" @endif>
                             {{ $t->nombre }} · {{ substr($t->hora_inicio, 0, 5) }} a {{ substr($t->hora_fin, 0, 5) }}
@@ -133,7 +133,7 @@
                                                   x-data="{ enviando: false }" x-on:submit="enviando = true">
                                                 @csrf
                                                 @method('PATCH')
-                <x-volver-a-mesas :buscar="$buscar" :turno="$turno?->id" />
+                                                <x-volver-a-mesas :buscar="$buscar" :turno="$turno?->id" />
                                                 <x-primary-button x-bind:disabled="enviando">Sentar</x-primary-button>
                                             </form>
                                             @if ($turnoIniciado)
@@ -141,7 +141,7 @@
                                                       x-data="{ enviando: false }" x-on:submit="enviando = true">
                                                     @csrf
                                                     @method('PATCH')
-                <x-volver-a-mesas :buscar="$buscar" :turno="$turno?->id" />
+                                                    <x-volver-a-mesas :buscar="$buscar" :turno="$turno?->id" />
                                                     <x-secondary-button type="submit" x-bind:disabled="enviando">No se presentó</x-secondary-button>
                                                 </form>
                                             @endif
@@ -150,10 +150,10 @@
                                         {{-- Sin pedidos no hay cuenta: el personal cierra la visita cuando el cliente se va. --}}
                                         <div class="flex flex-wrap gap-2 pt-1">
                                             <form method="POST" action="{{ route('reservas.terminar', $mesa['reserva']['id']) }}"
-                                                  x-data="{ enviando: false }" x-on:submit="enviando = true">
+                                                  x-data="{ enviando: false }" x-on:submit="if (! confirm(@js('¿Marcar que la visita terminó? No se puede deshacer.'))) { $event.preventDefault(); return; } enviando = true">
                                                 @csrf
                                                 @method('PATCH')
-                <x-volver-a-mesas :buscar="$buscar" :turno="$turno?->id" />
+                                                <x-volver-a-mesas :buscar="$buscar" :turno="$turno?->id" />
                                                 <x-secondary-button type="submit" x-bind:disabled="enviando">Terminó</x-secondary-button>
                                             </form>
                                         </div>

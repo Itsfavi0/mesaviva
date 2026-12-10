@@ -155,3 +155,36 @@ it('shows the search box on the plain screen too', function () {
         ->assertSee('name="buscar"', false)
         ->assertSee('Buscar');
 });
+
+it('keeps the search and the shift when finishing a visit from the results', function () {
+    config(['mesaviva.pedidos' => false]);
+    $reserva = ($this->reserva)($this->ana, ($this->mesa)(4), null, 'sentada');
+
+    $this->actingAs($this->personal)->patch("/reservas/{$reserva->id}/terminar", ['buscar' => 'ana', 'turno_id' => $this->cena1->id])
+        ->assertRedirect(route('mesas.index', ['buscar' => 'ana', 'turno_id' => $this->cena1->id]));
+});
+
+it('answers JSON when finishing a visit: 200 for a seated one and 409 for one that is not', function () {
+    config(['mesaviva.pedidos' => false]);
+    $sentada = ($this->reserva)($this->ana, ($this->mesa)(4), null, 'sentada');
+    $confirmada = ($this->reserva)($this->bruno, ($this->mesa)(5));
+
+    $this->actingAs($this->personal)->patchJson("/reservas/{$sentada->id}/terminar")
+        ->assertOk()->assertJsonPath('estado', 'completada');
+    $this->actingAs($this->personal)->patchJson("/reservas/{$confirmada->id}/terminar")->assertStatus(409);
+});
+
+it('keeps the search when going to see the shift of a result', function () {
+    ($this->reserva)($this->ana, ($this->mesa)(4));
+
+    expect(($this->resultados)('buscar=ana'))->toContain('buscar=ana');
+});
+
+it('asks for confirmation before finishing a visit', function () {
+    config(['mesaviva.pedidos' => false]);
+    ($this->reserva)($this->ana, ($this->mesa)(4), null, 'sentada');
+
+    $this->actingAs($this->personal)->get('/mesas?turno_id='.$this->cena1->id)->assertOk()->assertSee('confirm(', false);
+    expect(($this->resultados)('buscar=ana'))->toContain('confirm(');
+});
+

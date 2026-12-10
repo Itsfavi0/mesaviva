@@ -14,6 +14,8 @@ use App\Services\ReservationService;
 beforeEach(function () {
     $this->seed();
     config(['mesaviva.pedidos' => false]);
+    // Hora fija dentro del turno de la fábrica (19:00 a 20:30): el panel solo dice «Estás en la mesa» mientras el turno no terminó.
+    $this->travelTo(Carbon\CarbonImmutable::parse(now('America/Lima')->toDateString().' 19:45', 'America/Lima'));
 
     $this->cliente = User::factory()->cliente()->create(['name' => 'Ana Quispe']);
     $this->personal = User::factory()->personal()->create();

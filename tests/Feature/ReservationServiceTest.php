@@ -89,6 +89,7 @@ it('cancels at least 2 hours before the shift, otherwise throws CancellationTooL
 it('seat sets hora_llegada and status sentada', function () {
     $reserva = $this->service->book($this->cliente, $this->mesa, $this->turno, $this->manana, 2);
 
+    $this->travelTo(CarbonImmutable::parse('2027-01-11 19:05', 'America/Lima')); // solo se sienta una reserva de hoy: llegó el día
     $sentada = $this->service->seat($reserva);
 
     expect($sentada->estado->codigo)->toBe('sentada')
@@ -166,6 +167,7 @@ it('does not let another user cancel or cancel a seated reservation', function (
         ->toThrow(AuthorizationException::class);
     expect($reserva->fresh()->activa)->toBe(1);
 
+    $this->travelTo(CarbonImmutable::parse('2027-01-11 19:05', 'America/Lima')); // solo se sienta una reserva de hoy: llegó el día
     $this->service->seat($reserva);
 
     expect(fn () => $this->service->cancel($reserva->fresh(), $this->cliente))
@@ -241,6 +243,7 @@ it('does not let a stale copy cancel a reservation that was already seated', fun
     $reserva = $this->service->book($this->cliente, $this->mesa, $this->turno, $this->manana, 2);
     $copiaVieja = Reserva::with('estado')->findOrFail($reserva->id);
 
+    $this->travelTo(CarbonImmutable::parse('2027-01-11 19:05', 'America/Lima')); // solo se sienta una reserva de hoy: llegó el día
     $this->service->seat($reserva);
 
     expect(fn () => $this->service->cancel($copiaVieja, $this->cliente))->toThrow(CancellationTooLate::class);
@@ -279,6 +282,7 @@ it('only seats or marks as no show a confirmed reservation', function () {
 
     expect(fn () => $this->service->seat($reserva->fresh()))->toThrow(DomainException::class);
 
+    $this->travelTo(CarbonImmutable::parse('2027-01-11 12:00', 'America/Lima')); // el día de la reserva
     $otra = $this->service->book($this->cliente, $this->mesa, $this->turno, $this->manana, 2);
     $this->service->seat($otra);
 

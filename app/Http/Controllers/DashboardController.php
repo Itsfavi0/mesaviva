@@ -67,10 +67,17 @@ class DashboardController extends Controller
      */
     private function reservasPendientes($usuario): Collection
     {
+        $ahora = CarbonImmutable::now();
+
         return $usuario->reservas()
             ->pendientes()
             ->with(['mesa.zona', 'turno', 'estado'])
             ->get()
+            // Sin pedidos, nada cierra la visita sola hasta el cierre de días: una mesa sentada cuyo turno ya terminó deja
+            // de ser «Estás en la mesa N» (el cliente ya se fue) y no tapa el boleto de su siguiente reserva.
+            ->reject(fn (Reserva $reserva) => ! config('mesaviva.pedidos')
+                && $reserva->estado->codigo === 'sentada'
+                && CarbonImmutable::parse($reserva->fecha_reserva->toDateString().' '.$reserva->turno->hora_fin) < $ahora)
             ->sortBy(fn (Reserva $reserva) => $reserva->fecha_reserva->toDateString().' '.$reserva->turno->hora_inicio)
             ->values();
     }

@@ -82,13 +82,13 @@ it('can be run again without duplicating tables or undoing what the administrato
         ->and((float) $mesa->pos_x)->toBe(12.0);
 });
 
-it('brings back a table that was deleted by hand without touching the others', function () {
+it('does not bring back a table that the administrator deleted on purpose', function () {
     $this->seed(MesaSeeder::class);
     Mesa::where('numero', 7)->delete();
 
     $this->seed(MesaSeeder::class);
 
-    expect(Mesa::count())->toBe(19);
+    expect(Mesa::count())->toBe(18)->and(Mesa::where('numero', 7)->exists())->toBeFalse();
 });
 
 it('leaves the system ready to demonstrate: tables, menu, shifts and one account per role', function () {

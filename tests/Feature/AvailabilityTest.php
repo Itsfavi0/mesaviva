@@ -12,6 +12,7 @@ const FECHA_DISPONIBILIDAD = '2027-01-11';
 
 beforeEach(function () {
     $this->seed();
+    $this->travelTo(CarbonImmutable::parse('2027-01-10 12:00', 'America/Lima')); // un día antes de FECHA_DISPONIBILIDAD
 
     // Los siete días abiertos: la disponibilidad rechaza un día cerrado, y lo que decida R1 para el seeder no debe romper estas pruebas.
     App\Models\DiaAtencion::query()->update(['abierto' => true]);

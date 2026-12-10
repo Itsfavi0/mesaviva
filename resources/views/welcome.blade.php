@@ -226,9 +226,9 @@
                 ['Tu ticket', 'Al terminar, el detalle de lo que pediste, listo para pagar.'],
             ] : [
                 ['Reservas', 'Fecha, turno y cuántos son. El plano marca dónde no cabe tu grupo.'],
-                ['Si cambian los planes', 'Cancelas hasta 2 horas antes del turno y la mesa vuelve a quedar libre.'],
+                ['Si cambian los planes', 'Cancelas hasta '.\App\Services\ReservationService::HORAS_MINIMAS_PARA_CANCELAR.' horas antes del turno y la mesa vuelve a quedar libre.'],
                 ['Llegas', 'Te sientan y tu mesa pasa a ocupada en el plano.'],
-                ['Disfrutas', 'La mesa es tuya durante los 90 minutos de tu turno.'],
+                ['Disfrutas', 'La mesa es tuya durante todo tu turno.'],
             ] as $i => [$titulo, $texto])
                 <li class="relative">
                     <span class="sello bg-canvas" aria-hidden="true">{{ $i + 1 }}</span>

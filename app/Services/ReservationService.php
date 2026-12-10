@@ -7,6 +7,7 @@ use App\Exceptions\Reservation\InvalidPartySize;
 use App\Exceptions\Reservation\OutsideBookingWindow;
 use App\Exceptions\Reservation\RestaurantClosed;
 use App\Exceptions\Reservation\TableAlreadyBooked;
+use App\Exceptions\Reservation\TooManyActiveReservations;
 use App\Exceptions\Reservation\UserAlreadyBooked;
 use App\Models\DiaAtencion;
 use App\Models\EstadoReserva;
@@ -18,6 +19,7 @@ use Carbon\CarbonImmutable;
 use DomainException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Reglas de negocio de las reservas. Los controladores solo llaman a estos métodos.
@@ -46,40 +48,64 @@ class ReservationService
             throw InvalidPartySize::paraMesa($mesa);
         }
 
-        // Un cliente, una reserva activa por fecha y turno. Esta comprobación da el error amable;
-        // el índice único de la base lo garantiza aunque dos peticiones lleguen a la vez.
-        $yaTiene = Reserva::where('user_id', $user->id)
-            ->where('fecha_reserva', $date->toDateString())
-            ->where('turno_id', $turno->id)
+        // Se bloquea la fila del cliente mientras se cuentan y se crean sus reservas: dos peticiones suyas a la vez
+        // no pueden pasarse del tope (la segunda espera y vuelve a contar).
+        return DB::transaction(function () use ($user, $mesa, $turno, $date, $personas) {
+            User::whereKey($user->id)->lockForUpdate()->first();
+
+            // Un cliente, una reserva activa por fecha y turno. Esta comprobación da el error amable;
+            // el índice único de la base lo garantiza aunque dos peticiones lleguen a la vez.
+            $yaTiene = Reserva::where('user_id', $user->id)
+                ->where('fecha_reserva', $date->toDateString())
+                ->where('turno_id', $turno->id)
+                ->where('activa', 1)
+                ->exists();
+
+            if ($yaTiene) {
+                throw new UserAlreadyBooked;
+            }
+
+            $this->verificarTope($user);
+
+            try {
+                return Reserva::create([
+                    'user_id' => $user->id,
+                    'mesa_id' => $mesa->id,
+                    'turno_id' => $turno->id,
+                    'fecha_reserva' => $date->toDateString(),
+                    'personas' => $personas,
+                    'estado_id' => $this->estadoId('confirmada'),
+                    'activa' => 1,
+                ])->load('estado');
+            } catch (QueryException $e) {
+                // Solo el choque de un índice único de reservas tiene significado de negocio.
+                // Cualquier otro error de la base (clave foránea, CHECK...) se deja pasar tal cual.
+                if ($this->violaElIndice($e, self::INDICE_SIN_CHOQUES)) {
+                    throw new TableAlreadyBooked(previous: $e);
+                }
+
+                if ($this->violaElIndice($e, self::INDICE_UN_CLIENTE_POR_TURNO)) {
+                    throw new UserAlreadyBooked(previous: $e);
+                }
+
+                throw $e;
+            }
+        });
+    }
+
+    /** El cliente no puede pasar del máximo de reservas pendientes (confirmadas, de hoy en adelante). */
+    private function verificarTope(User $user): void
+    {
+        $maximo = (int) config('mesaviva.max_reservas_activas');
+
+        $pendientes = Reserva::where('user_id', $user->id)
             ->where('activa', 1)
-            ->exists();
+            ->where('fecha_reserva', '>=', CarbonImmutable::today()->toDateString())
+            ->where('estado_id', $this->estadoId('confirmada'))
+            ->count();
 
-        if ($yaTiene) {
-            throw new UserAlreadyBooked;
-        }
-
-        try {
-            return Reserva::create([
-                'user_id' => $user->id,
-                'mesa_id' => $mesa->id,
-                'turno_id' => $turno->id,
-                'fecha_reserva' => $date->toDateString(),
-                'personas' => $personas,
-                'estado_id' => $this->estadoId('confirmada'),
-                'activa' => 1,
-            ])->load('estado');
-        } catch (QueryException $e) {
-            // Solo el choque de un índice único de reservas tiene significado de negocio.
-            // Cualquier otro error de la base (clave foránea, CHECK...) se deja pasar tal cual.
-            if ($this->violaElIndice($e, self::INDICE_SIN_CHOQUES)) {
-                throw new TableAlreadyBooked(previous: $e);
-            }
-
-            if ($this->violaElIndice($e, self::INDICE_UN_CLIENTE_POR_TURNO)) {
-                throw new UserAlreadyBooked(previous: $e);
-            }
-
-            throw $e;
+        if ($maximo > 0 && $pendientes >= $maximo) {
+            throw new TooManyActiveReservations($maximo);
         }
     }
 
@@ -115,6 +141,7 @@ class ReservationService
     public function seat(Reserva $reserva): Reserva
     {
         $this->exigirConfirmada($reserva, 'sentarse');
+        $this->exigirDeHoy($reserva, 'Solo se puede sentar una reserva de hoy.');
 
         if (! $this->cambiarDesdeConfirmada($reserva, 'sentada', ['hora_llegada' => now()])) {
             throw $this->yaNoEstaConfirmada('sentarse');
@@ -231,13 +258,22 @@ class ReservationService
         return new DomainException("Solo una reserva confirmada puede {$accion}.");
     }
 
+    /**
+     * Sentar o marcar una reserva de otro día la dejaría «sentada» o «no presentada» sin que nadie pueda cancelarla ni
+     * cerrarla (la pantalla del personal solo muestra las de hoy).
+     */
+    private function exigirDeHoy(Reserva $reserva, string $mensaje): void
+    {
+        if ($reserva->fecha_reserva->toDateString() !== CarbonImmutable::now()->toDateString()) {
+            throw new DomainException($mensaje);
+        }
+    }
+
     private function exigirTurnoEnCurso(Reserva $reserva): void
     {
         $ahora = CarbonImmutable::now();
 
-        if ($reserva->fecha_reserva->toDateString() !== $ahora->toDateString()) {
-            throw new DomainException('Solo se puede marcar «no se presentó» una reserva de hoy.');
-        }
+        $this->exigirDeHoy($reserva, 'Solo se puede marcar «no se presentó» una reserva de hoy.');
 
         if ($ahora->lessThan($this->inicioDelTurno($reserva->turno, $reserva->fecha_reserva->toImmutable()))) {
             throw new DomainException('Solo se puede marcar «no se presentó» cuando el turno ya empezó.');

@@ -88,7 +88,7 @@ class KitchenController extends Controller
             ->with(['estado', 'items.plato', 'reserva.mesa.zona'])
             ->whereHas('estado', fn ($q) => $q->where('codigo', '!=', 'entregado'))
             ->whereHas('reserva', fn ($q) => $q
-                ->whereDate('fecha_reserva', $hoy)
+                ->where('fecha_reserva', $hoy)
                 ->whereHas('estado', fn ($e) => $e->whereNotIn('codigo', ['cancelada', 'no_presentado'])))
             ->orderBy('created_at')
             ->orderBy('id')

@@ -7,6 +7,7 @@ use App\Exceptions\Reservation\InvalidPartySize;
 use App\Exceptions\Reservation\OutsideBookingWindow;
 use App\Exceptions\Reservation\RestaurantClosed;
 use App\Exceptions\Reservation\TableAlreadyBooked;
+use App\Exceptions\Reservation\TooManyActiveReservations;
 use App\Exceptions\Reservation\UserAlreadyBooked;
 use App\Http\Requests\StoreReservationRequest;
 use App\Models\DiaAtencion;
@@ -87,7 +88,7 @@ class ReservationController extends Controller
             );
         } catch (TableAlreadyBooked|UserAlreadyBooked $e) {
             return response()->json(['message' => $e->getMessage()], 409);
-        } catch (InvalidPartySize|RestaurantClosed|OutsideBookingWindow $e) {
+        } catch (InvalidPartySize|RestaurantClosed|OutsideBookingWindow|TooManyActiveReservations $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
 

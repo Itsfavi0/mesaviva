@@ -12,9 +12,10 @@ use Illuminate\Database\Seeder;
  *
  *     php artisan db:seed --class=MesaSeeder
  *
- * Se puede correr cuantas veces se quiera. Va por número de mesa y solo CREA las que faltan: no toca una mesa que
- * ya existe, así lo que el administrador movió o cambió desde el panel (capacidad, posición, si está activa) no se
- * deshace. Una mesa borrada a mano vuelve a crearse.
+ * Se puede correr cuantas veces se quiera, pero **solo siembra si el local todavía no tiene ninguna mesa** (como
+ * `MenuSeeder` con los platos). Así no deshace nada de lo que el administrador hizo desde el panel: ni una mesa que
+ * movió o cambió, ni una que borró a propósito, ni una que renumeró (con otro criterio, la mesa 1 renumerada a 25 se
+ * volvería a crear encima de la nueva).
  *
  * Las posiciones están en metros desde la esquina superior izquierda del salón (config/salon.php). Las mesas
  * del piso 2 caen sobre la losa del mezzanine y fuera de la escalera (App\Support\Losa); lo comprueba DemoSeederTest.
@@ -51,16 +52,18 @@ class MesaSeeder extends Seeder
 
     public function run(): void
     {
+        // Un local que ya tiene mesas es del administrador: no se toca.
+        if (Mesa::query()->exists()) {
+            return;
+        }
+
         // Las zonas hacen falta antes que las mesas (se pueden sembrar varias veces sin pisar nada).
         $this->callSilent(ZonaSeeder::class);
 
         $zonas = Zona::pluck('id', 'nombre');
 
         foreach (self::MESAS as [$numero, $piso, $zona, $capacidad, $forma, $x, $z]) {
-            Mesa::firstOrCreate(
-                ['numero' => $numero],
-                ['zona_id' => $zonas[$zona], 'piso' => $piso, 'capacidad' => $capacidad, 'forma' => $forma, 'pos_x' => $x, 'pos_z' => $z, 'activa' => true],
-            );
+            Mesa::create(['zona_id' => $zonas[$zona], 'numero' => $numero, 'piso' => $piso, 'capacidad' => $capacidad, 'forma' => $forma, 'pos_x' => $x, 'pos_z' => $z, 'activa' => true]);
         }
     }
 }

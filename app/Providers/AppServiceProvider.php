@@ -26,6 +26,11 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('reservas', fn (Request $request) => Limit::perMinute(10)
             ->by($request->user()?->id ?? $request->ip()));
 
+        // Crear cuentas y pedir el enlace para recuperar la contraseña: 6 por minuto y por dirección. Sin esto, un guion
+        // puede crear cuentas sin parar (y apartar mesas con ellas) o preguntar qué correos están registrados.
+        RateLimiter::for('registro', fn (Request $request) => Limit::perMinute(6)->by($request->ip()));
+        RateLimiter::for('recuperar-clave', fn (Request $request) => Limit::perMinute(6)->by($request->ip()));
+
         // Enviar rondas de pedido: 20 por minuto y por usuario (es mucho más de lo que pide una mesa; frena un error o un abuso).
         RateLimiter::for('pedidos', fn (Request $request) => Limit::perMinute(20)
             ->by($request->user()?->id ?? $request->ip()));

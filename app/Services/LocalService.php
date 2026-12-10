@@ -140,8 +140,13 @@ class LocalService
      */
     private function queHacer(Collection $reservas): string
     {
-        return $reservas->contains(fn (Reserva $reserva) => $reserva->estado->codigo === 'sentada')
+        if (! $reservas->contains(fn (Reserva $reserva) => $reserva->estado->codigo === 'sentada')) {
+            return 'Cancélalas antes.';
+        }
+
+        // Con los pedidos apagados nada cierra la visita sola: la cierra el personal con «Terminó» (o, al día siguiente, el cierre de días).
+        return config('mesaviva.pedidos')
             ? 'Hay una reserva sentada: espera a que termine el servicio (y cancela las demás).'
-            : 'Cancélalas antes.';
+            : 'Hay una reserva sentada: cuando el cliente se vaya, pulsa «Terminó» en «Mesas de hoy» (y cancela las demás).';
     }
 }

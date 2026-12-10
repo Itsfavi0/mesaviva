@@ -87,7 +87,7 @@ class MenuController extends Controller
 
         if ($usuario->tieneRol('personal', 'administrador')) {
             $reservas = Reserva::query()
-                ->whereDate('fecha_reserva', CarbonImmutable::today()->toDateString())
+                ->where('fecha_reserva', CarbonImmutable::today()->toDateString())
                 ->where('activa', 1)
                 ->whereHas('estado', fn ($estado) => $estado->whereIn('codigo', ['confirmada', 'sentada']))
                 ->with(['mesa', 'user', 'estado'])
@@ -107,7 +107,7 @@ class MenuController extends Controller
         // Solo una reserva sentada de HOY. Si tiene dos (almorzó y volvió a cenar), la que llegó más tarde: el carrito
         // no debe mandar el pedido a la mesa del almuerzo.
         $sentada = $usuario->reservas()->pendientes()
-            ->whereDate('fecha_reserva', CarbonImmutable::today()->toDateString())
+            ->where('fecha_reserva', CarbonImmutable::today()->toDateString())
             ->whereHas('estado', fn ($estado) => $estado->where('codigo', 'sentada'))
             ->with(['mesa', 'estado'])
             ->orderByDesc('hora_llegada')
@@ -133,7 +133,7 @@ class MenuController extends Controller
 
         return $usuario->reservas()
             ->pendientes()
-            ->whereDate('fecha_reserva', CarbonImmutable::today()->toDateString())
+            ->where('fecha_reserva', CarbonImmutable::today()->toDateString())
             ->whereHas('estado', fn ($estado) => $estado->where('codigo', 'confirmada'))
             ->exists();
     }

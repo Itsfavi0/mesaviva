@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\EstadoReserva;
 use App\Models\ItemPedido;
 use App\Models\Mesa;
+use App\Models\Pago;
 use App\Models\Pedido;
 use App\Models\Plato;
 use App\Models\Reserva;
@@ -14,6 +15,7 @@ use App\Models\User;
 use App\Services\OrderService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 /**
@@ -62,8 +64,11 @@ class UsuariosDemoSeeder extends Seeder
 
         $usuarios = collect(self::CUENTAS)->map(fn (array $cuenta, string $clave) => $this->cuenta($clave, $cuenta[0], $cuenta[1]));
 
-        $this->borrarEscenariosAnteriores();
-        $this->armarEscenarios($usuarios->all());
+        // Todo o nada: si algo falla a la mitad, no quedan pedidos borrados con su reserva todavía en pie.
+        DB::transaction(function () use ($usuarios) {
+            $this->borrarEscenariosAnteriores();
+            $this->armarEscenarios($usuarios->all());
+        });
 
         $this->command?->info('Cuentas de demostración (clave de todas: '.self::CLAVE.')');
         $this->command?->table(
@@ -104,6 +109,8 @@ class UsuariosDemoSeeder extends Seeder
         $reservas = Reserva::where('notas', self::MARCA)->pluck('id');
         $pedidos = Pedido::whereIn('reserva_id', $reservas)->pluck('id');
 
+        // Un administrador pudo cobrar una cuenta de demostración: sin borrar su pago, la clave foránea impediría borrar la reserva.
+        Pago::whereIn('reserva_id', $reservas)->delete();
         ItemPedido::whereIn('pedido_id', $pedidos)->delete();
         Pedido::whereIn('id', $pedidos)->delete();
         Reserva::whereIn('id', $reservas)->delete();
@@ -143,6 +150,13 @@ class UsuariosDemoSeeder extends Seeder
         }
 
         $fecha = CarbonImmutable::today()->addDays($dias)->toDateString();
+
+        // Si el cliente ya tiene una reserva de verdad (sin la marca DEMO) en ese día y turno, ese escenario se omite:
+        // chocaría con el índice de «una reserva por cliente y turno».
+        if (Reserva::where('user_id', $cliente->id)->where('fecha_reserva', $fecha)->where('turno_id', $elegido->id)->where('activa', 1)->exists()) {
+            return null;
+        }
+
         $tomadas = Reserva::where('fecha_reserva', $fecha)->where('turno_id', $elegido->id)->where('activa', 1)->pluck('mesa_id');
 
         $mesa = Mesa::where('activa', true)->whereNotIn('id', $tomadas)->orderBy('numero')->get()

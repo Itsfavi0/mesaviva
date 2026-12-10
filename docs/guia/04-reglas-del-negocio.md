@@ -551,3 +551,39 @@ Cuando alguien llega, el personal no tiene por qué saber en qué piso ni en qu�
 
 Pruebas: `tests/Feature/StaffSearchTest.php` (22).
 
+## Revisión final del backend (Hito 8): lo que cambió
+
+Tres revisores Opus (código nuevo, seguridad y permisos, integridad y rendimiento) revisaron el backend el 2026-12-09. No hubo nada crítico. Lo que se aplicó:
+
+**Reglas nuevas**
+- **Tope de reservas pendientes por cliente** (`config('mesaviva.max_reservas_activas')`, por defecto **4**, variable `MAX_RESERVAS_ACTIVAS`). Sin él, una cuenta recién creada podía apartar unas 90 mesas (3 turnos × 30 días) y varias cuentas, todo el restaurante durante un mes. Cuentan las reservas `confirmada` de hoy en adelante; no las canceladas, sentadas, no presentadas ni pasadas. Si se pasa, `TooManyActiveReservations` (422) con un mensaje que dice el máximo. `book` bloquea la fila del cliente dentro de una transacción mientras cuenta y crea, así dos peticiones suyas a la vez no pueden pasarse del tope. Quien deba tener más de 4 a la vez cambia el valor en el `.env`.
+- **Solo se puede sentar una reserva de hoy** (`seat`, igual que «no se presentó»). Antes, un `PATCH` a mano sentaba una reserva de otro día y la dejaba trabada: nadie podía cancelarla ni cerrarla, aparecía en el panel del cliente y bloqueaba al administrador. Sentar antes de que empiece el turno, el mismo día, sigue permitido.
+
+**Seguridad**
+- **Registro y «olvidé mi contraseña»** tienen un límite de **6 por minuto y por dirección** (limitadores `registro` y `recuperar-clave`). Sin esto, un guion podía crear cuentas sin parar.
+- **«Olvidé mi contraseña» responde igual exista o no el correo**, para que nadie averigüe quién tiene cuenta.
+- **Cabeceras de seguridad** en todas las respuestas (`SecurityHeaders`): `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff` y `Referrer-Policy`. Nginx pone las mismas en el despliegue con Docker.
+- **`.env.example`** avisa qué cambiar al desplegar (`APP_ENV=production`, `APP_DEBUG=false`, `SESSION_SECURE_COOKIE`).
+
+**Cierre de visitas**
+- **Cierre de días pasados** (`reservas:cerrar-dias-pasados`, ver arriba): las confirmadas de días anteriores pasan a «no se presentó» y las sentadas a «completada», así la asistencia del reporte no queda con reservas «por llegar» que ya nunca llegarán.
+- **Una mesa sentada cuyo turno ya terminó** deja de aparecer como «Estás en la mesa N» en el panel del cliente (sin pedidos), y no tapa el boleto de su siguiente reserva.
+- **El aviso al administrador** cuando una reserva sentada bloquea un cambio dice «pulsa “Terminó” en Mesas de hoy» (sin pedidos) en vez de «espera a que termine el servicio».
+- **«Terminó» pide confirmación** (no se puede deshacer). Los enlaces de turno de los resultados conservan la búsqueda. La etiqueta «Visita terminada» tiene su estilo.
+
+**Seeders y pruebas**
+- **`MesaSeeder` solo siembra si no hay ninguna mesa** (como `MenuSeeder`): ya no vuelve a crear una mesa que el administrador borró ni duplica una que renumeró.
+- **`UsuariosDemoSeeder`** va en una transacción, borra también los pagos de las cuentas de demostración (si un administrador había cobrado a Carla, ya no falla) y omite un escenario si el cliente ya tiene una reserva real en ese día y turno.
+- `phpunit.xml` fuerza `PEDIDOS_ACTIVOS=true` (`force="true"`): una variable real del sistema ya no lo pisa. `AvailabilityTest` congela el reloj. `whereDate` sobre columnas `DATE` pasó a `where` (usa el índice).
+
+**Lo que quedó como límite conocido** (no se arregló, con motivo)
+- **El panel del cliente y el inicio hacen muchas consultas** (unas 80 en `/dashboard`, una por día y por turno en «Reserva tu próxima visita»). A esta escala no se nota; si crece, hay que agrupar por fecha y turno en una sola consulta.
+- **«Mis reservas» no pagina** (carga todo el historial del cliente).
+- **Turnos que se superponen** no se validan (ya estaba anotado).
+- **Cambiar la contraseña no cierra las otras sesiones; cambiar el correo no pide la contraseña ni verifica el correo** (es el comportamiento de Breeze). Para un sitio público convendría verificar el correo.
+- **Cada consulta de 10 s escribe la sesión** (`SESSION_DRIVER=database`): despreciable a esta escala.
+- **La asistencia cuenta reservas en cualquier mesa o turno; la ocupación, solo en los activos.** Con una mesa desactivada las dos cifras pueden no cuadrar exactamente.
+- **Si se prenden de nuevo los pedidos**, las visitas cerradas con «Terminó» aparecen como «Pagada» (sin pago) y las rondas sin entregar de esas reservas reaparecen en la cocina ese mismo día.
+
+Pruebas: `tests/Feature/HardeningTest.php` (19) y los ajustes en `StaffSearchTest`, `DemoSeederTest` y `AvailabilityTest`.
+
