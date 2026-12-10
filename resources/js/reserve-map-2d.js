@@ -316,18 +316,33 @@ function iniciar(raiz) {
 
         // El salón (piso de madera, paredes, ventanas, puerta, barra, escalera...) lo dibuja el servidor con
         // components/plano-salon y llega en una <template> por piso; aquí solo se copia y se le agregan las mesas.
-        // Con «Ambos pisos» el plano 2D muestra el piso 1 (los dos planos a la vez llegan con el nuevo estilo del 2D).
-        const pisoDelPlano = estado.piso === 'ambos' ? 1 : estado.piso;
-        const plantilla = raiz.querySelector(`template[data-decoracion="${pisoDelPlano}"]`);
-        const dibujo = plantilla.content.firstElementChild.cloneNode(true);
-        dibujo.setAttribute('role', 'group');
-        dibujo.setAttribute('aria-label', `Plano del piso ${pisoDelPlano}`);
+        // Con «Ambos pisos» se dibujan los dos planos (uno al lado del otro en pantallas anchas, uno debajo del otro si no).
+        const pisos = estado.piso === 'ambos' ? [1, 2] : [estado.piso];
+        const dibujos = pisos.map((numero) => {
+            const plantilla = raiz.querySelector(`template[data-decoracion="${numero}"]`);
+            const dibujo = plantilla.content.firstElementChild.cloneNode(true);
+            dibujo.setAttribute('role', 'group');
+            dibujo.setAttribute('aria-label', `Plano del piso ${numero}`);
 
-        for (const mesa of estado.mesas.filter((m) => m.piso === pisoDelPlano)) {
-            dibujo.append(dibujarMesa(mesa));
-        }
+            for (const mesa of estado.mesas.filter((m) => m.piso === numero)) {
+                dibujo.append(dibujarMesa(mesa));
+            }
 
-        plano.replaceChildren(dibujo);
+            if (pisos.length === 1) {
+                return dibujo;
+            }
+
+            const rotulo = document.createElement('p');
+            rotulo.className = 'mb-2 text-sm font-medium text-fg';
+            rotulo.textContent = `Piso ${numero} · ${cfg.salon.pisos[numero].nombre}`;
+            const bloque = document.createElement('div');
+            bloque.append(rotulo, dibujo);
+
+            return bloque;
+        });
+
+        plano.classList.toggle('plano-doble', pisos.length > 1);
+        plano.replaceChildren(...dibujos);
 
         mapa3d?.update({ mesas: estado.mesas, piso: estado.piso, seleccionada: estado.seleccionada });
 

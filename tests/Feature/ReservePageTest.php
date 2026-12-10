@@ -195,3 +195,16 @@ it('offers the three floor buttons: both floors, floor 1 and floor 2', function 
         ->assertSee('Ambos pisos');
 });
 
+it('draws the new decoration of the hall in the 2D plan', function () {
+    $this->actingAs($this->cliente)
+        ->get('/reservar')
+        ->assertOk()
+        ->assertSee('plano-noche', false)
+        ->assertSee('plano-columna', false)
+        ->assertSee('plano-arana', false)
+        ->assertSee('plano-cuadro', false)
+        ->assertSee('plano-aplique', false)
+        ->assertSee('plano-jardinera', false)
+        ->assertSee('plano-cristal', false);
+});
+

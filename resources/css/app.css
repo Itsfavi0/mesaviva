@@ -340,29 +340,54 @@
     :root:has(> head > meta[name='color-scheme'][content='light']) .tema-sol { display: none; }
 
 
-    /* Plano de arquitecto (resources/js/reserve-map-2d.js y components/plano-salon). Todo se mide en metros
-       porque el viewBox del SVG es el salón. El piso es madera; las paredes tienen doble trazo. Además del color,
-       cada estado de mesa tiene su propia forma: libre = trazo fino, reservada = punteado, ocupada = relleno. */
+    /* Plano 2D con el estilo de Casa Alba (resources/js/reserve-map-2d.js y components/plano-salon). Todo se mide en
+       metros porque el viewBox del SVG es el salón. Es el mismo local nocturno del mapa 3D: piso de madera oscura, paredes
+       verdes con filo de latón, mantel marfil, sillas de terciopelo. Sus colores son FIJOS (no cambian con el tema claro u
+       oscuro de la página), así los números y estados se leen igual. Además del color, cada estado de mesa tiene su propia
+       forma: libre = trazo fino, reservada = punteado, ocupada = relleno, no cabe = apagada, elegida = doble anillo. */
+    .plano-noche {
+        --c-plano-a: #2a1812;   --c-plano-b: #311c15;   --c-plano-l: #1d110d;
+        --c-plano-pared: #2f5d44; --c-plano-vidrio: #35566a;
+        --c-plano-mueble: #7a5630; --c-plano-mueble2: #4d3620;
+        --c-plano-alfombra: #5d1c2d; --c-plano-verde: #3c6e48; --c-plano-verde2: #2e5a3d;
+        --c-surface: #f2e8d5;  --c-surface2: #e0d3b8;
+        --c-fg: #f2e8d5;       --c-muted: #a99a86;
+        --c-line-strong: #c9a45c; --c-brass: #c9a45c;
+        --c-primary: #c9a45c;  --c-primary-tint: #3a2a14; --c-on-primary: #120b0d;
+        --c-libre: #7fcba0;    --c-libre-bg: #16291f;
+        --c-apartada: #e0b050; --c-apartada-bg: #2e2410;
+        --c-ocupada: #c9697c;  --c-on-ocupada: #1a0f12;
+        --c-nocabe: #8a8f98;   --c-nocabe-bg: #262a31;
+        background: #120b0d;
+    }
     .plano-piso-a { fill: var(--c-plano-a); }
     .plano-piso-b { fill: var(--c-plano-b); }
-    .plano-grano { stroke: var(--c-plano-l); stroke-width: 0.03; fill: none; }
+    .plano-grano { stroke: var(--c-plano-l); stroke-width: 0.04; fill: none; }
     .plano-pared { fill: none; stroke: var(--c-plano-pared); stroke-width: 0.4; }
-    .plano-pared-fina { fill: none; stroke: var(--c-plano-pared); stroke-width: 0.05; opacity: 0.65; }
+    .plano-pared-fina { fill: none; stroke: var(--c-brass); stroke-width: 0.06; opacity: 0.7; }
     .plano-hueco { fill: var(--c-plano-a); }
-    .plano-puerta { stroke: var(--c-plano-pared); stroke-width: 0.12; fill: none; }
-    .plano-puerta-arco { stroke: var(--c-plano-pared); stroke-width: 0.05; fill: none; stroke-dasharray: 0.25 0.18; }
-    .plano-ventana { fill: var(--c-plano-vidrio); stroke: var(--c-plano-pared); stroke-width: 0.05; }
-    .plano-ventana-linea { stroke: var(--c-plano-pared); stroke-width: 0.06; }
-    .plano-barra { fill: var(--c-plano-mueble); stroke: var(--c-plano-pared); stroke-width: 0.07; }
-    .plano-taburete { fill: var(--c-plano-mueble2); stroke: var(--c-plano-pared); stroke-width: 0.06; }
-    .plano-mueble { fill: var(--c-plano-mueble); stroke: var(--c-plano-pared); stroke-width: 0.06; }
-    .plano-alfombra { fill: var(--c-plano-alfombra); opacity: 0.85; }
+    .plano-puerta { stroke: var(--c-brass); stroke-width: 0.12; fill: none; }
+    .plano-puerta-arco { stroke: var(--c-brass); stroke-width: 0.05; fill: none; stroke-dasharray: 0.25 0.18; }
+    .plano-ventana { fill: var(--c-plano-vidrio); stroke: var(--c-brass); stroke-width: 0.06; }
+    .plano-ventana-linea { stroke: var(--c-brass); stroke-width: 0.06; }
+    .plano-barra { fill: var(--c-plano-mueble); stroke: var(--c-brass); stroke-width: 0.08; }
+    .plano-taburete { fill: #6b1d2e; stroke: var(--c-brass); stroke-width: 0.06; }
+    .plano-mueble { fill: var(--c-plano-mueble); stroke: var(--c-brass); stroke-width: 0.06; }
+    .plano-alfombra { fill: var(--c-plano-alfombra); opacity: 0.9; }
     .plano-baranda { stroke: var(--c-brass); stroke-width: 0.14; fill: none; stroke-linecap: round; stroke-linejoin: round; }
-    .plano-escalera { fill: var(--c-surface); fill-opacity: 0.55; stroke: var(--c-plano-pared); stroke-width: 0.08; stroke-dasharray: 0.3 0.2; }
-    .plano-peldano { stroke: var(--c-plano-pared); stroke-width: 0.05; opacity: 0.7; }
-    .plano-flecha { stroke: var(--c-primary); stroke-width: 0.12; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .plano-escalera { fill: #3a2418; fill-opacity: 0.8; stroke: var(--c-brass); stroke-width: 0.08; stroke-dasharray: 0.3 0.2; }
+    .plano-peldano { stroke: var(--c-brass); stroke-width: 0.05; opacity: 0.55; }
+    .plano-flecha { stroke: var(--c-brass); stroke-width: 0.12; fill: none; stroke-linecap: round; stroke-linejoin: round; }
     .plano-planta-hoja { fill: var(--c-plano-verde2); }
     .plano-planta-centro { fill: var(--c-plano-verde); }
+    .plano-columna { fill: #1d1615; stroke: var(--c-brass); stroke-width: 0.1; }
+    .plano-columna-centro { fill: none; stroke: #f2e8d5; stroke-width: 0.04; opacity: 0.35; }
+    .plano-arana { fill: none; stroke: #ffc489; stroke-width: 0.06; opacity: 0.4; pointer-events: none; }
+    .plano-arana-luz { fill: #ffd69a; opacity: 0.55; pointer-events: none; }
+    .plano-cuadro { fill: #5d1c2d; stroke: var(--c-brass); stroke-width: 0.1; }
+    .plano-aplique { fill: #ffd69a; opacity: 0.9; }
+    .plano-jardinera { fill: #2a1812; stroke: var(--c-brass); stroke-width: 0.06; }
+    .plano-cristal { fill: #bfd8d0; fill-opacity: 0.12; stroke: #d5e8ee; stroke-width: 0.1; stroke-opacity: 0.75; }
     .plano-rotulo {
         fill: var(--c-muted);
         font-family: theme('fontFamily.display');
@@ -370,42 +395,44 @@
         font-weight: 500;
         letter-spacing: 0.02em;
     }
-    .plano-rotulo-mueble { fill: var(--c-fg); opacity: 0.8; }
+    .plano-rotulo-mueble { fill: var(--c-fg); opacity: 0.85; }
 
     /* Mesa: tablero, mantel y sillas (una por persona que admite). */
-    .silla { fill: var(--c-surface); stroke: var(--c-line-strong); stroke-width: 0.06; }
+    .silla { fill: #6b1d2e; stroke: var(--c-brass); stroke-width: 0.06; }
     .tablero { fill: var(--c-surface); stroke: var(--c-line-strong); stroke-width: 0.1; }
-    .mantel { fill: var(--c-surface2); opacity: 0.9; }
+    .mantel { fill: var(--c-surface2); opacity: 0.95; }
     .mesa-numero {
-        fill: var(--c-fg);
+        fill: #2a1812;
         font-family: theme('fontFamily.display');
-        font-weight: 600;
+        font-weight: 700;
         font-variant-numeric: lining-nums tabular-nums;
         font-feature-settings: 'lnum' 1, 'tnum' 1;
     }
-    .mesa-libre .tablero { fill: var(--c-libre-bg); stroke: var(--c-libre); stroke-width: 0.12; }
-    .mesa-libre .silla { fill: var(--c-libre-bg); stroke: var(--c-libre); }
-    .mesa-libre .mantel { fill: var(--c-surface); opacity: 0.85; }
-    .mesa-apartada .tablero { fill: var(--c-apartada-bg); stroke: var(--c-apartada); stroke-width: 0.15; stroke-dasharray: 0.3 0.18; }
+    .mesa-libre .tablero { fill: var(--c-libre-bg); stroke: var(--c-libre); stroke-width: 0.14; }
+    .mesa-libre .silla { fill: #6b1d2e; stroke: var(--c-libre); }
+    .mesa-libre .mantel { fill: var(--c-surface); opacity: 0.95; }
+    .mesa-apartada .tablero { fill: var(--c-apartada-bg); stroke: var(--c-apartada); stroke-width: 0.16; stroke-dasharray: 0.3 0.18; }
     .mesa-apartada .silla { fill: none; stroke: var(--c-apartada); stroke-dasharray: 0.14 0.1; }
-    .mesa-apartada .mantel { fill: var(--c-surface); opacity: 0.5; }
+    .mesa-apartada .mantel { fill: var(--c-surface2); opacity: 0.55; }
     .mesa-ocupada .tablero { fill: var(--c-ocupada); stroke: var(--c-ocupada); stroke-width: 0.28; }
     .mesa-ocupada .silla { fill: var(--c-ocupada); stroke: var(--c-ocupada); }
     .mesa-ocupada .mantel { fill: var(--c-ocupada); opacity: 1; stroke: var(--c-on-ocupada); stroke-width: 0.04; stroke-opacity: 0.55; }
     .mesa-ocupada .mesa-numero { fill: var(--c-on-ocupada); }
-    .mesa-nocabe { opacity: 0.55; }
+    .mesa-nocabe { opacity: 0.5; }
     .mesa-nocabe .tablero { fill: var(--c-nocabe-bg); stroke: var(--c-nocabe); stroke-width: 0.08; }
     .mesa-nocabe .silla { fill: var(--c-nocabe-bg); stroke: var(--c-nocabe); }
-    .mesa-elegida .tablero { fill: var(--c-libre-bg); stroke: var(--c-libre); stroke-width: 0.18; }
-    .mesa-elegida .silla { fill: var(--c-libre-bg); stroke: var(--c-libre); }
-    .mesa-elegida .mantel { fill: var(--c-surface); }
-    .plano-halo { fill: var(--c-primary-tint); stroke: var(--c-primary); stroke-width: 0.09; opacity: 0.95; }
+    .mesa-nocabe .mantel { fill: var(--c-nocabe-bg); opacity: 0.6; }
+    .mesa-nocabe .mesa-numero { fill: var(--c-nocabe); }
+    /* La mesa elegida: borde grueso verde más un segundo anillo marfil por fuera (doble anillo) y su halo. */
+    .mesa-elegida .tablero { fill: var(--c-libre-bg); stroke: var(--c-libre); stroke-width: 0.22; }
+    .mesa-elegida .silla { fill: #6b1d2e; stroke: var(--c-libre); }
+    .mesa-elegida .mantel { fill: var(--c-surface); opacity: 0.95; }
+    .plano-halo { fill: rgba(127, 203, 160, 0.14); stroke: #ffe6a8; stroke-width: 0.1; opacity: 0.95; }
 
     /* Plano pequeño del panel del cliente (components/plano-mini). */
-    .mini-mesa { fill: var(--c-surface); stroke: var(--c-line-strong); stroke-width: 0.1; }
-    .mini-mia { fill: var(--c-primary); stroke: var(--c-primary); }
+    .mini-mesa { fill: #4d3620; stroke: var(--c-brass); stroke-width: 0.1; }
+    .mini-mia { fill: var(--c-brass); stroke: #ffe6a8; }
     .mini-numero { fill: var(--c-on-primary); }
-
 
     /* Punto de la etiqueta: libre = anillo, reservada = anillo punteado, ocupada = lleno (otra señal además del color). */
     .punto {
@@ -520,4 +547,15 @@
 .boton-noche:focus-visible {
     outline: 2px solid #c9a45c;
     outline-offset: 2px;
+}
+
+/* «Ambos pisos» en el plano 2D: los dos planos en una columna y, en pantallas muy anchas, uno al lado del otro. */
+.plano-doble {
+    display: grid;
+    gap: 1.5rem;
+}
+@media (min-width: 1536px) {
+    .plano-doble {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
