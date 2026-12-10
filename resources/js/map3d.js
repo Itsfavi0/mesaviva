@@ -21,7 +21,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ladoDe } from './geometria-mesa.js';
 import { crearContexto } from './map3d/contexto.js';
 import { PALETA } from './map3d/paleta.js';
-import { construirEdificio } from './map3d/edificio.js';
+import { construirEdificio, ocultarParedes } from './map3d/edificio.js';
 import { dibujarMesa } from './map3d/mobiliario.js';
 
 const MOVIMIENTO_MAXIMO_CLIC = 6; // píxeles: si el dedo se movió más, fue un giro y no un toque
@@ -104,7 +104,7 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
 
     // ---------- El edificio ----------
 
-    const { pisos, paredAlta } = construirEdificio(ctx);
+    const { pisos, paredes, columnas } = construirEdificio(ctx);
     for (const piso of Object.values(pisos)) {
         escena.add(piso.grupo);
     }
@@ -151,8 +151,7 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
         if (pisos[2]) {
             pisos[2].grupo.visible = arriba;
         }
-        pisos[1].paredBaja.visible = !arriba;
-        paredAlta.visible = arriba;
+        columnas.visible = arriba; // sin el mezzanine, las columnas no sostienen nada
         renderer.domElement.setAttribute('aria-label', `Mapa 3D del piso ${datos.piso}: ${salon.pisos[datos.piso]?.nombre ?? ''}. Para elegir una mesa con el teclado o un lector de pantalla, usa el botón «Plano 2D».`);
     }
 
@@ -241,6 +240,7 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
             seguir = true;
         }
         limitarObjetivo();
+        ocultarParedes(paredes, camara);
         const inicioDelCuadro = performance.now();
         renderer.render(escena, camara);
         tiemposDeCuadro.push(performance.now() - inicioDelCuadro);
@@ -425,7 +425,14 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
                     objeto.material.dispose();
                 }
             });
-            escena.traverse((objeto) => objeto.geometry?.type === 'ExtrudeGeometry' && objeto.geometry.dispose());
+            // Todo lo que cuelga de la escena (geometrías y materiales sueltos, instancias, líneas): soltarlo de la GPU.
+            escena.traverse((objeto) => {
+                objeto.geometry?.dispose();
+                objeto.dispose?.();
+                for (const material of [objeto.material].flat()) {
+                    material?.dispose();
+                }
+            });
             ctx.liberar();
             liberarRenderer(renderer);
         },
