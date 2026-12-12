@@ -506,6 +506,13 @@ function iniciar(raiz) {
         }
 
         actualizarEspera();
+
+        // El botón «Avisarme» se acaba de ocultar con el foco puesto: el foco pasa al que ahora corresponde («Salir de la lista»),
+        // para que quien navega con teclado o lector de pantalla no se quede sin lugar.
+        if (datos?.id) {
+            botonSalir.focus();
+        }
+
         cargar(); // por si, mientras tanto, el turno dejó de estar lleno
     }
 
@@ -523,6 +530,11 @@ function iniciar(raiz) {
         }
 
         actualizarEspera();
+
+        // Igual que al anotarse: «Salir de la lista» se oculta; el foco pasa a «Avisarme» si sigue disponible.
+        if (datos && !botonUnir.classList.contains('hidden')) {
+            botonUnir.focus();
+        }
     }
 
     function dibujarLeyenda() {

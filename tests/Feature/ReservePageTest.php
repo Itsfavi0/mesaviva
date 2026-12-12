@@ -266,3 +266,10 @@ it('renders the waitlist zone, hidden until there is a full shift', function () 
         ->assertSee('data-espera-salir', false)
         ->assertSee('data-aviso="espera"', false);
 });
+
+it('announces changes in the waitlist text to screen readers', function () {
+    // Al anotarse o salir, el botón que se pulsó se oculta: el cambio de texto es lo único que se entera un lector de pantalla.
+    $this->actingAs($this->cliente)->get('/reservar')
+        ->assertOk()
+        ->assertSee('data-espera-texto role="status"', false);
+});

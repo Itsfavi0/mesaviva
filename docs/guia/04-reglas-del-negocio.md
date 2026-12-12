@@ -571,6 +571,8 @@ Un restaurante que solo atiende con reserva pierde una venta cada vez que un tur
 - El cliente que cancela su reserva **no entra solo** en la lista del mismo turno.
 - No hay pantalla de administración de la lista ni reporte de «demanda no atendida».
 
+**Accesibilidad (2026-12-12).** En `/reservar`, el texto de la zona (`data-espera-texto`) es una región `role="status"`: al anotarse o salir, el botón pulsado se oculta y el lector de pantalla anuncia el texto nuevo; además el foco pasa a «Salir de la lista» (al anotarse) o a «Avisarme si se libera» (al salir), así quien usa teclado no se queda sin lugar. En el inicio, cada botón «Reservar ahora», «Descartar» y «Salir de la lista» lleva un `aria-label` que empieza por su texto visible y añade el día y el turno («Descartar aviso: Mañana, cena»), porque varios iguales en la página no se distinguían.
+
 Pruebas: `tests/Feature/Models/ListaEsperaTest.php` (tabla y modelo), `WaitlistServiceTest.php`, `WaitlistNotifyTest.php`, `WaitlistHttpTest.php`, y los casos de la lista de espera en `ReservePageTest.php`, `DashboardTest.php` y `Database/EsperaDemoSeederTest.php`.
 
 ## Revisión final del backend (Hito 8): lo que cambió

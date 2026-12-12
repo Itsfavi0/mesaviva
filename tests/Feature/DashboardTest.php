@@ -366,3 +366,18 @@ it('leaves the list from the dashboard and comes back with a message', function 
         ->assertSee('Saliste de la lista de espera.')
         ->assertDontSee('Tus esperas');
 });
+
+it('names the shift in every dismiss and leave button so a screen reader can tell them apart', function () {
+    // Varios «Descartar» y «Salir de la lista» iguales en la página no dicen a qué turno se refieren: el nombre accesible
+    // empieza por el texto visible (WCAG «label in name») y añade el día y el turno.
+    $cliente = User::factory()->cliente()->create();
+    $turno = Turno::factory()->create(['nombre' => 'Cena tarde', 'hora_inicio' => '19:00:00', 'hora_fin' => '20:30:00']);
+    ListaEspera::factory()->avisada()->create(['user_id' => $cliente->id, 'turno_id' => $turno->id, 'fecha_reserva' => '2027-01-11', 'personas' => 4]);
+    ListaEspera::factory()->create(['user_id' => $cliente->id, 'turno_id' => $turno->id, 'fecha_reserva' => '2027-01-12', 'personas' => 2]);
+
+    $this->actingAs($cliente)->get('/dashboard')
+        ->assertOk()
+        ->assertSee('aria-label="Descartar aviso: Mañana, cena tarde"', false)
+        ->assertSee('aria-label="Salir de la lista: Martes 12 de enero, cena tarde"', false)
+        ->assertSee('aria-label="Reservar ahora: Mañana, cena tarde"', false);
+});

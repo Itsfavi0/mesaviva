@@ -52,11 +52,11 @@
                                     </p>
                                 </div>
                                 <div class="flex flex-wrap items-center gap-3">
-                                    <a href="{{ route('reservar', ['fecha' => $espera->fecha_reserva->toDateString(), 'turno' => $espera->turno_id, 'personas' => $espera->personas]) }}" class="btn btn-primary">Reservar ahora</a>
+                                    <a href="{{ route('reservar', ['fecha' => $espera->fecha_reserva->toDateString(), 'turno' => $espera->turno_id, 'personas' => $espera->personas]) }}" class="btn btn-primary" aria-label="Reservar ahora: {{ $fila['cuando'] }}, {{ mb_strtolower($espera->turno->nombre) }}">Reservar ahora</a>
                                     <form method="POST" action="{{ route('espera.destroy', $espera) }}">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="btn btn-secondary">Descartar</button>
+                                        <button type="submit" class="btn btn-secondary" aria-label="Descartar aviso: {{ $fila['cuando'] }}, {{ mb_strtolower($espera->turno->nombre) }}">Descartar</button>
                                     </form>
                                 </div>
                             </li>
@@ -180,7 +180,7 @@
                                 <form method="POST" action="{{ route('espera.destroy', $espera) }}">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="btn btn-secondary">Salir de la lista</button>
+                                    <button type="submit" class="btn btn-secondary" aria-label="Salir de la lista: {{ $fila['cuando'] }}, {{ mb_strtolower($espera->turno->nombre) }}">Salir de la lista</button>
                                 </form>
                             </li>
                         @endforeach
