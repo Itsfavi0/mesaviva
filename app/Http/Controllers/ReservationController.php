@@ -11,11 +11,13 @@ use App\Exceptions\Reservation\TooManyActiveReservations;
 use App\Exceptions\Reservation\UserAlreadyBooked;
 use App\Http\Requests\StoreReservationRequest;
 use App\Models\DiaAtencion;
+use App\Models\ListaEspera;
 use App\Models\Mesa;
 use App\Models\Reserva;
 use App\Models\Turno;
 use App\Models\Zona;
 use App\Services\ReservationService;
+use App\Services\WaitlistService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -49,13 +51,21 @@ class ReservationController extends Controller
      * objeto JSON (`data-config`): el salón, los turnos, los días abiertos y la ventana de fechas.
      * Las mesas y su estado no van aquí: las pide el JavaScript a /reservas/disponibilidad.
      */
-    public function create(): View
+    public function create(Request $request, WaitlistService $lista): View
     {
         $hoy = CarbonImmutable::now();
 
         return view('reservas.create', ['configuracion' => [
             'salon' => config('salon'),
             'fotos_zonas' => $this->fotosDeZonas(),
+            // Las esperas vivas del cliente (de turnos que todavía se pueden reservar): la página sabe así si ya está anotado.
+            'esperas' => $lista->pendientesDe($request->user())->map(fn (ListaEspera $espera) => [
+                'id' => $espera->id,
+                'fecha' => $espera->fecha_reserva->toDateString(),
+                'turno_id' => $espera->turno_id,
+                'personas' => $espera->personas,
+                'estado' => $espera->estado,
+            ])->values(),
             'turnos' => Turno::where('activo', true)->orderBy('hora_inicio')->get()->map(fn (Turno $turno) => [
                 'id' => $turno->id,
                 'nombre' => $turno->nombre,
@@ -73,6 +83,8 @@ class ReservationController extends Controller
                 'disponibilidad' => route('reservas.disponibilidad', absolute: false),
                 'reservar' => route('reservas.store', absolute: false),
                 'mis_reservas' => route('reservas.index', absolute: false),
+                // Anotarse (POST); para salir, la página pide DELETE a esta misma ruta con el id de la espera al final.
+                'lista_espera' => route('espera.store', absolute: false),
             ],
         ]]);
     }

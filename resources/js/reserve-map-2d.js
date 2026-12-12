@@ -44,6 +44,13 @@ function iniciar(raiz) {
     const panel = $('[data-panel]');
     const botonReservar = $('[data-reservar]');
 
+    // La lista de espera (turno lleno para el grupo elegido).
+    const zonaEspera = $('[data-espera]');
+    const textoEspera = $('[data-espera-texto]');
+    const botonUnir = $('[data-espera-unir]');
+    const botonSalir = $('[data-espera-salir]');
+    cfg.esperas = cfg.esperas ?? [];
+
     let sondeo = null; // el temporizador de las consultas cada 10 s
 
     function detenerSondeo() {
@@ -349,6 +356,7 @@ function iniciar(raiz) {
 
         actualizarPisos();
         actualizarPanel();
+        actualizarEspera();
     }
 
     function actualizarPisos() {
@@ -382,6 +390,133 @@ function iniciar(raiz) {
         $('[data-panel-titulo]').textContent = `Mesa ${mesa.numero} · Piso ${mesa.piso} · ${mesa.zona}`;
         $('[data-panel-detalle]').textContent =
             `${fechaLarga(campos.fecha.value)} · ${turno.nombre} (${turno.inicio} a ${turno.fin}) · ${campos.personas.value} ${Number(campos.personas.value) === 1 ? 'persona' : 'personas'} · mesa ${rango(mesa)}`;
+    }
+
+    // ---------- Lista de espera ----------
+
+    let enviandoEspera = false;
+
+    /** La espera viva del cliente para la fecha y el turno elegidos, si la tiene. */
+    function esperaActual() {
+        const turno = turnoActual();
+
+        return turno ? (cfg.esperas.find((e) => e.fecha === campos.fecha.value && e.turno_id === turno.id) ?? null) : null;
+    }
+
+    /**
+     * Muestra u oculta la zona de la lista de espera. Solo decide qué mostrar: el servidor vuelve a comprobar todo al anotarse.
+     * Sin mesas cargadas (día cerrado, sin turnos...) no se muestra nada.
+     */
+    function actualizarEspera() {
+        const espera = esperaActual();
+        const hayLibre = estado.mesas.some((m) => m.estado === 'libre');
+        const algunaCabe = estado.mesas.some((m) => m.estado !== 'no_cabe'); // sin ninguna que lo admita, esperar no serviría
+        const personas = Number(campos.personas.value);
+        let texto = null;
+        let puedeAnotarse = false;
+
+        if (estado.mesas.length > 0) {
+            if (espera && hayLibre) {
+                texto = 'Hay una mesa libre: elígela y reserva.';
+            } else if (espera) {
+                texto = `Estás en la lista de espera de este turno (${espera.personas} ${espera.personas === 1 ? 'persona' : 'personas'}). Te avisaremos en tu inicio si se libera una mesa.`;
+            } else if (!hayLibre && algunaCabe) {
+                texto = `No quedan mesas libres para ${personas} ${personas === 1 ? 'persona' : 'personas'} en este turno.`;
+                puedeAnotarse = true;
+            }
+        }
+
+        zonaEspera.classList.toggle('hidden', texto === null);
+        zonaEspera.classList.toggle('flex', texto !== null);
+        textoEspera.textContent = texto ?? '';
+        botonUnir.classList.toggle('hidden', !puedeAnotarse);
+        botonSalir.classList.toggle('hidden', espera === null);
+    }
+
+    /**
+     * Pide al servidor anotarse (POST) o salir (DELETE). Devuelve lo que respondió (objeto) si salió bien y `null` si no;
+     * los errores se escriben en el aviso de la zona. Mientras espera, los dos botones quedan bloqueados (sin doble clic).
+     */
+    async function pedirEspera(metodo, url, cuerpo) {
+        if (enviandoEspera) {
+            return null;
+        }
+
+        enviandoEspera = true;
+        botonUnir.disabled = true;
+        botonSalir.disabled = true;
+        aviso('espera', null);
+
+        try {
+            const respuesta = await fetch(url, {
+                method: metodo,
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                },
+                body: cuerpo ? JSON.stringify(cuerpo) : undefined,
+            });
+
+            if (respuesta.ok) {
+                return (await respuesta.json().catch(() => null)) ?? {};
+            }
+            if (respuesta.status === 429) {
+                aviso('espera', 'Hiciste muchos intentos seguidos. Espera un minuto e inténtalo otra vez.', 'error');
+            } else if (respuesta.status === 401 || respuesta.status === 419) {
+                detenerSondeo();
+                aviso('espera', 'Tu sesión venció. Recarga la página para volver a entrar.', 'error');
+            } else if (respuesta.status >= 500) {
+                aviso('espera', 'El servidor tuvo un problema. Inténtalo de nuevo en un momento.', 'error');
+            } else {
+                // 409 y 422: el servidor explica el motivo.
+                aviso('espera', primerError(await respuesta.json().catch(() => null)), 'error');
+            }
+        } catch {
+            aviso('espera', 'Sin conexión con el servidor. Inténtalo de nuevo.', 'error');
+        } finally {
+            enviandoEspera = false;
+            botonUnir.disabled = false;
+            botonSalir.disabled = false;
+        }
+
+        return null;
+    }
+
+    async function anotarse() {
+        const turno = turnoActual();
+
+        if (!turno) {
+            return;
+        }
+
+        // Lo que se envía queda guardado: la espera es de ESTO, aunque el cliente toque otro campo mientras espera.
+        const pedido = { fecha: campos.fecha.value, turno_id: turno.id, personas: Number(campos.personas.value) };
+        const datos = await pedirEspera('POST', cfg.urls.lista_espera, pedido);
+
+        if (datos?.id) {
+            cfg.esperas.push({ id: datos.id, ...pedido, estado: 'esperando' });
+        }
+
+        actualizarEspera();
+        cargar(); // por si, mientras tanto, el turno dejó de estar lleno
+    }
+
+    async function salirDeLaLista() {
+        const espera = esperaActual();
+
+        if (!espera) {
+            return;
+        }
+
+        const datos = await pedirEspera('DELETE', `${cfg.urls.lista_espera}/${espera.id}`);
+
+        if (datos) {
+            cfg.esperas = cfg.esperas.filter((e) => e.id !== espera.id);
+        }
+
+        actualizarEspera();
     }
 
     function dibujarLeyenda() {
@@ -449,6 +584,8 @@ function iniciar(raiz) {
                 enlace.textContent = 'Ver mis reservas';
                 mensaje.append(enlace);
                 estado.seleccionada = null;
+                // Ya reservó ese turno: el servidor cerró su espera (si la tenía); la página también la olvida.
+                cfg.esperas = cfg.esperas.filter((e) => !(e.fecha === pedido.fecha && e.turno_id === pedido.turno.id));
             } else if (respuesta.status === 429) {
                 aviso('reserva', 'Hiciste muchos intentos seguidos. Espera un minuto e inténtalo otra vez.', 'error');
             } else if (respuesta.status === 401 || respuesta.status === 419) {
@@ -510,11 +647,14 @@ function iniciar(raiz) {
         campo.addEventListener('change', () => {
             estado.seleccionada = null; // otra fecha, turno o grupo: la mesa elegida ya no vale
             aviso('reserva', null);
+            aviso('espera', null);
             cargar();
         });
     }
 
     botonReservar.addEventListener('click', reservar);
+    botonUnir.addEventListener('click', anotarse);
+    botonSalir.addEventListener('click', salirDeLaLista);
 
     // Sin consultar mientras la pestaña está oculta; al volver, se actualiza de inmediato.
     sondeo = setInterval(() => {

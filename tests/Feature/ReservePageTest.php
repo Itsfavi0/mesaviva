@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\DiaAtencion;
+use App\Models\ListaEspera;
 use App\Models\Turno;
 use App\Models\User;
 use App\Services\ReservationService;
@@ -225,4 +226,43 @@ it('ships a photo for every zone of the local', function () {
     foreach (['salon', 'ventanal', 'barra', 'mezzanine', 'salon-privado'] as $zona) {
         expect(public_path("images/zonas/{$zona}.webp"))->toBeFile();
     }
+});
+
+it('hands the client\'s live waitlist entries to the page', function () {
+    $turno = Turno::factory()->create(['hora_inicio' => '19:00:00', 'hora_fin' => '20:30:00']);
+    $espera = ListaEspera::factory()->avisada()->create(['user_id' => $this->cliente->id, 'turno_id' => $turno->id, 'fecha_reserva' => '2027-01-12', 'personas' => 4]);
+    ListaEspera::factory()->create(['turno_id' => $turno->id, 'fecha_reserva' => '2027-01-12']); // de otro cliente
+
+    $configuracion = ($this->configuracionDe)($this->actingAs($this->cliente)->get('/reservar'));
+
+    expect($configuracion['esperas'])->toBe([[
+        'id' => $espera->id,
+        'fecha' => '2027-01-12',
+        'turno_id' => $turno->id,
+        'personas' => 4,
+        'estado' => 'avisada',
+    ]])->and($configuracion['urls']['lista_espera'])->toEndWith('/lista-espera');
+});
+
+it('leaves out waitlist entries of past dates and shifts that already started', function () {
+    $turno = Turno::factory()->create(['hora_inicio' => '19:00:00', 'hora_fin' => '20:30:00']);
+    $empezado = Turno::factory()->create(['hora_inicio' => '11:00:00', 'hora_fin' => '12:30:00']);
+
+    // Hoy son las 12:00 del lunes 11: ayer ya pasó, el turno de las 11:00 de hoy ya empezó y una espera cancelada no cuenta.
+    ListaEspera::factory()->create(['user_id' => $this->cliente->id, 'turno_id' => $turno->id, 'fecha_reserva' => '2027-01-10']);
+    ListaEspera::factory()->create(['user_id' => $this->cliente->id, 'turno_id' => $empezado->id, 'fecha_reserva' => '2027-01-11']);
+    ListaEspera::factory()->cancelada()->create(['user_id' => $this->cliente->id, 'turno_id' => $turno->id, 'fecha_reserva' => '2027-01-12']);
+
+    $configuracion = ($this->configuracionDe)($this->actingAs($this->cliente)->get('/reservar'));
+
+    expect($configuracion['esperas'])->toBe([]);
+});
+
+it('renders the waitlist zone, hidden until there is a full shift', function () {
+    $this->actingAs($this->cliente)->get('/reservar')
+        ->assertOk()
+        ->assertSee('data-espera', false)
+        ->assertSee('data-espera-unir', false)
+        ->assertSee('data-espera-salir', false)
+        ->assertSee('data-aviso="espera"', false);
 });

@@ -104,6 +104,15 @@
                 </div>
 
                 <p data-aviso="reserva" role="status" class="hidden text-sm font-medium"></p>
+
+                {{-- Lista de espera: reserve-map-2d.js solo la muestra cuando el turno está lleno para el grupo elegido
+                     (o cuando el cliente ya está anotado). --}}
+                <div data-espera class="hidden flex-col gap-3 border-t border-line pt-3">
+                    <p data-espera-texto class="text-sm text-fg"></p>
+                    <button type="button" data-espera-unir class="btn btn-secondary hidden">Avisarme si se libera</button>
+                    <button type="button" data-espera-salir class="btn btn-secondary hidden">Salir de la lista</button>
+                    <p data-aviso="espera" role="status" class="hidden text-sm font-medium"></p>
+                </div>
             </div>
         </div>
     </div>
