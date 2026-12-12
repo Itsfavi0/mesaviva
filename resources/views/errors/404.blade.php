@@ -1,0 +1,1 @@
+<x-error-page codigo="404" titulo="No encontramos esa página" mensaje="La dirección no existe o ya no está disponible. Revisa que esté bien escrita, o vuelve al inicio y reserva tu mesa desde ahí." :volver="true" />

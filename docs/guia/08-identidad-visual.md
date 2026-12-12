@@ -144,3 +144,12 @@ Debajo del boleto, el inicio del cliente cuenta más cosas (todas salen de datos
 ### Un detalle de Tailwind que dio un error
 
 Un botón con `class="bg-surface"` y `:class="activo ? 'bg-primary' : ''"` (Alpine) lleva **las dos clases a la vez**, y gana la que esté después en el CSS compilado: el botón activo casi no se veía. Se resolvió con el estado ARIA: el botón tiene `aria-pressed` (Alpine lo cambia) y el CSS usa la variante `aria-pressed:bg-primary`. Así el estilo sale de un solo lugar, y además se lee bien con lectores de pantalla.
+
+## Páginas de error con la marca (2026-12-12)
+
+Laravel busca `resources/views/errors/{código}.blade.php` cuando una petición termina en error. Hay una para cada caso que un usuario puede ver: **404** (no existe), **403** (sin permiso), **419** (sesión vencida), **429** (demasiados intentos), **500** (error del servidor) y **503** (mantenimiento). Todas son una línea que llama al componente `resources/views/components/error-page.blade.php`, que pone el código grande, el título, un mensaje y los botones «Ir al inicio» y «Volver atrás» (el 503 no lleva «Volver atrás»).
+
+- **Usan la plantilla de invitados (`x-guest-layout`) a propósito:** no consulta la sesión ni el usuario, así que una página 500 se sigue viendo aunque el error venga de la base de datos o de la sesión.
+- **No muestran el mensaje técnico** de la excepción (ni «This action is unauthorized» ni la traza). Con `APP_DEBUG=false` Laravel tampoco la enseña; la prueba lo comprueba con un error de texto «secreto».
+- **Claro y oscuro** como el resto del sitio. Las respuestas JSON (el mapa, la lista de espera) no cambian: siguen devolviendo JSON con su código.
+- **Para añadir otro código:** crea `errors/NNN.blade.php` con `<x-error-page codigo="NNN" titulo="…" mensaje="…" />` y añádelo a `tests/Feature/ErrorPagesTest.php`. Tras cambiar vistas hay que correr `npm run build` (Tailwind solo genera las clases que ve usadas).
