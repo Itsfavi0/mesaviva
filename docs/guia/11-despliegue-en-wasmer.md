@@ -9,7 +9,7 @@ Es la alternativa gratuita al servidor propio con Docker ([09](09-despliegue-con
 | Tema | Cómo es en Wasmer (Hobby) |
 | --- | --- |
 | Costo y uso | Gratis para proyectos personales y **no comerciales** (un trabajo de curso lo es). |
-| PHP | **Solo 8.3** (`php/php` 8.3.4). Las dependencias de `composer.lock` piden PHP 8.4.1 o superior y dan error 500 («Composer detected issues in your platform»). Por eso el script regenera `vendor` para 8.3 **solo en la carpeta que se sube**; el proyecto en sí sigue en 8.4 y los 633 tests se corren en 8.4. |
+| PHP | **Solo 8.3** (`php/php` 8.3.4). Las dependencias de `composer.lock` piden PHP 8.4.1 o superior y dan error 500 («Composer detected issues in your platform»). Por eso el script regenera `vendor` para 8.3 **solo en la carpeta que se sube**; el proyecto en sí sigue en 8.4 y los tests se corren normalmente en 8.4 (también se probaron en 8.3: ver «Probar las pruebas en PHP 8.3»). |
 | Base de datos | MySQL administrado, una por app, 100 MB, región `fr-roub1`. Inyecta `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME` y `DB_PASSWORD` (el puerto no es 3306) y usa TLS con una CA privada. Laravel espera `DB_DATABASE`, y por eso `config/database.php` acepta `DB_NAME` y la variable `DB_SSL_NO_VERIFY=1`. |
 | Disco | El código es de **solo lectura**. Las vistas compiladas van a `/tmp` (`VIEW_COMPILED_PATH`), los registros a `stderr` (`wasmer app logs`) y la sesión y la caché a la base de datos. |
 | Terminal | Hobby no tiene SSH, así que las migraciones se corren **desde esta computadora** contra la base de Wasmer (`cargar-datos.ps1`). |
@@ -22,6 +22,7 @@ Es la alternativa gratuita al servidor propio con Docker ([09](09-despliegue-con
 | `app.yaml` | La app: nombre, base MySQL y variables de entorno. **Sin secretos.** |
 | `preparar.ps1` | Arma la carpeta limpia que se sube (sin `.env`, sin dependencias de desarrollo, con `vendor` para PHP 8.3). |
 | `cargar-datos.ps1` | Migra y siembra la base de Wasmer desde esta computadora, sin imprimir la contraseña. |
+| `probar-en-php83.ps1` | Corre las pruebas en PHP 8.3 (la versión de Wasmer) dentro de Docker; ver «Probar las pruebas en PHP 8.3». |
 
 ## Pasos
 
@@ -81,6 +82,20 @@ wasmer app secret create --app TU_USUARIO/mesaviva MAIL_FROM_ADDRESS "tu-correo@
 - **Copias de seguridad.** Hobby no las incluye según la tabla de precios (otra página dice 14 días; no se pudo aclarar).
 - **Límites del plan:** 100 MB de base de datos, 150 GB de tráfico y 1 millón de peticiones al mes, 6 horas de CPU al mes, prioridad baja. Si se pasa de lo permitido el comportamiento no está confirmado.
 - **Tarjeta de crédito:** quien creó la cuenta puede confirmar si la pidieron.
+
+## Probar las pruebas en PHP 8.3
+
+El proyecto se prueba en PHP 8.4, pero Wasmer corre PHP 8.3 con otras versiones de las dependencias. `deploy/wasmer/probar-en-php83.ps1` corre la suite en esa combinación, dentro de Docker y con un MySQL 8.4 desechable (no toca tu base local ni tu `.env`):
+
+```powershell
+powershell -File deploy\wasmer\probar-en-php83.ps1                                      # toda la suite (unos 10 minutos)
+powershell -File deploy\wasmer\probar-en-php83.ps1 -Filtro tests/Feature/ErrorPagesTest.php
+```
+
+- **Resultado del 2026-12-12:** las 636 pruebas pasan en PHP 8.3.37 con Laravel 13.46 y Symfony 7.4.26 (4 fallaron en la primera corrida por el arranque de MySQL, ver abajo, y pasaron al repetirlas). No hizo falta cambiar ninguna prueba.
+- **Pest 4 en vez de Pest 5:** Pest 5 exige PHP 8.4, así que la imagen instala Pest 4 solo para esta corrida. El `composer.json` del proyecto no cambia.
+- **El truco de la espera:** MySQL, al arrancar por primera vez, levanta un servidor temporal que solo escucha por socket y luego se reinicia. Si se espera con un `ping` por socket, las primeras pruebas fallan con «Connection refused» (le pasó a las 4 de `LocalSetupTest`). El script espera con `mysqladmin ping -h 127.0.0.1`, que solo responde cuando el servidor definitivo acepta conexiones por red.
+- **Costo:** la imagen pesa 1,1 GB y se queda para repetir la corrida rápido; `-BorrarImagen` la borra al terminar. Hace falta Docker Desktop encendido.
 
 ## Privacidad y seguridad
 
