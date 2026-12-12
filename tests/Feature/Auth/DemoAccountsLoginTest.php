@@ -20,7 +20,10 @@ it('lists the demo accounts that exist on the login screen, with the shared pass
         ->assertSee('Cuentas de prueba', false)
         ->assertSee('admin@mesaviva.test', false)
         ->assertSee('luis@mesaviva.test', false)
-        ->assertSee('mesaviva-demo', false);
+        ->assertSee('mesaviva-demo', false)
+        // Va en un panel aparte al costado del formulario (debajo solo en pantallas pequeñas), no dentro de la tarjeta de entrar.
+        ->assertSee('<aside', false)
+        ->assertSee('data-panel-lateral', false);
 });
 
 it('lists only the demo accounts that really exist', function () {

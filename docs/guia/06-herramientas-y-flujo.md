@@ -201,7 +201,7 @@ php artisan db:seed --class=VentasDemoSeeder
 
 ## Cuentas de prueba en el inicio de sesión
 
-Para quien evalúa el sistema, `/login` muestra el recuadro **«Cuentas de prueba»**: las seis cuentas de `UsuariosDemoSeeder` (administrador, personal y cuatro clientes) con su rol y qué se ve con cada una. Al tocar una se rellenan el correo y la clave y el foco queda en «Iniciar sesión».
+Para quien evalúa el sistema, `/login` muestra el panel **«Cuentas de prueba»** al **costado derecho** del formulario (desde pantallas `lg`; en celular y tablet va debajo). Lo dibuja el layout `guest` con su slot opcional `lateral` (`<aside data-panel-lateral>`): las seis cuentas de `UsuariosDemoSeeder` (administrador, personal y cuatro clientes) con su rol y qué se ve con cada una. Al tocar una se rellenan el correo y la clave y el foco queda en «Iniciar sesión».
 
 - **Solo lista las que existen.** `AuthenticatedSessionController::cuentasDemo()` consulta la base y manda al recuadro únicamente las cuentas de `config('mesaviva.cuentas_demo')` que están creadas. En un servidor sin cuentas de demostración no aparece nada.
 - **Nunca en producción.** Con `APP_ENV=production` el recuadro no se dibuja, y el seeder tampoco crea las cuentas. Es la misma regla de seguridad: una clave conocida no se anuncia donde no debe.

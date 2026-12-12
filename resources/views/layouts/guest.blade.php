@@ -13,9 +13,18 @@
                 <x-wordmark class="[&_svg]:h-10 [&_svg]:w-10 [&_.titulo]:text-4xl" />
             </a>
 
-            <main class="tarjeta mb-8 mt-6 w-full overflow-hidden px-6 py-6 sm:max-w-md">
-                {{ $slot }}
-            </main>
+            {{-- Con `$lateral` (opcional) hay un segundo panel: al costado derecho desde `lg`, debajo en pantallas pequeñas. --}}
+            <div class="mb-8 mt-6 flex w-full flex-col items-center gap-6 lg:flex-row lg:items-start lg:justify-center">
+                <main class="tarjeta w-full overflow-hidden px-6 py-6 sm:max-w-md lg:shrink-0">
+                    {{ $slot }}
+                </main>
+
+                @isset($lateral)
+                    <aside data-panel-lateral class="tarjeta w-full px-6 py-6 sm:max-w-md lg:w-80 lg:shrink-0">
+                        {{ $lateral }}
+                    </aside>
+                @endisset
+            </div>
         </div>
     </body>
 </html>
