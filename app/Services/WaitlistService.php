@@ -43,13 +43,7 @@ class WaitlistService
     {
         $this->reservas->ensureBookable($turno, $fecha);
 
-        $yaTiene = Reserva::where('user_id', $user->id)
-            ->where('fecha_reserva', $fecha->toDateString())
-            ->where('turno_id', $turno->id)
-            ->where('activa', 1)
-            ->exists();
-
-        if ($yaTiene) {
+        if ($this->tieneReservaEnElTurno($user->id, $fecha, $turno->id)) {
             throw new UserAlreadyBooked;
         }
 
@@ -107,6 +101,61 @@ class WaitlistService
     }
 
     /**
+     * Se canceló una reserva: avisa al primero de la fila al que le sirve la mesa liberada. Recorre las esperas
+     * `esperando` de esa fecha y turno por orden de llegada, se salta a quien no cabe en la mesa y a quien ya tiene
+     * una reserva en el turno, y marca `avisada` a la primera con un UPDATE condicionado (`WHERE estado = 'esperando'`):
+     * si otra cancelación se le adelantó, sigue con la siguiente. Avisa a UNA sola persona. Si el turno ya no se puede
+     * reservar (por ejemplo, ya empezó), no avisa a nadie.
+     */
+    public function notifyOnCancellation(Reserva $cancelada): ?ListaEspera
+    {
+        $cancelada->loadMissing(['mesa', 'turno']);
+        $fecha = $cancelada->fecha_reserva->toImmutable();
+
+        if (! $this->reservas->isBookable($cancelada->turno, $fecha)) {
+            return null;
+        }
+
+        $enLaFila = ListaEspera::where('estado', 'esperando')
+            ->where('activa', 1)
+            ->where('fecha_reserva', $fecha->toDateString())
+            ->where('turno_id', $cancelada->turno_id)
+            ->where('user_id', '!=', $cancelada->user_id)
+            ->orderBy('id')
+            ->get();
+
+        foreach ($enLaFila as $espera) {
+            if (! $cancelada->mesa->admite($espera->personas) || $this->tieneReservaEnElTurno($espera->user_id, $fecha, $espera->turno_id)) {
+                continue;
+            }
+
+            $filas = ListaEspera::whereKey($espera->getKey())
+                ->where('estado', 'esperando')
+                ->update(['estado' => 'avisada', 'avisada_en' => now()]);
+
+            if ($filas === 1) {
+                return $espera->refresh();
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * El cliente reservó ese turno: sus esperas vivas de esa fecha y turno pasan a `atendida`.
+     *
+     * @return int cuántas esperas se cerraron
+     */
+    public function resolveOnBooking(User $user, Turno $turno, CarbonImmutable $fecha): int
+    {
+        return ListaEspera::where('user_id', $user->id)
+            ->where('fecha_reserva', $fecha->toDateString())
+            ->where('turno_id', $turno->id)
+            ->where('activa', 1)
+            ->update(['estado' => 'atendida', 'activa' => null]);
+    }
+
+    /**
      * Las esperas vivas del cliente (`esperando` o `avisada`), de hoy en adelante y cuyo turno todavía se puede
      * reservar, por fecha y hora de inicio, con su turno cargado.
      *
@@ -121,5 +170,14 @@ class WaitlistService
             ->filter(fn (ListaEspera $espera) => $this->reservas->isBookable($espera->turno, $espera->fecha_reserva->toImmutable()))
             ->sortBy(fn (ListaEspera $espera) => $espera->fecha_reserva->toDateString().' '.$espera->turno->hora_inicio)
             ->values();
+    }
+
+    private function tieneReservaEnElTurno(int $userId, CarbonImmutable $fecha, int $turnoId): bool
+    {
+        return Reserva::where('user_id', $userId)
+            ->where('fecha_reserva', $fecha->toDateString())
+            ->where('turno_id', $turnoId)
+            ->where('activa', 1)
+            ->exists();
     }
 }

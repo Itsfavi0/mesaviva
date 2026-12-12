@@ -20,6 +20,7 @@ use DomainException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * Reglas de negocio de las reservas. Los controladores solo llaman a estos métodos.
@@ -89,7 +90,7 @@ class ReservationService
             $this->verificarTope($user);
 
             try {
-                return Reserva::create([
+                $reserva = Reserva::create([
                     'user_id' => $user->id,
                     'mesa_id' => $mesa->id,
                     'turno_id' => $turno->id,
@@ -111,6 +112,11 @@ class ReservationService
 
                 throw $e;
             }
+
+            // Si el cliente esperaba una mesa en este turno, su espera termina: ya reservó.
+            app(WaitlistService::class)->resolveOnBooking($user, $turno, $date);
+
+            return $reserva;
         });
     }
 
@@ -155,6 +161,8 @@ class ReservationService
         if (! $this->cambiarDesdeConfirmada($reserva, 'cancelada', ['activa' => null])) {
             throw new CancellationTooLate;
         }
+
+        $this->avisarALaLista($reserva);
 
         return $this->recargar($reserva);
     }
@@ -319,6 +327,20 @@ class ReservationService
             ->update(['estado_id' => $this->estadoId($codigo)] + $cambios);
 
         return $filas === 1;
+    }
+
+    /**
+     * La mesa quedó libre: la lista de espera avisa al primero al que le sirve. Se llama cuando la cancelación ya se
+     * guardó, y un fallo al avisar solo se registra: nunca debe deshacer ni bloquear la cancelación de quien canceló.
+     * (Se resuelve con `app()` al usarlo, no en el constructor: así `new ReservationService` sigue valiendo.)
+     */
+    private function avisarALaLista(Reserva $cancelada): void
+    {
+        try {
+            app(WaitlistService::class)->notifyOnCancellation($cancelada);
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     private function recargar(Reserva $reserva): Reserva
