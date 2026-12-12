@@ -1,6 +1,6 @@
 # 11 · Despliegue gratis en Wasmer Edge
 
-> **Estado: probado el 2026-12-12.** La app corre en https://mesaviva.wasmer.app (cuenta `itsfavi0`, plan Hobby, gratis) con el MySQL de Wasmer y los datos de demostración. Se comprobó el inicio de sesión, la sesión entre páginas, los estilos, las fotos del menú y la pantalla de reservar. **No se probó** una reserva completa ni la lista de espera en línea, ni el correo, ni la subida de fotos (ver «Lo que no funciona»).
+> **Estado: probado el 2026-12-12.** La app corre en https://mesaviva.wasmer.app (cuenta `itsfavi0`, plan Hobby, gratis) con el MySQL de Wasmer y los datos de demostración. Se comprobó en línea: inicio de sesión, sesión entre páginas, estilos, fotos del menú, una reserva completa y su cancelación, la lista de espera (anotarse y el aviso al liberarse una mesa, este último a nivel de servicio, sin verlo en pantalla) y el **correo de «olvidé mi contraseña» con Gmail** (llegó). **No se probó** la subida de fotos ni el cierre diario de reservas (ver «Lo que no funciona»).
 
 Es la alternativa gratuita al servidor propio con Docker ([09](09-despliegue-con-docker.md)). Wasmer corre PHP como WebAssembly y no es un servidor Linux normal: de ahí salen las diferencias de abajo.
 
@@ -62,9 +62,20 @@ Si cambias el nombre de la app o de la cuenta, cambia también `APP_URL` en `dep
 
 Para redesplegar después de cambiar código: `npm run build`, `preparar.ps1` y `wasmer deploy` (no hay que repetir el secreto ni los datos; si hay migraciones nuevas, vuelve a correr `cargar-datos.ps1 -Datos ninguno`).
 
+## Correo con Gmail (probado el 2026-12-12)
+
+El correo de «olvidé mi contraseña» **funciona** desde Wasmer: se pidió desde la página en línea y el correo llegó a la bandeja. Hace falta crear tres secretos (los valores salen de la cuenta de Gmail con verificación en dos pasos y contraseña de aplicación, como en [06](06-herramientas-y-flujo.md); nunca van en Git ni en `app.yaml`):
+
+```powershell
+wasmer app secret create --app TU_USUARIO/mesaviva MAIL_USERNAME "tu-correo@gmail.com"
+wasmer app secret create --app TU_USUARIO/mesaviva MAIL_PASSWORD "la contraseña de aplicación"
+wasmer app secret create --app TU_USUARIO/mesaviva MAIL_FROM_ADDRESS "tu-correo@gmail.com"
+```
+
+`app.yaml` ya trae `MAIL_MAILER: smtp`, `MAIL_HOST: smtp.gmail.com`, `MAIL_PORT: "587"` y `MAIL_FROM_NAME`; después de crear los secretos hay que **redesplegar**. Sin los secretos, el envío falla; para volver al modo sin correo pon `MAIL_MAILER: log` (la página de recuperar contraseña vuelve a mostrar el aviso de la demostración). Para probarlo hace falta una cuenta cuyo correo exista de verdad: las de la demostración (`@mesaviva.test`) no reciben nada.
+
 ## Lo que no funciona o no está probado
 
-- **Correo («olvidé mi contraseña»).** `MAIL_MAILER` está en `log`, así que no se envía nada y la página muestra el aviso de la demostración. Para Gmail hay que crear `MAIL_USERNAME` y `MAIL_PASSWORD` como **secretos** (`wasmer app secret create`), poner en `app.yaml` `MAIL_MAILER: smtp`, `MAIL_HOST: smtp.gmail.com`, `MAIL_PORT: "587"` y `MAIL_FROM_ADDRESS`, y redesplegar (la contraseña de aplicación, como en [06](06-herramientas-y-flujo.md), nunca va en Git ni en `app.yaml`). No se probó el envío desde Wasmer.
 - **El cierre diario de reservas** (`reservas:cerrar-dias-pasados`). La tabla de precios de Wasmer pone «Cron jobs» como no incluido en Hobby y no se probó. Las reservas de días pasados se quedan como están hasta que alguien corra el comando (por ejemplo `cargar-datos.ps1` no lo hace; habría que correr `php artisan reservas:cerrar-dias-pasados` con las mismas variables).
 - **Fotos subidas por el administrador.** Se guardan en `public/images/menu`, que es de solo lectura en Wasmer: no se guardarían. Las 30 fotos de la demostración sí se ven porque van dentro del paquete. Haría falta un volumen de Wasmer, sin probar.
 - **Copias de seguridad.** Hobby no las incluye según la tabla de precios (otra página dice 14 días; no se pudo aclarar).

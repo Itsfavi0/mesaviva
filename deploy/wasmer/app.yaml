@@ -1,5 +1,6 @@
-# La app de MesaViva en Wasmer Edge. Sin secretos: `APP_KEY` (y, si se quiere correo, `MAIL_USERNAME` y
-# `MAIL_PASSWORD`) se crean con `wasmer app secret create`, nunca aquí. Ver docs/guia/11-despliegue-en-wasmer.md.
+# La app de MesaViva en Wasmer Edge. Sin secretos: `APP_KEY`, `MAIL_USERNAME`, `MAIL_PASSWORD` y
+# `MAIL_FROM_ADDRESS` se crean con `wasmer app secret create`, nunca aquí. Ver docs/guia/11-despliegue-en-wasmer.md.
+# Sin esos secretos de correo, pon `MAIL_MAILER: log` (si no, «olvidé mi contraseña» falla).
 kind: wasmer.io/App.v0
 name: mesaviva
 package: .
@@ -21,7 +22,10 @@ env:
   CACHE_STORE: database
   QUEUE_CONNECTION: sync
   LOG_CHANNEL: stderr
-  MAIL_MAILER: log
+  MAIL_MAILER: smtp
+  MAIL_HOST: smtp.gmail.com
+  MAIL_PORT: "587"
+  MAIL_FROM_NAME: MesaViva
   PEDIDOS_ACTIVOS: "false"
   # El código vive en un disco de solo lectura; las vistas compiladas van a /tmp.
   VIEW_COMPILED_PATH: /tmp/views

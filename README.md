@@ -173,7 +173,7 @@ Solo para el servidor; para desarrollar no hace falta. `docker compose --env-fil
 
 ## Despliegue gratis en Wasmer
 
-La alternativa sin servidor propio: https://mesaviva.wasmer.app (plan Hobby gratis, MySQL de Wasmer, datos de demostración). Wasmer solo ofrece PHP 8.3, así que `deploy/wasmer/preparar.ps1` arma una carpeta limpia (sin `.env`) con las dependencias regeneradas para 8.3, y `deploy/wasmer/cargar-datos.ps1` migra y siembra la base desde esta computadora. Pasos, límites y lo que **no** funciona (correo, tareas programadas, subida de fotos) en [`docs/guia/11-despliegue-en-wasmer.md`](docs/guia/11-despliegue-en-wasmer.md).
+La alternativa sin servidor propio: https://mesaviva.wasmer.app (plan Hobby gratis, MySQL de Wasmer, datos de demostración). Wasmer solo ofrece PHP 8.3, así que `deploy/wasmer/preparar.ps1` arma una carpeta limpia (sin `.env`) con las dependencias regeneradas para 8.3, y `deploy/wasmer/cargar-datos.ps1` migra y siembra la base desde esta computadora. Pasos, límites y lo que **no** funciona (tareas programadas, subida de fotos; el correo de «olvidé mi contraseña» sí funciona con Gmail) en [`docs/guia/11-despliegue-en-wasmer.md`](docs/guia/11-despliegue-en-wasmer.md).
 
 ## Documentación
 
