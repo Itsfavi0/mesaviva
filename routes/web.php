@@ -16,6 +16,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReservationController;
 use App\Http\Controllers\StaffTableController;
 use App\Http\Controllers\TicketController;
+use App\Http\Controllers\WaitlistController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('inicio');
@@ -39,6 +40,12 @@ Route::middleware('auth')->group(function () {
         ->middleware('throttle:reservas')
         ->name('reservas.store');
     Route::delete('/reservas/{reserva}', [ReservationController::class, 'destroy'])->name('reservas.destroy');
+
+    // Lista de espera de los turnos llenos: anotarse y salir (o descartar un aviso).
+    Route::post('/lista-espera', [WaitlistController::class, 'store'])
+        ->middleware('throttle:espera')
+        ->name('espera.store');
+    Route::delete('/lista-espera/{espera}', [WaitlistController::class, 'destroy'])->name('espera.destroy');
 
     // Pedir desde la carta: cada envío es una ronda de la reserva. Solo con los pedidos prendidos (config/mesaviva.php).
     Route::middleware('pedidos')->group(function () {
