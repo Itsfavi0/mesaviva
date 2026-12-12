@@ -171,6 +171,10 @@ Tiempo real con Reverb, códigos QR, clima, programa de fidelidad, recomendador 
 
 Solo para el servidor; para desarrollar no hace falta. `docker compose --env-file docker/.env up -d --build` levanta Nginx, PHP-FPM, MySQL 8.4 y el programador de tareas (copia `docker/env.example` a `docker/.env` y rellena `APP_KEY` y las claves). Los pasos, los datos que puede cargar y lo que **no** incluye (HTTPS, copias de seguridad) están en [`docs/guia/09-despliegue-con-docker.md`](docs/guia/09-despliegue-con-docker.md). Está probado en una laptop (imágenes, migraciones en MySQL 8.4, sitio, login y datos que sobreviven a reiniciar); no se probó en un servidor real ni con HTTPS.
 
+## Despliegue gratis en Wasmer
+
+La alternativa sin servidor propio: https://mesaviva.wasmer.app (plan Hobby gratis, MySQL de Wasmer, datos de demostración). Wasmer solo ofrece PHP 8.3, así que `deploy/wasmer/preparar.ps1` arma una carpeta limpia (sin `.env`) con las dependencias regeneradas para 8.3, y `deploy/wasmer/cargar-datos.ps1` migra y siembra la base desde esta computadora. Pasos, límites y lo que **no** funciona (correo, tareas programadas, subida de fotos) en [`docs/guia/11-despliegue-en-wasmer.md`](docs/guia/11-despliegue-en-wasmer.md).
+
 ## Documentación
 
 - [`docs/guia/`](docs/guia/README.md): guía para entender el proyecto (Laravel básico, mapa de carpetas, base de datos, reglas, pruebas, herramientas, decisiones y glosario).

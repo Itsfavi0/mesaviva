@@ -1,0 +1,86 @@
+# 11 · Despliegue gratis en Wasmer Edge
+
+> **Estado: probado el 2026-12-12.** La app corre en https://mesaviva.wasmer.app (cuenta `itsfavi0`, plan Hobby, gratis) con el MySQL de Wasmer y los datos de demostración. Se comprobó el inicio de sesión, la sesión entre páginas, los estilos, las fotos del menú y la pantalla de reservar. **No se probó** una reserva completa ni la lista de espera en línea, ni el correo, ni la subida de fotos (ver «Lo que no funciona»).
+
+Es la alternativa gratuita al servidor propio con Docker ([09](09-despliegue-con-docker.md)). Wasmer corre PHP como WebAssembly y no es un servidor Linux normal: de ahí salen las diferencias de abajo.
+
+## Qué hay que saber antes
+
+| Tema | Cómo es en Wasmer (Hobby) |
+| --- | --- |
+| Costo y uso | Gratis para proyectos personales y **no comerciales** (un trabajo de curso lo es). |
+| PHP | **Solo 8.3** (`php/php` 8.3.4). Las dependencias de `composer.lock` piden PHP 8.4.1 o superior y dan error 500 («Composer detected issues in your platform»). Por eso el script regenera `vendor` para 8.3 **solo en la carpeta que se sube**; el proyecto en sí sigue en 8.4 y los 633 tests se corren en 8.4. |
+| Base de datos | MySQL administrado, una por app, 100 MB, región `fr-roub1`. Inyecta `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME` y `DB_PASSWORD` (el puerto no es 3306) y usa TLS con una CA privada. Laravel espera `DB_DATABASE`, y por eso `config/database.php` acepta `DB_NAME` y la variable `DB_SSL_NO_VERIFY=1`. |
+| Disco | El código es de **solo lectura**. Las vistas compiladas van a `/tmp` (`VIEW_COMPILED_PATH`), los registros a `stderr` (`wasmer app logs`) y la sesión y la caché a la base de datos. |
+| Terminal | Hobby no tiene SSH, así que las migraciones se corren **desde esta computadora** contra la base de Wasmer (`cargar-datos.ps1`). |
+
+## Los archivos (carpeta `deploy/wasmer/`)
+
+| Archivo | Para qué |
+| --- | --- |
+| `wasmer.toml` | El paquete: PHP 8.3.4 y el servidor integrado de PHP apuntando a `public/`. |
+| `app.yaml` | La app: nombre, base MySQL y variables de entorno. **Sin secretos.** |
+| `preparar.ps1` | Arma la carpeta limpia que se sube (sin `.env`, sin dependencias de desarrollo, con `vendor` para PHP 8.3). |
+| `cargar-datos.ps1` | Migra y siembra la base de Wasmer desde esta computadora, sin imprimir la contraseña. |
+
+## Pasos
+
+Hacen falta Git, PHP, Node, Docker Desktop encendido y la herramienta de Wasmer (`winget install Wasmer.Wasmer`). La cuenta la crea cada persona con `wasmer login`.
+
+```powershell
+wasmer login                                   # abre el navegador; cuenta gratis
+npm run build                                  # el front-end compilado (public/build)
+powershell -File deploy\wasmer\preparar.ps1    # arma la carpeta limpia (unos minutos)
+```
+
+El script dice dónde quedó la carpeta (por defecto `%TEMP%\mesaviva-wasmer`). Desde **esa carpeta**:
+
+```powershell
+wasmer deploy --owner TU_USUARIO --app-name mesaviva --publish-package --bump --non-interactive
+```
+
+El primer despliegue crea la app y la base de datos, pero todavía da error: falta la clave. Se crea como secreto (sin mostrarla) y se vuelve a desplegar:
+
+```powershell
+$k = (php artisan key:generate --show --no-ansi | Select-Object -Last 1).Trim()
+wasmer app secret create --app TU_USUARIO/mesaviva APP_KEY $k
+```
+
+Después, **desde la carpeta del proyecto**, se crean las tablas y los datos:
+
+```powershell
+powershell -File deploy\wasmer\cargar-datos.ps1 -App TU_USUARIO/mesaviva -Datos demo
+```
+
+Y se despliega otra vez (desde la carpeta limpia) para que la app lea el secreto:
+
+```powershell
+wasmer deploy --owner TU_USUARIO --app-name mesaviva --publish-package --bump --non-interactive
+```
+
+Si cambias el nombre de la app o de la cuenta, cambia también `APP_URL` en `deploy/wasmer/app.yaml`: la dirección es `https://NOMBRE.wasmer.app`.
+
+Para redesplegar después de cambiar código: `npm run build`, `preparar.ps1` y `wasmer deploy` (no hay que repetir el secreto ni los datos; si hay migraciones nuevas, vuelve a correr `cargar-datos.ps1 -Datos ninguno`).
+
+## Lo que no funciona o no está probado
+
+- **Correo («olvidé mi contraseña»).** `MAIL_MAILER` está en `log`, así que no se envía nada y la página muestra el aviso de la demostración. Para Gmail hay que crear `MAIL_USERNAME` y `MAIL_PASSWORD` como **secretos** (`wasmer app secret create`), poner en `app.yaml` `MAIL_MAILER: smtp`, `MAIL_HOST: smtp.gmail.com`, `MAIL_PORT: "587"` y `MAIL_FROM_ADDRESS`, y redesplegar (la contraseña de aplicación, como en [06](06-herramientas-y-flujo.md), nunca va en Git ni en `app.yaml`). No se probó el envío desde Wasmer.
+- **El cierre diario de reservas** (`reservas:cerrar-dias-pasados`). La tabla de precios de Wasmer pone «Cron jobs» como no incluido en Hobby y no se probó. Las reservas de días pasados se quedan como están hasta que alguien corra el comando (por ejemplo `cargar-datos.ps1` no lo hace; habría que correr `php artisan reservas:cerrar-dias-pasados` con las mismas variables).
+- **Fotos subidas por el administrador.** Se guardan en `public/images/menu`, que es de solo lectura en Wasmer: no se guardarían. Las 30 fotos de la demostración sí se ven porque van dentro del paquete. Haría falta un volumen de Wasmer, sin probar.
+- **Copias de seguridad.** Hobby no las incluye según la tabla de precios (otra página dice 14 días; no se pudo aclarar).
+- **Límites del plan:** 100 MB de base de datos, 150 GB de tráfico y 1 millón de peticiones al mes, 6 horas de CPU al mes, prioridad baja. Si se pasa de lo permitido el comportamiento no está confirmado.
+- **Tarjeta de crédito:** quien creó la cuenta puede confirmar si la pidieron.
+
+## Privacidad y seguridad
+
+- `preparar.ps1` parte de los archivos de Git: el `.env` nunca entra, y el script se detiene si lo encuentra. La contraseña de la base de datos solo está en Wasmer y `cargar-datos.ps1` no la imprime.
+- `--publish-package` publica el paquete `TU_USUARIO/mesaviva` en el registro de Wasmer: el código es visible, **sin claves**, pero con la clave de las cuentas de prueba (`mesaviva-demo`), que ya está en el código.
+- La app corre con `APP_ENV=staging` a propósito: con `production` el panel de cuentas de prueba del inicio de sesión se oculta. Para una web pública de verdad, hay que cambiarlo.
+- La base de datos usa TLS pero **sin verificar la cadena de certificados** (es una CA privada de Wasmer): cifra el tráfico, no autentica al servidor.
+
+## Cómo se llegó aquí (para no repetir los errores)
+
+1. **Error 500 en todo y «Composer detected issues in your platform»:** las dependencias pedían PHP 8.4.1 y Wasmer ofrece 8.3. Solución: regenerar `vendor` con `platform.php = 8.3.4`, quitar `require-dev` (Pest 5 pide PHP 8.4) y revisar que el código y las rutas cargan en PHP 8.3.
+2. **`composer update` en una carpeta compartida de Docker se queda colgado** al descomprimir (disco de Windows lento): se instala dentro del contenedor y se copia `vendor` afuera.
+3. **`package: itsfavi0/mesaviva` en `app.yaml` es un comportamiento obsoleto**: se escribe `package: .`.
+4. **`wasmer app secret list` falla** con un error interno de la herramienta (7.5.0), pero `secret create` funciona.

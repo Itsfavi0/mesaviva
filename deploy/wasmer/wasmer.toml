@@ -1,0 +1,21 @@
+# Paquete de MesaViva para Wasmer Edge (ver docs/guia/11-despliegue-en-wasmer.md).
+# `preparar.ps1` copia este archivo y `app.yaml` a la carpeta limpia que se sube; aquí no se usa directamente.
+[package]
+name = "itsfavi0/mesaviva"
+version = "0.1.0"
+description = "MesaViva: reservas de mesas de un restaurante (Laravel)"
+
+# Wasmer solo ofrece PHP 8.3 (8.4 no existe en su registro), por eso `preparar.ps1` regenera `vendor` para PHP 8.3.
+[dependencies]
+"php/php" = "=8.3.4"
+
+[fs]
+"/app/" = "."
+
+[[command]]
+name = "run"
+module = "php/php:php"
+runner = "wasi"
+
+[command.annotations.wasi]
+main-args = ["-t", "/app/public", "-S", "localhost:8080"]

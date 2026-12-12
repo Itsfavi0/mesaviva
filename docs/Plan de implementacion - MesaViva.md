@@ -61,7 +61,7 @@ Estas cuatro tareas no dependen del código y alimentan los *seeders* y las pant
 
 ### Tarea 2 (opcional): prueba de despliegue en Wasmer
 
-- [ ] Subir el proyecto vacío a Wasmer y anotar en el README: versión de PHP que ofrece, si la base es MySQL, si `artisan` funciona, si las fotos del repositorio se sirven. Si algo falla, queda como pendiente de Docker (Tarea 22).
+- [x] (Hecho el 2026-12-12 con el proyecto completo: ver `docs/guia/11-despliegue-en-wasmer.md`.) Subir el proyecto vacío a Wasmer y anotar en el README: versión de PHP que ofrece, si la base es MySQL, si `artisan` funciona, si las fotos del repositorio se sirven. Si algo falla, queda como pendiente de Docker (Tarea 22).
 
 ## Hito 1: base de datos y acceso (días 1-3)
 

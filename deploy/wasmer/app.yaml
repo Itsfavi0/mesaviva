@@ -1,0 +1,27 @@
+# La app de MesaViva en Wasmer Edge. Sin secretos: `APP_KEY` (y, si se quiere correo, `MAIL_USERNAME` y
+# `MAIL_PASSWORD`) se crean con `wasmer app secret create`, nunca aquí. Ver docs/guia/11-despliegue-en-wasmer.md.
+kind: wasmer.io/App.v0
+name: mesaviva
+package: .
+debug: false
+capabilities:
+  database:
+    engine: mysql
+env:
+  APP_NAME: MesaViva
+  # `staging` a propósito: con `production` se oculta el panel de cuentas de prueba del inicio de sesión.
+  APP_ENV: staging
+  APP_URL: https://mesaviva.wasmer.app
+  SESSION_SECURE_COOKIE: "true"
+  APP_DEBUG: "false"
+  APP_LOCALE: es
+  DB_CONNECTION: mysql
+  DB_SSL_NO_VERIFY: "1"
+  SESSION_DRIVER: database
+  CACHE_STORE: database
+  QUEUE_CONNECTION: sync
+  LOG_CHANNEL: stderr
+  MAIL_MAILER: log
+  PEDIDOS_ACTIVOS: "false"
+  # El código vive en un disco de solo lectura; las vistas compiladas van a /tmp.
+  VIEW_COMPILED_PATH: /tmp/views
