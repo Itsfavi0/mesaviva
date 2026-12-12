@@ -53,4 +53,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(Reserva::class, 'user_id');
     }
+
+    public function esperas(): HasMany
+    {
+        return $this->hasMany(ListaEspera::class, 'user_id');
+    }
 }

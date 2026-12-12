@@ -45,7 +45,7 @@
 
 ---
 
-### Tarea 1: tabla y modelo
+### Task 1: tabla y modelo
 
 **Archivos:**
 - Crear: `database/migrations/2026_12_12_120000_create_lista_espera_table.php`, `app/Models/ListaEspera.php`, `database/factories/ListaEsperaFactory.php`
@@ -68,7 +68,7 @@
 
 ---
 
-### Tarea 2: anotarse, salir y ver las esperas vivas
+### Task 2: anotarse, salir y ver las esperas vivas
 
 **Archivos:**
 - Crear: `app/Services/WaitlistService.php`, `app/Exceptions/Waitlist/TableStillAvailable.php`, `AlreadyOnWaitlist.php`, `NoTableFits.php`
@@ -101,7 +101,7 @@
 
 ---
 
-### Tarea 3: avisar al cancelar y cerrar al reservar
+### Task 3: avisar al cancelar y cerrar al reservar
 
 **Archivos:**
 - Modificar: `app/Services/WaitlistService.php`, `app/Services/ReservationService.php` (`cancel` y `book`)
@@ -131,7 +131,7 @@
 
 ---
 
-### Tarea 4: rutas, controlador y política
+### Task 4: rutas, controlador y política
 
 **Archivos:**
 - Crear: `app/Http/Controllers/WaitlistController.php`, `app/Http/Requests/StoreWaitlistRequest.php`, `app/Policies/ListaEsperaPolicy.php`
@@ -161,7 +161,7 @@
 
 ---
 
-### Tarea 5: la lista de espera en `/reservar`
+### Task 5: la lista de espera en `/reservar`
 
 **Archivos:**
 - Modificar: `app/Http/Controllers/ReservationController.php` (`create`), `resources/views/reservas/create.blade.php`, `resources/js/reserve-map-2d.js`
@@ -190,7 +190,7 @@
 
 ---
 
-### Tarea 6: avisos y esperas en el panel del cliente
+### Task 6: avisos y esperas en el panel del cliente
 
 **Archivos:**
 - Modificar: `app/Http/Controllers/DashboardController.php`, `resources/views/dashboard.blade.php`
@@ -214,7 +214,7 @@
 
 ---
 
-### Tarea 7: turno lleno para la demostración
+### Task 7: turno lleno para la demostración
 
 **Archivos:**
 - Crear: `database/seeders/EsperaDemoSeeder.php`, `tests/Feature/Database/EsperaDemoSeederTest.php`
@@ -235,7 +235,7 @@
 
 ---
 
-### Tarea 8: documentación y verificación final
+### Task 8: documentación y verificación final
 
 **Archivos:**
 - Modificar: `docs/guia/04-reglas-del-negocio.md` (la lista de espera: reglas, estados, por qué avisa a uno solo, límites), `docs/guia/06-herramientas-y-flujo.md` (guion de la demostración y `EsperaDemoSeeder`), `README.md` (qué hace la función y el comando), `CLAUDE.md` (una entrada en «Estado» con fecha, commits, número de pruebas y los límites)
