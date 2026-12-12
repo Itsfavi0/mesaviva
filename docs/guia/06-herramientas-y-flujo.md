@@ -36,6 +36,37 @@ Eso deja solo los **datos de referencia** (roles, estados, turnos, días, la car
 | `APP_DEBUG` | `true` muestra errores detallados (solo en desarrollo). |
 | `APP_TIMEZONE`, `APP_LOCALE` | Zona horaria (Lima) e idioma (español). |
 | `DB_*` | Conexión a MySQL. |
+| `MAIL_*` | Correo de «olvidé mi contraseña» (ver la sección siguiente). |
+
+## Correo: «olvidé mi contraseña» con SMTP
+
+**Cómo funciona.** El cliente escribe su correo; Laravel crea un enlace de un solo uso (vence en 60 minutos) y se **conecta por SMTP** a un servidor de correo, con un usuario y una clave, para que lo envíe. Todo eso ya está hecho; lo único que cambia entre «no llega nada» y «llega» es el `MAIL_MAILER`.
+
+| `MAIL_MAILER` | Qué pasa |
+| --- | --- |
+| `log` (por defecto) | El correo se escribe en `storage/logs/laravel.log` y **no llega a nadie**. La pantalla de «olvidé mi contraseña» lo avisa: «En este entorno de demostración no se envían correos…». |
+| `smtp` | Se envía de verdad por el servidor SMTP que configures. El aviso desaparece solo. |
+
+**Configurarlo con Gmail** (lo hace quien tenga la cuenta, unos 5 minutos):
+
+1. En la cuenta de Google, activa la **verificación en dos pasos**.
+2. En «Contraseñas de aplicaciones» crea una llamada «MesaViva»; Google muestra una clave de 16 letras **una sola vez**. No es la clave de tu Gmail y se puede borrar cuando quieras.
+3. Pon estos valores. **Con Docker**, en `docker/.env` (no se sube a Git); **en local**, en `.env`:
+
+```
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USERNAME=tucorreo@gmail.com
+MAIL_PASSWORD=la-clave-de-16-letras
+MAIL_FROM_ADDRESS=tucorreo@gmail.com
+```
+
+4. Reinicia (`docker compose --env-file docker/.env up -d`, o `php artisan config:clear` en local) y prueba pidiendo el enlace con una cuenta que tenga tu correo.
+
+**Ojo:** esa clave es un secreto (nunca a Git ni a un chat); los correos salen con tu dirección como remitente; Gmail limita unos 500 envíos al día (de sobra aquí); y los primeros pueden caer en **spam**. Sin dominio propio no hay otra forma gratuita y simple de enviar a cualquier destinatario. Alternativa: Brevo (gratis, con remitente verificado). Mailtrap **no sirve** para esto: captura los correos y no los entrega.
+
+Pruebas: `tests/Feature/Auth/PasswordResetTest.php` (el aviso aparece con `log` o `array` y no con `smtp`). El flujo de reinicio lo prueba Breeze con `Notification::fake()`; el envío por SMTP real no se puede probar sin una cuenta: se verifica a mano.
 
 ## Git y GitHub
 

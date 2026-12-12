@@ -43,6 +43,8 @@ Abre http://localhost:8080 (o el `APP_URL` y `WEB_PORT` que hayas puesto; si el 
 
 Se puede cambiar y reiniciar (`docker compose --env-file docker/.env up -d`) sin perder datos: todos los seeders se pueden repetir.
 
+**Correo.** `docker-compose.yml` pasa las variables `MAIL_*` de `docker/.env` a la app; por defecto `MAIL_MAILER=log` (no se envía nada y «olvidé mi contraseña» lo avisa en pantalla). Para enviar de verdad con Gmail, ver «Correo: olvidé mi contraseña con SMTP» en `06-herramientas-y-flujo.md`.
+
 Para crear el primer administrador en un servidor sin cuentas de demostración:
 
 ```bash

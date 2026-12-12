@@ -58,3 +58,21 @@ test('password can be reset with valid token', function () {
         return true;
     });
 });
+
+test('forgot password screen warns that no emails are sent when the mailer only writes to the log', function () {
+    // Con `log` (o `array`) el enlace nunca llega a la bandeja de nadie: la pantalla lo dice en vez de parecer rota.
+    config(['mail.default' => 'log']);
+
+    $this->get('/forgot-password')
+        ->assertOk()
+        ->assertSee('no se envían correos', false)
+        ->assertSee('cuentas de prueba', false);
+});
+
+test('forgot password screen shows no warning when a real mailer is configured', function () {
+    config(['mail.default' => 'smtp']);
+
+    $this->get('/forgot-password')
+        ->assertOk()
+        ->assertDontSee('no se envían correos', false);
+});

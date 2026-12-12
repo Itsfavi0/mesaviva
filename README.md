@@ -71,6 +71,10 @@ Para desarrollar con recarga automática, en otra terminal: `npm run dev`.
 
 Se puede repetir sin duplicar nada. Sin ningún seeder (`php artisan migrate` a secas), **registrarse falla**: el registro busca el rol `cliente`. En un local real se usan `DatabaseSeeder` y `MesaSeeder`; las cuentas de demostración tienen una clave conocida y se niegan a crearse en producción.
 
+## Correo (recuperar contraseña)
+
+Por defecto `MAIL_MAILER=log`: no se envía ningún correo y la pantalla de «olvidé mi contraseña» lo avisa. Para enviar de verdad (por ejemplo con Gmail y una contraseña de aplicación) rellena las variables `MAIL_*`; los pasos están en [`docs/guia/06-herramientas-y-flujo.md`](docs/guia/06-herramientas-y-flujo.md).
+
 ## Cuentas de prueba
 
 La clave de **todas** es `mesaviva-demo`.

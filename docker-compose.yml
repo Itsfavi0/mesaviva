@@ -28,6 +28,14 @@ x-app-env: &app-env
   CACHE_STORE: database
   QUEUE_CONNECTION: sync
   PEDIDOS_ACTIVOS: ${PEDIDOS_ACTIVOS:-false}
+  # Correo (recuperar contraseña). Sin configurar queda en `log`: el enlace no llega a nadie y la pantalla lo avisa.
+  MAIL_MAILER: ${MAIL_MAILER:-log}
+  MAIL_HOST: ${MAIL_HOST:-127.0.0.1}
+  MAIL_PORT: ${MAIL_PORT:-587}
+  MAIL_USERNAME: ${MAIL_USERNAME:-}
+  MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-responder@mesaviva.test}
+  MAIL_FROM_NAME: MesaViva
 
 services:
   db:
