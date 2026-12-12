@@ -418,6 +418,10 @@ function iniciar(raiz) {
         if (estado.mesas.length > 0) {
             if (espera && hayLibre) {
                 texto = 'Hay una mesa libre: elígela y reserva.';
+            } else if (espera?.estado === 'avisada' && algunaCabe) {
+                // El aviso se usa una sola vez: si la mesa liberada se la llevó otra persona, hay que volver a anotarse (queda al final).
+                texto = 'La mesa que se liberó ya la reservó otra persona. Puedes volver a anotarte en la lista de espera.';
+                puedeAnotarse = true;
             } else if (espera) {
                 texto = `Estás en la lista de espera de este turno (${espera.personas} ${espera.personas === 1 ? 'persona' : 'personas'}). Te avisaremos en tu inicio si se libera una mesa.`;
             } else if (!hayLibre && algunaCabe) {
@@ -496,6 +500,8 @@ function iniciar(raiz) {
         const datos = await pedirEspera('POST', cfg.urls.lista_espera, pedido);
 
         if (datos?.id) {
+            // Una espera `avisada` de este mismo turno la cerró el servidor al anotarse de nuevo: se reemplaza.
+            cfg.esperas = cfg.esperas.filter((e) => !(e.fecha === pedido.fecha && e.turno_id === pedido.turno_id));
             cfg.esperas.push({ id: datos.id, ...pedido, estado: 'esperando' });
         }
 

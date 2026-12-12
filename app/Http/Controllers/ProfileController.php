@@ -6,6 +6,7 @@ use App\Http\Requests\ProfileUpdateRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -58,7 +59,11 @@ class ProfileController extends Controller
 
         Auth::logout();
 
-        $user->delete();
+        // Las esperas (aunque estén cerradas) no son historial: se van con la cuenta. Sin esto la clave foránea haría fallar el borrado.
+        DB::transaction(function () use ($user) {
+            $user->esperas()->delete();
+            $user->delete();
+        });
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();

@@ -550,9 +550,9 @@ Un restaurante que solo atiende con reserva pierde una venta cada vez que un tur
 
 | Método | Qué hace |
 | --- | --- |
-| `join` | Anota al cliente. Exige que se pueda reservar ese día y turno (la misma comprobación de `ReservationService::ensureBookable`), que el cliente **no tenga ya una reserva** en ese turno, que **alguna mesa admita al grupo** (si no, `NoTableFits`: esperar no serviría nunca) y que **no haya ninguna mesa libre** (si la hay, `TableStillAvailable`: debe reservar). Una sola espera viva por cliente, fecha y turno (`AlreadyOnWaitlist`) |
+| `join` | Anota al cliente. Exige que se pueda reservar ese día y turno (la misma comprobación de `ReservationService::ensureBookable`), que el cliente **no tenga ya una reserva** en ese turno, que **alguna mesa admita al grupo** (si no, `NoTableFits`: esperar no serviría nunca) y que **no haya ninguna mesa libre** (si la hay, `TableStillAvailable`: debe reservar). Que **no tenga ya su máximo de reservas pendientes** (`TooManyActiveReservations`): si no, recibiría el aviso sin poder reservar. Una sola espera viva por cliente, fecha y turno (`AlreadyOnWaitlist`); si la anterior ya estaba `avisada` (la mesa se la llevó otra persona), se cierra y la nueva queda al final de la fila |
 | `leave` | Sale de la lista. Solo su dueño; es un `UPDATE` condicionado a `activa = 1` |
-| `notifyOnCancellation` | Al cancelarse una reserva, avisa a **una sola persona**: la primera de la fila (por orden de llegada) a la que le **quepa** la mesa liberada (`Mesa::admite`) y que **no tenga ya reserva** en ese turno. Si el turno ya empezó, no avisa a nadie |
+| `notifyOnCancellation` | Al cancelarse una reserva, avisa a **una sola persona**: la primera de la fila (por orden de llegada) a la que le **quepa** la mesa liberada (`Mesa::admite`) , que **no tenga ya reserva** en ese turno y que **no haya llegado al tope de reservas pendientes**. Si el turno ya empezó, no avisa a nadie |
 | `resolveOnBooking` | Cuando el cliente reserva ese turno (por el aviso o por su cuenta), su espera pasa a `atendida` |
 | `pendientesDe` | Las esperas vivas de un cliente cuyo turno todavía se puede reservar (lo que muestran `/reservar` y el inicio) |
 
@@ -566,7 +566,7 @@ Un restaurante que solo atiende con reserva pierde una venta cada vez que un tur
 - **El cambio `esperando → avisada` es un `UPDATE` condicionado** (`WHERE estado = 'esperando'`): dos cancelaciones casi a la vez no avisan dos veces a la misma persona, y la segunda sigue con la siguiente de la fila.
 
 **Límites conocidos**
-- Una espera `avisada` no vuelve a avisar: si el cliente no alcanza la mesa, tiene que anotarse otra vez.
+- Una espera `avisada` no vuelve a avisar: si el cliente no alcanza la mesa, `/reservar` le dice que la tomó otra persona y le deja **volver a anotarse** (queda al final de la fila). El tarjeta «Se liberó una mesa» del inicio no comprueba si la mesa sigue libre: «Reservar ahora» lleva a `/reservar`, que sí lo dice.
 - No hay tope de esperas por cliente (la restricción por fecha y turno ya limita el abuso).
 - El cliente que cancela su reserva **no entra solo** en la lista del mismo turno.
 - No hay pantalla de administración de la lista ni reporte de «demanda no atendida».

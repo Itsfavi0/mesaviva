@@ -2,6 +2,7 @@
 
 use App\Exceptions\Reservation\OutsideBookingWindow;
 use App\Exceptions\Reservation\RestaurantClosed;
+use App\Exceptions\Reservation\TooManyActiveReservations;
 use App\Exceptions\Reservation\UserAlreadyBooked;
 use App\Exceptions\Waitlist\AlreadyOnWaitlist;
 use App\Exceptions\Waitlist\NoTableFits;
@@ -143,4 +144,38 @@ it('lists only live entries whose shift can still be booked, in date order', fun
     expect($pendientes->pluck('id')->all())->toBe([$proxima->id, $lejana->id])
         ->and($pendientes->first()->relationLoaded('turno'))->toBeTrue()
         ->and($pendientes->pluck('id'))->not->toContain($pasada->id, $yaEmpezo->id);
+});
+
+it('refuses a client who already has the maximum of pending reservations', function () {
+    // Sin este tope, quien no puede reservar se llevaría el único aviso de una cancelación.
+    config(['mesaviva.max_reservas_activas' => 1]);
+    waitlistLlenarTurno($this->mesa, $this->turno);
+    Reserva::factory()->create([
+        'user_id' => $this->cliente->id,
+        'mesa_id' => Mesa::factory()->create(['capacidad' => 2])->id,
+        'turno_id' => Turno::factory()->create(['hora_inicio' => '12:00:00', 'hora_fin' => '13:30:00'])->id,
+        'fecha_reserva' => '2027-01-12',
+        'personas' => 2,
+    ]);
+
+    expect(fn () => $this->lista->join($this->cliente, $this->turno, $this->manana, 2))
+        ->toThrow(TooManyActiveReservations::class);
+
+    expect(ListaEspera::count())->toBe(0);
+});
+
+it('lets a notified client whose table was taken join the line again, at the end', function () {
+    // La espera avisada ya se usó: si la mesa liberada se la llevó otra persona, volver a anotarse cierra la vieja y arma una nueva.
+    waitlistLlenarTurno($this->mesa, $this->turno);
+    $vieja = $this->lista->join($this->cliente, $this->turno, $this->manana, 2);
+    ListaEspera::whereKey($vieja->id)->update(['estado' => 'avisada', 'avisada_en' => now()]);
+    $otro = $this->lista->join(User::factory()->cliente()->create(), $this->turno, $this->manana, 2);
+
+    $nueva = $this->lista->join($this->cliente, $this->turno, $this->manana, 2);
+
+    expect($nueva->id)->toBeGreaterThan($otro->id)
+        ->and($nueva->estado)->toBe('esperando')
+        ->and($nueva->activa)->toBe(1)
+        ->and($vieja->fresh()->estado)->toBe('cancelada')
+        ->and($vieja->fresh()->activa)->toBeNull();
 });

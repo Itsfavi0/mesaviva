@@ -123,6 +123,14 @@ class ReservationService
     /** El cliente no puede pasar del máximo de reservas pendientes (confirmadas, de hoy en adelante). */
     private function verificarTope(User $user): void
     {
+        if ($this->alcanzoElTope($user)) {
+            throw new TooManyActiveReservations((int) config('mesaviva.max_reservas_activas'));
+        }
+    }
+
+    /** ¿Ya tiene el máximo de reservas pendientes? Con el tope en 0 no hay límite. La lista de espera lo usa para no avisar a quien no podría reservar. */
+    public function alcanzoElTope(User $user): bool
+    {
         $maximo = (int) config('mesaviva.max_reservas_activas');
 
         $pendientes = Reserva::where('user_id', $user->id)
@@ -131,9 +139,7 @@ class ReservationService
             ->where('estado_id', $this->estadoId('confirmada'))
             ->count();
 
-        if ($maximo > 0 && $pendientes >= $maximo) {
-            throw new TooManyActiveReservations($maximo);
-        }
+        return $maximo > 0 && $pendientes >= $maximo;
     }
 
     public function cancel(Reserva $reserva, User $actor): Reserva

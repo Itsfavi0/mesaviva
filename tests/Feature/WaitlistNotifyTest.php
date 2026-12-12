@@ -148,3 +148,22 @@ it('keeps the cancellation when notifying fails', function () {
 
     expect($cancelada->estado->codigo)->toBe('cancelada')->and($cancelada->activa)->toBeNull();
 });
+
+it('skips a waiting client who has reached the pending-reservations limit', function () {
+    // Con el tope real, quien ya tiene su máximo de reservas pendientes no podría reservar la mesa: el aviso pasa al siguiente.
+    config(['mesaviva.max_reservas_activas' => 1]);
+    $luis = $this->lista->join($this->luis, $this->turno, $this->manana, 4);
+    $mara = $this->lista->join($this->mara, $this->turno, $this->manana, 4);
+    Reserva::factory()->create([
+        'user_id' => $this->luis->id,
+        'mesa_id' => Mesa::factory()->create(['capacidad' => 4])->id,
+        'turno_id' => Turno::factory()->create(['hora_inicio' => '12:00:00', 'hora_fin' => '13:30:00'])->id,
+        'fecha_reserva' => '2027-01-12',
+        'personas' => 4,
+    ]);
+
+    $this->reservas->cancel($this->reservaAna, $this->ana);
+
+    expect($luis->fresh()->estado)->toBe('esperando')
+        ->and($mara->fresh()->estado)->toBe('avisada');
+});

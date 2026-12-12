@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\Reservation\OutsideBookingWindow;
 use App\Exceptions\Reservation\RestaurantClosed;
+use App\Exceptions\Reservation\TooManyActiveReservations;
 use App\Exceptions\Reservation\UserAlreadyBooked;
 use App\Exceptions\Waitlist\AlreadyOnWaitlist;
 use App\Exceptions\Waitlist\NoTableFits;
@@ -40,7 +41,7 @@ class WaitlistController extends Controller
             );
         } catch (AlreadyOnWaitlist|UserAlreadyBooked $e) {
             return response()->json(['message' => $e->getMessage()], 409);
-        } catch (TableStillAvailable|NoTableFits|RestaurantClosed|OutsideBookingWindow $e) {
+        } catch (TableStillAvailable|NoTableFits|RestaurantClosed|OutsideBookingWindow|TooManyActiveReservations $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
 

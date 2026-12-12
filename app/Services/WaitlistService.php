@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\Reservation\TooManyActiveReservations;
 use App\Exceptions\Reservation\UserAlreadyBooked;
 use App\Exceptions\Waitlist\AlreadyOnWaitlist;
 use App\Exceptions\Waitlist\NoTableFits;
@@ -14,6 +15,7 @@ use Carbon\CarbonImmutable;
 use DomainException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Collection;
 
 /**
@@ -35,6 +37,7 @@ class WaitlistService
      * @throws \App\Exceptions\Reservation\OutsideBookingWindow  la fecha ya pasó, el turno ya empezó o está muy lejos
      * @throws \App\Exceptions\Reservation\RestaurantClosed      el local no atiende ese día
      * @throws UserAlreadyBooked                                 ya tiene una reserva en ese turno
+     * @throws TooManyActiveReservations                         ya tiene el máximo de reservas pendientes
      * @throws NoTableFits                                       ninguna mesa admite a un grupo de ese tamaño
      * @throws TableStillAvailable                               todavía hay una mesa libre: debe reservar
      * @throws AlreadyOnWaitlist                                 ya está en la lista de ese turno
@@ -45,6 +48,11 @@ class WaitlistService
 
         if ($this->tieneReservaEnElTurno($user->id, $fecha, $turno->id)) {
             throw new UserAlreadyBooked;
+        }
+
+        // Quien ya tiene su máximo de reservas pendientes no podría reservar la mesa que se libere: no entra en la fila.
+        if ($this->reservas->alcanzoElTope($user)) {
+            throw new TooManyActiveReservations((int) config('mesaviva.max_reservas_activas'));
         }
 
         $estados = $this->disponibilidad->forSlot($fecha, $turno, $personas)->pluck('estado');
@@ -59,14 +67,25 @@ class WaitlistService
         }
 
         try {
-            return ListaEspera::create([
-                'user_id' => $user->id,
-                'turno_id' => $turno->id,
-                'fecha_reserva' => $fecha->toDateString(),
-                'personas' => $personas,
-                'estado' => 'esperando',
-                'activa' => 1,
-            ]);
+            return DB::transaction(function () use ($user, $turno, $fecha, $personas) {
+                // Una espera ya avisada se usó una vez: si la mesa se la llevó otra persona, volver a anotarse cierra la vieja
+                // y arma una nueva al final de la fila. (Una `esperando` no se toca: choca con el índice único.)
+                ListaEspera::where('user_id', $user->id)
+                    ->where('turno_id', $turno->id)
+                    ->where('fecha_reserva', $fecha->toDateString())
+                    ->where('estado', 'avisada')
+                    ->where('activa', 1)
+                    ->update(['estado' => 'cancelada', 'activa' => null]);
+
+                return ListaEspera::create([
+                    'user_id' => $user->id,
+                    'turno_id' => $turno->id,
+                    'fecha_reserva' => $fecha->toDateString(),
+                    'personas' => $personas,
+                    'estado' => 'esperando',
+                    'activa' => 1,
+                ]);
+            });
         } catch (QueryException $e) {
             if (($e->errorInfo[1] ?? null) === 1062 && str_contains($e->getMessage(), self::INDICE_UNA_VIVA)) {
                 throw new AlreadyOnWaitlist(previous: $e);
@@ -125,7 +144,13 @@ class WaitlistService
             ->get();
 
         foreach ($enLaFila as $espera) {
-            if (! $cancelada->mesa->admite($espera->personas) || $this->tieneReservaEnElTurno($espera->user_id, $fecha, $espera->turno_id)) {
+            // Se salta a quien no cabe en la mesa, ya tiene reserva en el turno o ya tiene su máximo de reservas pendientes
+            // (no podría reservarla): el aviso es uno solo y no se desperdicia.
+            if (
+                ! $cancelada->mesa->admite($espera->personas)
+                || $this->tieneReservaEnElTurno($espera->user_id, $fecha, $espera->turno_id)
+                || $this->reservas->alcanzoElTope($espera->user)
+            ) {
                 continue;
             }
 

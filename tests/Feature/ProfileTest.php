@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\ListaEspera;
 use App\Models\Reserva;
 use App\Models\User;
 
@@ -102,4 +103,21 @@ test('correct password must be provided to delete account', function () {
         ->assertRedirect('/profile');
 
     $this->assertNotNull($user->fresh());
+});
+
+test('user who only joined a waitlist can delete their account', function () {
+    // Anotarse en una lista de espera no es historial de pagos: la cuenta se puede borrar (con sus esperas, aunque estén cerradas).
+    $user = User::factory()->create();
+    ListaEspera::factory()->create(['user_id' => $user->id]);
+    ListaEspera::factory()->cancelada()->create(['user_id' => $user->id, 'fecha_reserva' => now()->addDays(2)->toDateString()]);
+
+    $this
+        ->actingAs($user)
+        ->delete('/profile', ['password' => 'password'])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect('/');
+
+    $this->assertGuest();
+    expect($user->fresh())->toBeNull()
+        ->and(ListaEspera::where('user_id', $user->id)->count())->toBe(0);
 });
