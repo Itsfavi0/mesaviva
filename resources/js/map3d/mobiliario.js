@@ -6,7 +6,7 @@
  * las sillas, platos, copas y botellas son `InstancedMesh`. Lo único que cambia con cada consulta de 10 s son los anillos, los rellenos
  * y los números (`aplicarEstados`): las mesas no se reconstruyen salvo que cambie el conjunto de mesas del local.
  *
- * Las medidas de mesas y sillas salen de geometria-mesa.js (las mismas que usa el plano 2D).
+ * Las medidas de mesas y sillas salen de geometria-mesa.js (las mismas que usan los planos pequeños del inicio, vía GeometriaMesa.php).
  */
 
 import * as THREE from 'three';

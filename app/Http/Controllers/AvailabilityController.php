@@ -15,7 +15,7 @@ class AvailabilityController extends Controller
 {
     /**
      * Estado de cada mesa para una fecha, un turno y un número de personas.
-     * Lo consumen el plano 2D y el mapa 3D.
+     * Lo consumen la lista de mesas y el mapa 3D.
      */
     public function __invoke(Request $request, AvailabilityService $disponibilidad): JsonResponse
     {

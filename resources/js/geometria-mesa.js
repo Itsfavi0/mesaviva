@@ -1,5 +1,5 @@
 /*
- * Medidas de las mesas que comparten el plano 2D (reserve-map-2d.js) y el mapa 3D (map3d.js).
+ * Medidas de las mesas del mapa 3D (map3d.js); App\Support\GeometriaMesa las repite para los planos pequeños del servidor.
  *
  * Son las mismas de App\Support\GeometriaMesa (PHP), que dibuja los planos del servidor:
  * si cambia una cuenta aquí, cambia también allá.

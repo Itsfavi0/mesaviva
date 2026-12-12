@@ -131,15 +131,18 @@ function puntoDentroDeLosa(array $losa, float $x, float $z): bool
     return \App\Support\Losa::dentroDelContorno($losa, $x, $z);
 }
 
-it('offers the 3D map and the 2D plan on the reserve page', function () {
+it('offers the 3D map and the table list on the reserve page', function () {
     $this->actingAs($this->cliente)
         ->get('/reservar')
         ->assertOk()
         ->assertSee('data-mapa3d', false)
         ->assertSee('data-vista="3d"', false)
-        ->assertSee('data-vista="2d"', false)
-        // El plano 2D sigue en la página: es lo que queda si el navegador no tiene WebGL.
-        ->assertSee('data-plano', false);
+        ->assertSee('data-vista="lista"', false)
+        // La lista sigue en la página: es lo que queda si el navegador no tiene WebGL y la que usa el teclado.
+        ->assertSee('data-lista', false)
+        // El plano 2D se quitó (2026-12-11).
+        ->assertDontSee('data-plano', false)
+        ->assertDontSee('data-vista="2d"', false);
 });
 
 it('gives the 3D map the height of the second floor', function () {
@@ -195,9 +198,9 @@ it('offers the three floor buttons: both floors, floor 1 and floor 2', function 
         ->assertSee('Ambos pisos');
 });
 
-it('draws the new decoration of the hall in the 2D plan', function () {
-    $this->actingAs($this->cliente)
-        ->get('/reservar')
+it('draws the decoration of the hall in the small plans of the home page', function () {
+    // El plano 2D de /reservar se quitó (2026-12-11); la decoración sigue dibujándose en los planos pequeños del inicio.
+    $this->get('/')
         ->assertOk()
         ->assertSee('plano-noche', false)
         ->assertSee('plano-columna', false)
@@ -208,3 +211,18 @@ it('draws the new decoration of the hall in the 2D plan', function () {
         ->assertSee('plano-cristal', false);
 });
 
+it('gives the page the photo of each zone that has one, and nothing for a zone without a photo', function () {
+    \App\Models\Zona::firstOrCreate(['nombre' => 'Salón privado']); // las zonas del local ya vienen de las migraciones
+    \App\Models\Zona::factory()->create(['nombre' => 'Rincón sin foto']);
+
+    $configuracion = ($this->configuracionDe)($this->actingAs($this->cliente)->get('/reservar'));
+
+    expect($configuracion['fotos_zonas'])->toHaveKey('Salón privado', '/images/zonas/salon-privado.webp')
+        ->not->toHaveKey('Rincón sin foto');
+});
+
+it('ships a photo for every zone of the local', function () {
+    foreach (['salon', 'ventanal', 'barra', 'mezzanine', 'salon-privado'] as $zona) {
+        expect(public_path("images/zonas/{$zona}.webp"))->toBeFile();
+    }
+});

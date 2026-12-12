@@ -14,12 +14,14 @@ use App\Models\DiaAtencion;
 use App\Models\Mesa;
 use App\Models\Reserva;
 use App\Models\Turno;
+use App\Models\Zona;
 use App\Services\ReservationService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
@@ -53,6 +55,7 @@ class ReservationController extends Controller
 
         return view('reservas.create', ['configuracion' => [
             'salon' => config('salon'),
+            'fotos_zonas' => $this->fotosDeZonas(),
             'turnos' => Turno::where('activo', true)->orderBy('hora_inicio')->get()->map(fn (Turno $turno) => [
                 'id' => $turno->id,
                 'nombre' => $turno->nombre,
@@ -72,6 +75,27 @@ class ReservationController extends Controller
                 'mis_reservas' => route('reservas.index', absolute: false),
             ],
         ]]);
+    }
+
+    /**
+     * La foto de cada zona de la lista de mesas: public/images/zonas/{nombre-de-la-zona}.webp (por ejemplo `salon-privado.webp`).
+     * Solo van las zonas que tienen su foto; una zona nueva sin foto se muestra sin imagen. Son rutas relativas, como las de `urls`.
+     *
+     * @return array<string, string>  nombre de la zona => ruta de su foto
+     */
+    private function fotosDeZonas(): array
+    {
+        $fotos = [];
+
+        foreach (Zona::pluck('nombre') as $nombre) {
+            $ruta = 'images/zonas/'.Str::slug($nombre).'.webp';
+
+            if (is_file(public_path($ruta))) {
+                $fotos[$nombre] = '/'.$ruta;
+            }
+        }
+
+        return $fotos;
     }
 
     public function store(StoreReservationRequest $request): JsonResponse

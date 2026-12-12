@@ -548,10 +548,3 @@
     outline: 2px solid #c9a45c;
     outline-offset: 2px;
 }
-
-/* «Ambos pisos» en el plano 2D: los dos planos, uno debajo del otro. Lado a lado cada plano quedaría de ~380 px (la página tiene un tope de
-   1280 px de ancho, aunque la pantalla sea más grande) y las mesas de unos 12 px: demasiado chicas para tocarlas. */
-.plano-doble {
-    display: grid;
-    gap: 1.5rem;
-}

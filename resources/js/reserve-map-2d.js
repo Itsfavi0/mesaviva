@@ -1,28 +1,22 @@
 /*
- * Plano 2D de la página de reservar (T14).
+ * Página de reservar: la consulta de mesas, la lista y la reserva (T14, rehecha el 2026-12-11).
  *
- * Dibuja un SVG por piso con las mesas del salón y les pone el color de su estado. Pide el
- * estado a GET /reservas/disponibilidad (y lo repite cada 10 s) y reserva con POST /reservas.
+ * Pide el estado de las mesas a GET /reservas/disponibilidad (y lo repite cada 10 s) y reserva con POST /reservas.
+ * Las muestra de dos maneras: el mapa 3D (map3d.js, que se descarga aparte solo cuando hace falta) y una lista de
+ * tarjetas por piso. La lista es la vista de reserva cuando el navegador no tiene WebGL y la que se usa con teclado
+ * o lector de pantalla; en el celular se toca con más facilidad que un plano.
  *
- * El tamaño del salón, la escalera y el tamaño de las mesas llegan en `data-config` desde
- * config/salon.php. Las unidades del SVG son metros (el `viewBox` es del tamaño del salón),
- * así que el navegador lo escala solo a cualquier pantalla.
- *
- * Mapa 3D (T18): si el navegador tiene WebGL, la página arranca en 3D (map3d.js, que se descarga aparte solo
- * cuando hace falta) y deja cambiar al plano 2D con un botón. Este archivo sigue siendo el que consulta,
- * decide qué mesa se puede elegir y reserva: el 3D solo dibuja y avisa del toque en una mesa.
+ * Este archivo es el que consulta, decide qué mesa se puede elegir y reserva: el 3D solo dibuja y avisa del toque
+ * en una mesa. El tamaño del salón llega en `data-config` desde config/salon.php.
  */
 
-import { ladoDe, sillasDe } from './geometria-mesa.js';
-
-const SVG = 'http://www.w3.org/2000/svg';
 const CADA_CUANTO = 10000; // milisegundos entre consultas
-const CLAVE_VISTA = 'mesaviva.vista'; // la vista elegida (3d o 2d) se recuerda en este navegador
+const CLAVE_VISTA = 'mesaviva.vista'; // la vista elegida (3d o lista) se recuerda en este navegador
 
 // El estado no depende solo del color (no todos distinguen verde, ámbar y rojo): cada uno también
 // tiene su propio borde. Libre: fino. Reservada: punteado. Ocupada: relleno. No cabe: apagado.
 // Ni los colores ni los bordes están aquí: cada estado lleva una clase (mesa-libre, mesa-apartada...) que se
-// define en resources/css/app.css con la paleta, así el plano cambia solo entre tema claro y oscuro.
+// define en resources/css/app.css con la paleta, así los colores cambian solos entre tema claro y oscuro.
 const ESTADOS = {
     libre: { clase: 'mesa-libre', chip: 'etiqueta-libre', punto: '', etiqueta: 'Libre' },
     apartada: { clase: 'mesa-apartada', chip: 'etiqueta-apartada', punto: 'punto-apartada', etiqueta: 'Reservada' },
@@ -46,7 +40,7 @@ function iniciar(raiz) {
         turno: $('[data-campo="turno"]'),
         personas: $('[data-campo="personas"]'),
     };
-    const plano = $('[data-plano]');
+    const lista = $('[data-lista]');
     const panel = $('[data-panel]');
     const botonReservar = $('[data-reservar]');
 
@@ -66,18 +60,6 @@ function iniciar(raiz) {
     };
 
     // ---------- Ayudas ----------
-
-    /** Crea un elemento SVG con sus atributos. */
-    function svg(nombre, atributos = {}, texto = null) {
-        const elemento = document.createElementNS(SVG, nombre);
-        for (const [clave, valor] of Object.entries(atributos)) {
-            elemento.setAttribute(clave, valor);
-        }
-        if (texto !== null) {
-            elemento.textContent = texto;
-        }
-        return elemento;
-    }
 
     /** Escribe un aviso (siempre con textContent, nunca como HTML). `tipo`: ok | error | info | null. */
     function aviso(zona, texto, tipo = 'info') {
@@ -202,8 +184,8 @@ function iniciar(raiz) {
                 return sinPlano(primerError(datos));
             }
             if (!respuesta.ok) {
-                // Se conserva el último plano bueno y se vuelve a intentar en el próximo ciclo.
-                aviso('plano', 'No pudimos actualizar el plano. Lo intentaremos de nuevo en unos segundos.', 'error');
+                // Se conserva la última lista buena y se vuelve a intentar en el próximo ciclo.
+                aviso('plano', 'No pudimos actualizar las mesas. Lo intentaremos de nuevo en unos segundos.', 'error');
                 return;
             }
 
@@ -253,102 +235,116 @@ function iniciar(raiz) {
 
     // ---------- Dibujo ----------
 
-    function tamanoDe(mesa) {
-        return ladoDe(cfg.salon, mesa.capacidad);
-    }
+    /** Clases de cada tarjeta de mesa. Además del color, cada estado cambia el estilo del borde (fino, punteado, relleno...). */
+    const TARJETA = {
+        libre: 'border-libre bg-surface cursor-pointer hover:bg-libre-bg',
+        apartada: 'border-dashed border-apartada bg-surface2 cursor-not-allowed opacity-80',
+        ocupada: 'border-ocupada bg-ocupada-bg cursor-not-allowed',
+        no_cabe: 'border-dotted border-nocabe bg-surface cursor-not-allowed opacity-60',
+        elegida: 'border-primary bg-primary-tint ring-2 ring-primary cursor-pointer',
+    };
 
-    function dibujarMesa(mesa) {
+    /** Una mesa de la lista: un botón con su número, cuántas personas admite, su zona y su estado. */
+    function crearTarjeta(mesa) {
         const elegida = mesa.id === estado.seleccionada;
-        const colores = elegida ? SELECCIONADA : ESTADOS[mesa.estado] ?? ESTADOS.no_cabe;
         const libre = mesa.estado === 'libre';
-        const lado = tamanoDe(mesa);
+        const marca = elegida ? SELECCIONADA : ESTADOS[mesa.estado] ?? ESTADOS.no_cabe;
         const nombreEstado = ESTADOS[mesa.estado]?.etiqueta ?? mesa.estado;
-        const x = Number(mesa.pos_x);
-        const z = Number(mesa.pos_z);
-        const forma = mesa.forma ?? 'redonda';
 
-        const grupo = svg('g', {
-            'data-mesa': mesa.id,
-            class: `mesa ${colores.clase}`,
-            role: 'button',
-            'aria-label': `Mesa ${mesa.numero}, ${nombreEstado}, ${rango(mesa)}, ${mesa.zona}`,
-            'aria-disabled': libre ? 'false' : 'true',
-            'aria-pressed': elegida ? 'true' : 'false',
-            tabindex: libre ? '0' : '-1',
-            // Sin contorno del navegador: el SVG está en metros y el contorno se escalaría ~28 veces. El foco se ve con CSS (create.blade.php).
-            style: (libre ? 'cursor: pointer' : 'cursor: not-allowed') + '; outline: none',
-        });
-
-        // La mesa elegida lleva un halo detrás de las sillas.
-        if (elegida) {
-            grupo.append(svg('circle', { cx: x, cy: z, r: Math.max(lado, 1.4) / 2 + 1, class: 'plano-halo' }));
+        const boton = document.createElement('button');
+        boton.type = 'button';
+        boton.dataset.mesa = mesa.id;
+        boton.className = `flex h-full w-full flex-col items-stretch overflow-hidden rounded-lg border-2 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${TARJETA[elegida ? 'elegida' : mesa.estado] ?? TARJETA.no_cabe}`;
+        boton.setAttribute('aria-label', `Mesa ${mesa.numero}, ${nombreEstado}, ${rango(mesa)}, ${mesa.zona}`);
+        boton.setAttribute('aria-pressed', elegida ? 'true' : 'false');
+        if (!libre) {
+            boton.setAttribute('aria-disabled', 'true'); // sigue recibiendo el toque: explica por qué no se puede elegir
         }
 
-        for (const silla of sillasDe(cfg.salon, forma, x, z, mesa.capacidad, lado)) {
-            grupo.append(svg('rect', {
-                x: silla.x - 0.3, y: silla.z - 0.22, width: 0.6, height: 0.44, rx: 0.14, class: 'silla',
-                transform: `rotate(${silla.angulo.toFixed(2)} ${silla.x.toFixed(3)} ${silla.z.toFixed(3)})`,
-            }));
+        // La foto de su zona (un recuerdo de cómo es ese rincón). Decorativa: la zona ya se dice con texto, así que no lleva descripción.
+        const foto = cfg.fotos_zonas?.[mesa.zona];
+        let imagen = null;
+        if (foto) {
+            imagen = document.createElement('img');
+            imagen.src = foto;
+            imagen.alt = '';
+            imagen.width = 960;
+            imagen.height = 600;
+            imagen.loading = 'lazy';
+            imagen.decoding = 'async';
+            imagen.className = `block aspect-[8/5] w-full object-cover ${libre || elegida ? '' : 'grayscale'}`;
         }
 
-        if (forma === 'rectangular') {
-            const largo = lado * cfg.salon.proporcion_rectangular.largo;
-            const alto = lado * cfg.salon.proporcion_rectangular.ancho;
-            grupo.append(svg('rect', { class: 'tablero', x: x - largo / 2, y: z - alto / 2, width: largo, height: alto, rx: 0.18 }));
-            grupo.append(svg('rect', { class: 'mantel', x: x - largo / 2 + 0.16, y: z - alto / 2 + 0.16, width: largo - 0.32, height: alto - 0.32, rx: 0.1 }));
-        } else {
-            grupo.append(svg('circle', { class: 'tablero', cx: x, cy: z, r: lado / 2 }));
-            grupo.append(svg('circle', { class: 'mantel', cx: x, cy: z, r: (lado / 2) * 0.78 }));
-        }
+        const cuerpo = document.createElement('span');
+        cuerpo.className = 'flex flex-col items-start gap-0.5 p-3';
 
-        grupo.append(svg('text', {
-            x, y: z + 0.02, 'text-anchor': 'middle', 'dominant-baseline': 'central',
-            'font-size': Math.max(0.62, forma === 'rectangular' ? 0.5 : (lado / 2) * 0.62), class: 'mesa-numero', 'pointer-events': 'none',
-        }, String(mesa.numero)));
+        const numero = document.createElement('span');
+        numero.className = 'titulo text-2xl text-fg';
+        numero.textContent = `Mesa ${mesa.numero}`;
 
-        grupo.append(svg('title', {}, `Mesa ${mesa.numero} · ${nombreEstado} · ${rango(mesa)} · ${mesa.zona}`));
+        const detalle = document.createElement('span');
+        detalle.className = 'text-sm leading-snug text-muted';
+        detalle.textContent = `${rango(mesa)}`;
 
-        return grupo;
+        const zona = document.createElement('span');
+        zona.className = 'text-sm leading-snug text-muted';
+        zona.textContent = mesa.zona;
+
+        const etiqueta = document.createElement('span');
+        const punto = document.createElement('i');
+        etiqueta.className = `etiqueta mt-1 ${marca.chip}`;
+        punto.className = `punto ${marca.punto}`;
+        punto.setAttribute('aria-hidden', 'true');
+        etiqueta.append(punto, !elegida && mesa.estado === 'no_cabe' ? 'No cabe' : marca.etiqueta); // en la tarjeta cabe la versión corta
+
+        cuerpo.append(numero, detalle, zona, etiqueta);
+        boton.append(...(imagen ? [imagen, cuerpo] : [cuerpo]));
+        return boton;
     }
 
     function dibujar() {
         const enfocada = document.activeElement?.closest?.('[data-mesa]')?.dataset.mesa;
 
-        // El salón (piso de madera, paredes, ventanas, puerta, barra, escalera...) lo dibuja el servidor con
-        // components/plano-salon y llega en una <template> por piso; aquí solo se copia y se le agregan las mesas.
-        // Con «Ambos pisos» se dibujan los dos planos (uno al lado del otro en pantallas anchas, uno debajo del otro si no).
+        // Una sección por piso (las dos con «Ambos pisos»), con sus mesas en una cuadrícula que se ajusta al ancho de la pantalla.
         const pisos = estado.piso === 'ambos' ? [1, 2] : [estado.piso];
-        const dibujos = pisos.map((numero) => {
-            const plantilla = raiz.querySelector(`template[data-decoracion="${numero}"]`);
-            const dibujo = plantilla.content.firstElementChild.cloneNode(true);
-            dibujo.setAttribute('role', 'group');
-            dibujo.setAttribute('aria-label', `Plano del piso ${numero}`);
+        const secciones = pisos.map((numero) => {
+            // Las libres primero (son las que se pueden elegir); dentro de cada grupo, por número de mesa.
+            const mesas = estado.mesas
+                .filter((m) => m.piso === numero)
+                .sort((a, b) => (b.estado === 'libre') - (a.estado === 'libre') || a.numero - b.numero);
+            const libres = mesas.filter((m) => m.estado === 'libre').length;
 
-            for (const mesa of estado.mesas.filter((m) => m.piso === numero)) {
-                dibujo.append(dibujarMesa(mesa));
+            const titulo = document.createElement('h3');
+            titulo.className = 'titulo text-xl text-fg';
+            titulo.textContent = `Piso ${numero} · ${cfg.salon.pisos[numero].nombre}`;
+
+            const cuantas = document.createElement('p');
+            cuantas.className = 'text-sm text-muted';
+            cuantas.textContent = estado.mesas.length ? `${libres} ${libres === 1 ? 'mesa libre' : 'mesas libres'} de ${mesas.length}` : '';
+
+            const ul = document.createElement('ul');
+            ul.className = 'grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4';
+            for (const mesa of mesas) {
+                const item = document.createElement('li');
+                item.append(crearTarjeta(mesa));
+                ul.append(item);
             }
 
-            if (pisos.length === 1) {
-                return dibujo;
-            }
+            const seccion = document.createElement('section');
+            seccion.className = 'space-y-2';
+            seccion.setAttribute('aria-label', `Mesas del piso ${numero}`);
+            seccion.append(titulo, cuantas, ul);
 
-            const rotulo = document.createElement('p');
-            rotulo.className = 'mb-2 text-sm font-medium text-fg';
-            rotulo.textContent = `Piso ${numero} · ${cfg.salon.pisos[numero].nombre}`;
-            const bloque = document.createElement('div');
-            bloque.append(rotulo, dibujo);
-
-            return bloque;
+            return seccion;
         });
 
-        plano.classList.toggle('plano-doble', pisos.length > 1);
-        plano.replaceChildren(...dibujos);
+        lista.replaceChildren(...(estado.mesas.length ? secciones : []));
 
         mapa3d?.update({ mesas: estado.mesas, piso: estado.piso, seleccionada: estado.seleccionada });
 
         // Recuperar el foco del teclado, que se pierde al redibujar.
         if (enfocada) {
-            plano.querySelector(`[data-mesa="${enfocada}"][tabindex="0"]`)?.focus();
+            lista.querySelector(`[data-mesa="${enfocada}"]`)?.focus();
         }
 
         actualizarPisos();
@@ -421,7 +417,7 @@ function iniciar(raiz) {
         for (const campo of Object.values(campos)) {
             campo.disabled = true; // y la fecha, el turno y el grupo no cambian a mitad del envío
         }
-        // Una consulta del plano todavía en vuelo traería un estado anterior a esta reserva: se descarta.
+        // Una consulta de las mesas todavía en vuelo traería un estado anterior a esta reserva: se descarta.
         estado.consulta++;
         estado.controlador?.abort();
         aviso('reserva', null);
@@ -473,19 +469,13 @@ function iniciar(raiz) {
             for (const campo of Object.values(campos)) {
                 campo.disabled = false;
             }
-            cargar(); // el plano muestra enseguida el resultado
+            cargar(); // las mesas muestran enseguida el resultado
         }
     }
 
     // ---------- Eventos ----------
 
-    plano.addEventListener('click', (evento) => elegir(evento.target.closest('[data-mesa]')));
-    plano.addEventListener('keydown', (evento) => {
-        if (evento.key === 'Enter' || evento.key === ' ') {
-            evento.preventDefault();
-            elegir(evento.target.closest('[data-mesa]'));
-        }
-    });
+    lista.addEventListener('click', (evento) => elegir(evento.target.closest('[data-mesa]')));
 
     function elegir(grupo) {
         if (grupo) {
@@ -493,7 +483,7 @@ function iniciar(raiz) {
         }
     }
 
-    /** Elegir una mesa por su id: lo usan el plano 2D (clic o teclado) y el mapa 3D (toque). */
+    /** Elegir una mesa por su id: lo usan la lista de mesas (clic o teclado) y el mapa 3D (toque). */
     function elegirPorId(id) {
         const mesa = estado.mesas.find((m) => m.id === id);
 
@@ -538,10 +528,10 @@ function iniciar(raiz) {
         }
     });
 
-    // ---------- Vista 3D o plano 2D ----------
+    // ---------- Vista 3D o lista ----------
 
     let mapa3d = null; // { update, centrar, destroy } de map3d.js, mientras la vista 3D está abierta
-    let vista = '2d';
+    let vista = 'lista';
 
     function guardarVista(valor) {
         try {
@@ -552,7 +542,7 @@ function iniciar(raiz) {
     }
 
     function marcarVista() {
-        $('[data-vista-2d]').classList.toggle('hidden', vista !== '2d');
+        $('[data-vista-lista]').classList.toggle('hidden', vista !== 'lista');
         $('[data-vista-3d]').classList.toggle('hidden', vista !== '3d');
         for (const boton of raiz.querySelectorAll('[data-vista]')) {
             const activo = boton.dataset.vista === vista;
@@ -561,10 +551,10 @@ function iniciar(raiz) {
         }
     }
 
-    function ponerVista2D() {
+    function ponerVistaLista() {
         mapa3d?.destroy();
         mapa3d = null;
-        vista = '2d';
+        vista = 'lista';
         marcarVista();
     }
 
@@ -579,7 +569,7 @@ function iniciar(raiz) {
         try {
             const { createMap3D } = await import('./map3d.js');
             if (vista !== '3d' || mapa3d) {
-                return; // mientras se descargaba, la persona volvió al 2D
+                return; // mientras se descargaba, la persona volvió a la lista
             }
             const instancia = createMap3D($('[data-mapa3d]'), {
                 salon: cfg.salon,
@@ -594,21 +584,21 @@ function iniciar(raiz) {
                     if (mapa3d !== instancia) {
                         return;
                     }
-                    ponerVista2D();
+                    ponerVistaLista();
                     $('[data-vistas]').classList.add('hidden');
                     // Zona propia (`vista`): la de `plano` se borra con cada consulta de 10 s y el aviso desaparecería solo.
-                    aviso('vista', 'El mapa 3D dejó de funcionar en este navegador. Te mostramos el plano 2D.', 'info');
+                    aviso('vista', 'El mapa 3D dejó de funcionar en este navegador. Te mostramos la lista de mesas.', 'info');
                 },
             });
             mapa3d = instancia;
             mapa3d.update({ mesas: estado.mesas, piso: estado.piso, seleccionada: estado.seleccionada });
         } catch {
-            // No se pudo descargar o crear el mapa 3D (sin conexión, WebGL bloqueado...): queda el plano 2D. Si la persona ya
-            // volvió al 2D mientras tanto, no hace falta avisarle de nada.
+            // No se pudo descargar o crear el mapa 3D (sin conexión, WebGL bloqueado...): queda la lista. Si la persona ya
+            // volvió a la lista mientras tanto, no hace falta avisarle de nada.
             const eraVista3D = vista === '3d';
-            ponerVista2D();
+            ponerVistaLista();
             if (eraVista3D) {
-                aviso('vista', 'No se pudo abrir el mapa 3D. Te mostramos el plano 2D.', 'info');
+                aviso('vista', 'No se pudo abrir el mapa 3D. Te mostramos la lista de mesas.', 'info');
             }
         }
     }
@@ -619,7 +609,7 @@ function iniciar(raiz) {
             if (boton.dataset.vista === '3d') {
                 ponerVista3D();
             } else {
-                ponerVista2D();
+                ponerVistaLista();
             }
         });
     }
@@ -658,7 +648,8 @@ function iniciar(raiz) {
 
     dibujarLeyenda();
 
-    // El 3D solo se ofrece si el navegador lo puede dibujar; se abre de entrada salvo que la persona haya elegido el 2D.
+    // El 3D solo se ofrece si el navegador lo puede dibujar; se abre de entrada salvo que la persona haya elegido la lista
+    // (quien guardó «2d» con la versión anterior también cae en la lista).
     if (soportaWebGL()) {
         const elegida = (() => {
             try {
@@ -668,13 +659,13 @@ function iniciar(raiz) {
             }
         })();
         $('[data-vistas]').classList.replace('hidden', 'flex');
-        if (elegida === '2d') {
-            ponerVista2D();
+        if (elegida === 'lista' || elegida === '2d') {
+            ponerVistaLista();
         } else {
             ponerVista3D();
         }
     } else {
-        ponerVista2D();
+        ponerVistaLista();
     }
 
     cargar();

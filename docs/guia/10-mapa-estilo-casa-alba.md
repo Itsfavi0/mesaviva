@@ -72,6 +72,25 @@ Ejemplo: una columna más en el piso 1.
 ## Límites conocidos
 
 - No se probó en un celular real todavía (el 3D se verificó con la ventana del navegador, en escritorio y con tema claro y oscuro); la calidad ligera y su umbral de 40 ms se ajustarán con esa prueba.
-- La mesa `cuadrada` se dibuja redonda en el 2D y cuadrada en el 3D.
-- No hay pantalla completa ni manejo del 3D con teclado (para eso está el botón «Plano 2D»).
+- No hay pantalla completa ni manejo del 3D con teclado (para eso está el botón «Lista»).
 - El primer cuadro tarda (compilar programas de la GPU); después queda fluido en computadora.
+
+## Cambio del 2026-12-11: el plano 2D de `/reservar` se reemplazó por una lista de mesas
+
+Favio probó la página en su celular y el plano 2D no funcionaba: medía 720 px (`min-w-[720px]`) y ensanchaba toda la página (el contenedor era un grid de una columna `auto`; la causa y el arreglo, `grid-cols-1`, quedaron comprobados a 389 px). Además se veía genérico al lado del 3D, así que se quitó y se dejó una **lista de mesas**.
+
+- **Qué es:** una sección por piso («Ambos pisos» muestra las dos) con una tarjeta por mesa: número, cuántas personas admite, zona y estado. Las libres van primero y luego por número. Cada tarjeta es un `<button>` (se elige con teclado y lector de pantalla sin trabajo extra); las que no se pueden elegir llevan `aria-disabled` y al tocarlas explican por qué. El estado se distingue además del color por el estilo del borde (fino, punteado, relleno, de puntos) y por la forma del punto de la etiqueta.
+- **Cuándo se ve:** al pulsar «Lista», cuando el navegador no tiene WebGL y si el 3D falla. La página arranca en 3D y en «Ambos pisos»; quien había guardado «2d» con la versión anterior cae en la lista.
+- **Dónde está:** `resources/js/reserve-map-2d.js` (se conserva el nombre del archivo; ahora consulta, dibuja la lista y reserva) y `reservas/create.blade.php` (`[data-lista]`). La vista guarda `mesaviva.vista` = `3d` o `lista`.
+- **Qué se conserva:** `x-plano-salon`, `x-plano-mesa` y `x-plano-mini` siguen dibujando los planos pequeños del inicio y del panel del cliente, con su CSS (`plano-*`, `.silla`, `.mesa-*`).
+- **Qué se quitó:** el SVG grande de `/reservar`, su `<template>` por piso y `.plano-doble`. Ya no aplica el límite de la mesa `cuadrada` redonda en el 2D (la lista no dibuja formas).
+
+### La foto de cada zona (2026-12-11)
+
+Cada tarjeta de la lista lleva arriba la foto de **su zona**: Salón, Ventanal, Barra, Mezzanine y Salón privado (5 imágenes para las 19 mesas). Las mesas que no se pueden elegir salen en blanco y negro; la elegida y las libres, a color. La imagen es decorativa (`alt=""`): la zona ya está escrita en la tarjeta.
+
+- **Dónde están:** `public/images/zonas/{nombre-de-la-zona}.webp`, de 960 × 600 px y entre 19 y 49 KB cada una (el nombre es `Str::slug` del de la zona: `salon-privado.webp`). Se cargan con `loading="lazy"`, así que el celular solo baja las de lo que se ve.
+- **Cómo llegan a la página:** `ReservationController::fotosDeZonas()` revisa qué zonas de la base tienen archivo y las manda en `data-config.fotos_zonas` (`nombre => ruta relativa`). Una zona nueva sin foto se muestra sin imagen, sin error. Para añadirle una, basta copiar `{slug}.webp` a esa carpeta.
+- **De dónde salieron:** son capturas del propio mapa 3D, tomadas con la cámara puesta a mano. Para repetirlas (si cambia el edificio): abre `/reservar?diagnostico=1` en 3D y, desde la consola, usa `window.__mapa3d.fotografia(true)` (oculta los anillos y los números de las mesas), `window.__mapa3d.vista({ posicion: {x, y, z}, destino: {x, y, z} })` (las coordenadas son las del salón menos 13 en x y menos 9 en z; el piso 2 está 5,4 m más arriba) y copia el lienzo con `canvas.toDataURL('image/webp', 0.8)`. La próxima consulta de 10 s vuelve a dibujar las marcas.
+- **Pruebas:** `ReservePageTest` comprueba que llega la foto de una zona que la tiene, que una zona sin foto no manda nada y que las 5 fotos existen.
+- **Idea para más adelante:** una foto propia por mesa, que el administrador suba desde «Mesas» (columna `foto` en `mesas`, con la de la zona como respaldo).

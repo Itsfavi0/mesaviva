@@ -3,7 +3,7 @@
  *
  * Dibuja el salón de dos pisos con Three.js: piso, paredes con ventanas, puerta, barra, recepción, plantas,
  * escalera, la losa del piso 2 con su baranda, y las mesas con sus sillas. Todo sale de config/salon.php
- * (el mismo archivo del plano 2D) y de las mesas que devuelve GET /reservas/disponibilidad.
+ * (el mismo archivo de la lista de mesas) y de las mesas que devuelve GET /reservas/disponibilidad.
  *
  * No consulta nada ni reserva: eso lo sigue haciendo reserve-map-2d.js, que llama a `update()` cada vez que
  * cambia algo y recibe el clic en una mesa con `onSelect(id)`. Así las reglas (qué mesa se puede elegir,
@@ -24,7 +24,7 @@ import { ALTURA_MESA, PALETA } from './map3d/paleta.js';
 import { construirEdificio, ocultarParedes } from './map3d/edificio.js';
 import { aplicarEstados, construirMesas, construirMobiliarioFijo, crearPoolDeEstados, huellaDeMesas, zonasDeToque } from './map3d/mobiliario.js';
 
-// Si en esta página el aparato ya demostró ser lento, los siguientes mapas (al volver del plano 2D, por ejemplo) arrancan en «ligera».
+// Si en esta página el aparato ya demostró ser lento, los siguientes mapas (al volver de la lista, por ejemplo) arrancan en «ligera».
 let aparatoLento = false;
 
 const MOVIMIENTO_MAXIMO_CLIC = 6; // píxeles: si el dedo se movió más, fue un giro y no un toque
@@ -90,7 +90,7 @@ export function createMap3D(container, opciones) {
             actual.update(ultimosDatos);
         } catch (error) {
             // El mapa viejo ya se destruyó y el nuevo no se pudo crear: queda un mapa vacío que no hace nada (así `update` o un
-            // segundo `destroy` no tocan nada liberado) y se avisa para que la página vuelva al plano 2D.
+            // segundo `destroy` no tocan nada liberado) y se avisa para que la página vuelva a la lista.
             actual = { update() {}, centrar() {}, vista() {}, estadisticas: () => ({ calidad: 'ligera' }), destroy() {} };
             opciones.onError?.(error);
         } finally {
@@ -117,6 +117,8 @@ export function createMap3D(container, opciones) {
     // Con `?diagnostico=1` en la dirección, la consola puede leer `window.__mapa3d.estadisticas()`.
     if (parametros.get('diagnostico') === '1') {
         mapa.bajarALigera = bajarALigera; // para probar a mano la bajada de calidad sin tener un aparato lento
+        mapa.vista = (guardada) => actual.vista(guardada);
+        mapa.fotografia = (oculto) => actual.fotografia(oculto); // para colocar la cámara a mano (las fotos de las zonas salen de aquí)
         window.__mapa3d = mapa;
         const destruir = mapa.destroy;
         mapa.destroy = () => {
@@ -243,7 +245,7 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
         }
         columnas.visible = ambos; // las columnas sostienen el mezzanine: solo se ven con los dos pisos
         const donde = ambos ? 'los dos pisos' : `el piso ${datos.piso}: ${salon.pisos[datos.piso]?.nombre ?? ''}`;
-        renderer.domElement.setAttribute('aria-label', `Mapa 3D de ${donde}. Para elegir una mesa con el teclado o un lector de pantalla, usa el botón «Plano 2D».`);
+        renderer.domElement.setAttribute('aria-label', `Mapa 3D de ${donde}. Para elegir una mesa con el teclado o un lector de pantalla, usa el botón «Lista».`);
     }
 
     // ---------- Movimientos de cámara ----------
@@ -312,7 +314,7 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
 
     // Solo se dibuja cuando algo cambia (un giro, una animación, datos nuevos): así el celular no gasta batería.
     // Se guarda el id del cuadro pedido para poder cancelarlo en destroy(): sin eso, un giro con inercia o una animación en
-    // curso seguían dibujando (y volvían a subir a la GPU lo recién liberado) después de pasar al plano 2D.
+    // curso seguían dibujando (y volvían a subir a la GPU lo recién liberado) después de pasar a la lista.
     let cuadroPedido = null;
     let destruido = false;
     const tiemposDeCuadro = []; // lo que tardó en prepararse cada uno de los últimos 60 cuadros (ms de CPU)
@@ -595,6 +597,16 @@ function construirMapa(container, renderer, { salon, onSelect, onError = () => {
         },
 
         centrar,
+
+        /** Solo para sacar las fotos de las zonas (diagnóstico): oculta o muestra los anillos, rellenos y números de las mesas hasta la próxima consulta. */
+        fotografia(oculto) {
+            for (const vista of mesasConstruidas?.vistas.values() ?? []) {
+                for (const pieza of [vista.anillo, vista.anilloPunteado, vista.anilloExterior, vista.relleno, vista.insignia]) {
+                    pieza.visible = !oculto;
+                }
+            }
+            pedirCuadro();
+        },
 
         /** Sin argumentos, la posición de la cámara; con una posición guardada, la restaura (al reconstruir el mapa en calidad ligera). */
         vista(guardada) {

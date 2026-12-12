@@ -39,7 +39,7 @@ export const PALETA = {
 };
 
 /**
- * Cómo se ve cada estado de una mesa en la escena. El número lleva el mismo distintivo que el plano 2D (anillo sólido,
+ * Cómo se ve cada estado de una mesa en la escena. El número lleva el mismo distintivo que las tarjetas de la lista (anillo sólido,
  * punteado, relleno, ninguno o doble), para quien no distingue bien los colores. `anillo2` es el segundo anillo del doble.
  */
 export const ESTADOS = {
