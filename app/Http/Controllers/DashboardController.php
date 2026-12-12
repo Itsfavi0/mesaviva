@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\DiaAtencion;
+use App\Models\ListaEspera;
 use App\Models\Mesa;
 use App\Models\Plato;
 use App\Models\Reserva;
 use App\Models\Turno;
 use App\Services\AvailabilityService;
 use App\Services\ReservationService;
+use App\Services\WaitlistService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -33,16 +35,24 @@ class DashboardController extends Controller
     /** Cuántos platos de la carta se sugieren. */
     private const PLATOS_SUGERIDOS = 4;
 
-    public function __invoke(Request $request, AvailabilityService $disponibilidad): View
+    public function __invoke(Request $request, AvailabilityService $disponibilidad, WaitlistService $lista): View
     {
         $usuario = $request->user();
         $ahora = CarbonImmutable::now();
         $pendientes = $this->reservasPendientes($usuario);
         $proxima = $pendientes->first();
 
+        // La lista de espera: las que ya avisaron («Se liberó una mesa») y las que siguen esperando, cada una con su «cuándo».
+        $esperas = $lista->pendientesDe($usuario)->map(fn (ListaEspera $espera) => [
+            'espera' => $espera,
+            'cuando' => $this->cuando(CarbonImmutable::parse($espera->fecha_reserva->toDateString()), $ahora),
+        ]);
+
         return view('dashboard', [
             'primerNombre' => strtok(trim($usuario->name), ' ') ?: $usuario->name,
             'hoy' => $ahora,
+            'avisos' => $esperas->filter(fn (array $fila) => $fila['espera']->estado === 'avisada')->values(),
+            'esperas' => $esperas->filter(fn (array $fila) => $fila['espera']->estado === 'esperando')->values(),
             'proxima' => $proxima,
             'boleto' => $proxima ? $this->boleto($proxima, $ahora) : null,
             // Las mesas de ese piso, para el plano pequeño con la suya resaltada.

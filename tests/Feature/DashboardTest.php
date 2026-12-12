@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\ListaEspera;
 use App\Models\Mesa;
 use App\Models\Plato;
 use App\Models\Reserva;
@@ -297,4 +298,69 @@ it('explains the shifts and the booking and cancelling rules', function () {
         ->assertSee('19:00 – 20:30')
         ->assertSee('hasta 30 días antes')
         ->assertSee('hasta 2 horas antes');
+});
+
+it('shows the freed-table notice with a link to reserve that date and shift', function () {
+    $cliente = User::factory()->cliente()->create();
+    $turno = Turno::factory()->create(['nombre' => 'Cena tarde', 'hora_inicio' => '19:00:00', 'hora_fin' => '20:30:00']);
+    ListaEspera::factory()->avisada()->create(['user_id' => $cliente->id, 'turno_id' => $turno->id, 'fecha_reserva' => '2027-01-11', 'personas' => 4]);
+
+    $this->actingAs($cliente)->get('/dashboard')
+        ->assertOk()
+        ->assertSee('Se liberó una mesa')
+        ->assertSee('Mañana, cena tarde')
+        ->assertSee('4 personas')
+        ->assertSee('Reservar ahora')
+        ->assertSee('fecha=2027-01-11', false)
+        ->assertSee("turno={$turno->id}", false);
+});
+
+it('lists waiting entries with a leave button', function () {
+    $cliente = User::factory()->cliente()->create();
+    $turno = Turno::factory()->create(['nombre' => 'Cena tarde', 'hora_inicio' => '19:00:00', 'hora_fin' => '20:30:00']);
+    $espera = ListaEspera::factory()->create(['user_id' => $cliente->id, 'turno_id' => $turno->id, 'fecha_reserva' => '2027-01-12', 'personas' => 2]);
+
+    $this->actingAs($cliente)->get('/dashboard')
+        ->assertOk()
+        ->assertSee('Tus esperas')
+        ->assertSee('Salir de la lista')
+        ->assertSee(route('espera.destroy', $espera), false)
+        ->assertDontSee('Se liberó una mesa');
+});
+
+it('shows nothing about the waitlist to a client without entries', function () {
+    $cliente = User::factory()->cliente()->create();
+    $turno = Turno::factory()->create(['hora_inicio' => '19:00:00', 'hora_fin' => '20:30:00']);
+    ListaEspera::factory()->avisada()->create(['turno_id' => $turno->id, 'fecha_reserva' => '2027-01-11']); // de otro cliente
+
+    $this->actingAs($cliente)->get('/dashboard')
+        ->assertOk()
+        ->assertDontSee('Se liberó una mesa')
+        ->assertDontSee('Tus esperas');
+});
+
+it('hides entries of past dates and shifts that already started', function () {
+    $cliente = User::factory()->cliente()->create();
+    $turno = Turno::factory()->create(['hora_inicio' => '19:00:00', 'hora_fin' => '20:30:00']);
+    $empezado = Turno::factory()->create(['hora_inicio' => '11:00:00', 'hora_fin' => '12:30:00']);
+
+    // Hoy son las 12:00 del domingo 10: ayer ya pasó y el turno de las 11:00 de hoy ya empezó.
+    ListaEspera::factory()->avisada()->create(['user_id' => $cliente->id, 'turno_id' => $turno->id, 'fecha_reserva' => '2027-01-09']);
+    ListaEspera::factory()->create(['user_id' => $cliente->id, 'turno_id' => $empezado->id, 'fecha_reserva' => '2027-01-10']);
+
+    $this->actingAs($cliente)->get('/dashboard')
+        ->assertOk()
+        ->assertDontSee('Se liberó una mesa')
+        ->assertDontSee('Tus esperas');
+});
+
+it('leaves the list from the dashboard and comes back with a message', function () {
+    $cliente = User::factory()->cliente()->create();
+    $turno = Turno::factory()->create(['hora_inicio' => '19:00:00', 'hora_fin' => '20:30:00']);
+    $espera = ListaEspera::factory()->create(['user_id' => $cliente->id, 'turno_id' => $turno->id, 'fecha_reserva' => '2027-01-12']);
+
+    $this->actingAs($cliente)->followingRedirects()->delete(route('espera.destroy', $espera))
+        ->assertOk()
+        ->assertSee('Saliste de la lista de espera.')
+        ->assertDontSee('Tus esperas');
 });

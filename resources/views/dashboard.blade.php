@@ -24,6 +24,47 @@
     <div class="py-10 sm:py-12">
         <div class="mx-auto max-w-7xl space-y-10 px-4 sm:px-6 lg:px-8">
 
+            {{-- Mensajes de lo que se acaba de hacer (por ejemplo, salir de la lista de espera). --}}
+            @if (session('status') || session('error'))
+                <div class="space-y-1">
+                    <x-auth-session-status :status="session('status')" />
+                    @if (session('error'))
+                        <p class="text-sm font-medium text-ocupada" role="alert">{{ session('error') }}</p>
+                    @endif
+                </div>
+            @endif
+
+            {{-- Se liberó una mesa que el cliente esperaba: la primera cosa que debe ver. --}}
+            @if ($avisos->isNotEmpty())
+                <section aria-labelledby="titulo-avisos" class="space-y-4">
+                    <h2 id="titulo-avisos" class="titulo text-2xl text-fg">Se liberó una mesa</h2>
+
+                    <ul class="grid gap-3">
+                        @foreach ($avisos as $fila)
+                            @php $espera = $fila['espera']; @endphp
+                            <li class="tarjeta flex flex-col gap-4 border-brass p-5 sm:flex-row sm:items-center sm:justify-between">
+                                <div>
+                                    <p class="titulo text-2xl text-fg">{{ $fila['cuando'] }}, {{ mb_strtolower($espera->turno->nombre) }}</p>
+                                    <p class="mt-1 text-sm text-muted">
+                                        {{ substr($espera->turno->hora_inicio, 0, 5) }} – {{ substr($espera->turno->hora_fin, 0, 5) }}
+                                        · {{ $espera->personas }} {{ $espera->personas === 1 ? 'persona' : 'personas' }}
+                                        · Resérvala antes de que otra persona se la lleve.
+                                    </p>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-3">
+                                    <a href="{{ route('reservar', ['fecha' => $espera->fecha_reserva->toDateString(), 'turno' => $espera->turno_id]) }}" class="btn btn-primary">Reservar ahora</a>
+                                    <form method="POST" action="{{ route('espera.destroy', $espera) }}">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-secondary">Descartar</button>
+                                    </form>
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                </section>
+            @endif
+
             @if ($accesos)
                 <section aria-labelledby="titulo-trabajo" class="space-y-4">
                     <h2 id="titulo-trabajo" class="titulo text-2xl text-fg">Tu trabajo</h2>
@@ -118,6 +159,34 @@
                     </div>
                 @endif
             </section>
+
+            {{-- Los turnos llenos en los que el cliente pidió que le avisen si se libera una mesa. --}}
+            @if ($esperas->isNotEmpty())
+                <section aria-labelledby="titulo-esperas" class="space-y-4">
+                    <h2 id="titulo-esperas" class="titulo text-2xl text-fg">Tus esperas</h2>
+
+                    <ul class="tarjeta divide-y divide-line px-5">
+                        @foreach ($esperas as $fila)
+                            @php $espera = $fila['espera']; @endphp
+                            <li class="flex flex-wrap items-center justify-between gap-3 py-4">
+                                <div>
+                                    <p class="titulo text-xl text-fg">{{ $fila['cuando'] }}, {{ mb_strtolower($espera->turno->nombre) }}</p>
+                                    <p class="text-sm text-muted">
+                                        {{ substr($espera->turno->hora_inicio, 0, 5) }} – {{ substr($espera->turno->hora_fin, 0, 5) }}
+                                        · {{ $espera->personas }} {{ $espera->personas === 1 ? 'persona' : 'personas' }}
+                                        · Te avisamos aquí si se libera una mesa.
+                                    </p>
+                                </div>
+                                <form method="POST" action="{{ route('espera.destroy', $espera) }}">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-secondary">Salir de la lista</button>
+                                </form>
+                            </li>
+                        @endforeach
+                    </ul>
+                </section>
+            @endif
 
             <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
                 <div class="min-w-0 space-y-10">
