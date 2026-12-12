@@ -38,10 +38,31 @@ class ReservationService
     /** Nombre del índice único que impide dos reservas activas del mismo cliente en la misma fecha y turno. */
     private const INDICE_UN_CLIENTE_POR_TURNO = 'reservas_un_cliente_por_turno_unique';
 
-    public function book(User $user, Mesa $mesa, Turno $turno, CarbonImmutable $date, int $personas): Reserva
+    /**
+     * ¿Se puede reservar ese turno ese día? Lanza `OutsideBookingWindow` (la fecha ya pasó, el turno ya empezó o está
+     * más allá de los días permitidos) o `RestaurantClosed` (el local no atiende ese día). Lo comparte la lista de espera.
+     */
+    public function ensureBookable(Turno $turno, CarbonImmutable $date): void
     {
         $this->verificarVentana($turno, $date);
         $this->verificarDiaAbierto($date);
+    }
+
+    /** Lo mismo que `ensureBookable`, pero responde sí o no en vez de lanzar. */
+    public function isBookable(Turno $turno, CarbonImmutable $date): bool
+    {
+        try {
+            $this->ensureBookable($turno, $date);
+        } catch (OutsideBookingWindow|RestaurantClosed) {
+            return false;
+        }
+
+        return true;
+    }
+
+    public function book(User $user, Mesa $mesa, Turno $turno, CarbonImmutable $date, int $personas): Reserva
+    {
+        $this->ensureBookable($turno, $date);
 
         // Cada mesa admite desde «capacidad menos 1» hasta su capacidad (ver Mesa::admite).
         if (! $mesa->admite($personas)) {
