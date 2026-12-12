@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Models\Reserva;
 use App\Models\User;
 use Database\Seeders\UsuariosDemoSeeder;
 use Illuminate\Http\RedirectResponse;
@@ -18,7 +19,40 @@ class AuthenticatedSessionController extends Controller
      */
     public function create(): View
     {
-        return view('auth.login', ['cuentasDemo' => $this->cuentasDemo(), 'claveDemo' => UsuariosDemoSeeder::CLAVE]);
+        $cuentasDemo = $this->cuentasDemo();
+
+        return view('auth.login', [
+            'cuentasDemo' => $cuentasDemo,
+            'claveDemo' => UsuariosDemoSeeder::CLAVE,
+            // Solo se busca donde se muestran los pasos (nunca en producción).
+            'turnoLleno' => $cuentasDemo === [] ? null : $this->turnoLleno(),
+        ]);
+    }
+
+    /**
+     * El turno lleno que deja `EsperaDemoSeeder` (sus reservas llevan la nota «DEMO-ESPERA»), para que el paso de la lista
+     * de espera de «Pasos a seguir» diga qué día y turno abrir. Nulo si no hay ninguno o si ya pasó.
+     *
+     * @return array{cuando: string, hora: string, url: string}|null
+     */
+    private function turnoLleno(): ?array
+    {
+        $reserva = Reserva::with('turno')
+            ->where('notas', 'DEMO-ESPERA')
+            ->where('activa', 1)
+            ->where('fecha_reserva', '>=', now()->toDateString())
+            ->orderBy('fecha_reserva')
+            ->first();
+
+        if ($reserva === null) {
+            return null;
+        }
+
+        return [
+            'cuando' => $reserva->fecha_reserva->translatedFormat('l j \d\e F'),
+            'hora' => substr($reserva->turno->hora_inicio, 0, 5),
+            'url' => route('reservar', ['fecha' => $reserva->fecha_reserva->toDateString(), 'turno' => $reserva->turno_id, 'personas' => 4]),
+        ];
     }
 
     /**
