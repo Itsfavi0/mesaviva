@@ -786,6 +786,12 @@ function iniciar(raiz) {
         campos.turno.value = turnoPedido;
     }
 
+    // `&personas=4` llega desde el aviso de la lista de espera: la mesa que se liberó es para ese grupo.
+    const personasPedidas = parametros.get('personas') ?? '';
+    if ([...campos.personas.options].some((opcion) => opcion.value === personasPedidas)) {
+        campos.personas.value = personasPedidas;
+    }
+
     dibujarLeyenda();
 
     // El 3D solo se ofrece si el navegador lo puede dibujar; se abre de entrada salvo que la persona haya elegido la lista

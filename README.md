@@ -9,7 +9,7 @@ Proyecto final de **Programación Web 1**, hecho por Favio y Renzo (equipo de 2)
 | Rol | Qué puede hacer |
 | --- | --- |
 | **Visitante** | Ver el inicio y la **carta** (30 platos con foto, filtro por categoría y por alérgenos). |
-| **Cliente** | Reservar una mesa en un plano 2D o en un mapa 3D (los colores muestran si está libre, apartada, ocupada o si no cabe su grupo), ver y cancelar sus reservas (hasta 2 horas antes del turno) y ver su mesa cuando lo sientan. |
+| **Cliente** | Reservar una mesa en un plano 2D o en un mapa 3D (los colores muestran si está libre, apartada, ocupada o si no cabe su grupo), ver y cancelar sus reservas (hasta 2 horas antes del turno) y ver su mesa cuando lo sientan. Si un turno está lleno para su grupo, se anota en la **lista de espera** y el inicio le avisa cuando alguien cancela y se libera una mesa. |
 | **Personal** | «Mesas de hoy», por piso y turno: **sentar** a quien llega, marcar **«no se presentó»** y cerrar la visita con **«Terminó»**. |
 | **Administrador** | Todo lo del personal, más: administrar el menú (platos, categorías, alérgenos, fotos), el local (mesas, turnos, días de atención) y el **reporte de reservas** (reservas, llegaron, no se presentaron, asistencia y ocupación por día). |
 
@@ -67,6 +67,7 @@ Para desarrollar con recarga automática, en otra terminal: `npm run dev`.
 | `DatabaseSeeder` | Roles, estados, métodos de pago, zonas, 3 turnos de 90 minutos, 7 días abiertos, alérgenos y la carta de 30 platos con sus fotos. |
 | `MesaSeeder` | Las 19 mesas de los dos pisos (11 en el piso 1 y 8 en el 2; de 2, 4, 6 y 8 personas), con zona, forma y posición. |
 | `UsuariosDemoSeeder` | Las 6 cuentas de abajo, con reservas con las fechas de **hoy**. |
+| `EsperaDemoSeeder` | Un **turno lleno** (clientes `lleno01@…`, una reserva por mesa) para demostrar la lista de espera. |
 
 Se puede repetir sin duplicar nada. Sin ningún seeder (`php artisan migrate` a secas), **registrarse falla**: el registro busca el rol `cliente`. En un local real se usan `DatabaseSeeder` y `MesaSeeder`; las cuentas de demostración tienen una clave conocida y se niegan a crearse en producción.
 
@@ -84,6 +85,8 @@ La clave de **todas** es `mesaviva-demo`.
 | `luis@mesaviva.test` | cliente | Sin reservas: la cuenta para mostrar cómo se reserva |
 
 **Guion para mostrar el sistema:** inicio y carta → `luis@` (sin reservas) reserva en `/reservar` (plano 2D y mapa 3D) → `ana@` ya tiene el máximo de 2 reservas: al intentar otra, el sistema se lo dice, y cancela una → `personal@` en «Mesas de hoy» sienta a Bruno, marca un «no se presentó» y pulsa «Terminó» en la mesa de Carla → `carla@` ve «Estás en la mesa N» → `admin@` administra el local y abre `/reportes`. Más detalle en [`docs/guia/06-herramientas-y-flujo.md`](docs/guia/06-herramientas-y-flujo.md).
+
+**Guion de la lista de espera** (el seeder deja un turno lleno y escribe su fecha y turno en la consola): `luis@` pide 4 personas en ese turno y pulsa «Avisarme si se libera» → `lleno01@` cancela su reserva en «Mis reservas» → `luis@` ve «Se liberó una mesa» en su inicio y reserva. Las cuentas `lleno01@` a `lleno19@mesaviva.test` (una por mesa) tienen la misma clave.
 
 ## Pruebas
 
@@ -109,7 +112,7 @@ Modelos y MySQL           app/Models · database/migrations (la base tiene la ú
 
 Las reglas del negocio viven en `app/Services` y cada regla rota lanza una excepción con nombre y mensaje en español (`TableAlreadyBooked`, `CancellationTooLate`...). Los nombres de tablas, columnas y modelos están **en español** (`Reserva`, `Mesa`, `reservas`, `fecha_reserva`...); se quedan en inglés las tablas de Laravel y los servicios, excepciones y títulos de pruebas.
 
-### Base de datos (17 tablas del negocio)
+### Base de datos (18 tablas del negocio)
 
 ```mermaid
 erDiagram
@@ -128,6 +131,8 @@ erDiagram
   alergenos ||--o{ plato_alergeno : "aplica a"
   reservas ||--o| pagos : "se paga con"
   metodos_pago ||--o{ pagos : "método"
+  users ||--o{ lista_espera : "espera una mesa"
+  turnos ||--o{ lista_espera : "turno lleno"
 ```
 
 Además: `dias_atencion` (qué días abre el local). `pedidos`, `items_pedido` y `pagos` existen pero hoy están dormidas (ver el interruptor).

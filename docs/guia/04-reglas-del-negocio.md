@@ -538,6 +538,41 @@ Cuando alguien llega, el personal no tiene por qué saber en qué piso ni en qu�
 
 Pruebas: `tests/Feature/StaffSearchTest.php` (22).
 
+## Lista de espera para turnos llenos
+
+Un restaurante que solo atiende con reserva pierde una venta cada vez que un turno está lleno, y las cancelaciones dejan mesas libres que nadie sabe que existen. La **lista de espera** une las dos cosas: el cliente se anota cuando no hay mesa para su grupo y, si alguien cancela, el sistema le avisa. Diseño: `docs/superpowers/specs/2026-12-12-lista-de-espera-design.md`; plan: `docs/superpowers/plans/2026-12-12-lista-de-espera.md`.
+
+**Cómo se ve para el cliente**
+- En `/reservar`, si con el grupo elegido no queda ninguna mesa libre en ese turno, aparece «No quedan mesas libres para N personas en este turno» con el botón **«Avisarme si se libera»**. Ya anotado, la página dice «Estás en la lista de espera» y deja **«Salir de la lista»**.
+- En el inicio (`/dashboard`), cuando se libera una mesa, aparece **«Se liberó una mesa»** con el día, el turno, el grupo y el botón «Reservar ahora» (lleva a `/reservar?fecha=…&turno=…`, igual que «Reserva tu próxima visita»). Más abajo, «Tus esperas» lista las que siguen esperando.
+
+**Las reglas (todas en `WaitlistService`, `app/Services/WaitlistService.php`)**
+
+| Método | Qué hace |
+| --- | --- |
+| `join` | Anota al cliente. Exige que se pueda reservar ese día y turno (la misma comprobación de `ReservationService::ensureBookable`), que el cliente **no tenga ya una reserva** en ese turno, que **alguna mesa admita al grupo** (si no, `NoTableFits`: esperar no serviría nunca) y que **no haya ninguna mesa libre** (si la hay, `TableStillAvailable`: debe reservar). Una sola espera viva por cliente, fecha y turno (`AlreadyOnWaitlist`) |
+| `leave` | Sale de la lista. Solo su dueño; es un `UPDATE` condicionado a `activa = 1` |
+| `notifyOnCancellation` | Al cancelarse una reserva, avisa a **una sola persona**: la primera de la fila (por orden de llegada) a la que le **quepa** la mesa liberada (`Mesa::admite`) y que **no tenga ya reserva** en ese turno. Si el turno ya empezó, no avisa a nadie |
+| `resolveOnBooking` | Cuando el cliente reserva ese turno (por el aviso o por su cuenta), su espera pasa a `atendida` |
+| `pendientesDe` | Las esperas vivas de un cliente cuyo turno todavía se puede reservar (lo que muestran `/reservar` y el inicio) |
+
+**Estados** (tabla `lista_espera`, columna `estado` con CHECK): `esperando` → `avisada` → `atendida`; o `cancelada` si el cliente sale. `activa` vale `1` mientras la espera vive (`esperando` o `avisada`) y `NULL` al cerrarse: el índice único `lista_espera_una_viva_unique` sobre `(user_id, fecha_reserva, turno_id, activa)` es el mismo truco que ya usan las reservas.
+
+**Por qué es así**
+- **Se avisa a uno, no a todos.** Avisar a cinco personas de una sola mesa genera cuatro decepciones. Si el avisado no reacciona, la mesa sigue libre en el mapa para quien la vea.
+- **No se guarda la mesa.** Gana quien reserve primero. Guardarla un rato exigiría un proceso programado y más estados.
+- **El aviso es dentro del sitio**, no por correo: hoy el correo solo escribe al log y no se vería en la demostración.
+- **Cancelar nunca falla por la lista.** `ReservationService::cancel` llama a `notifyOnCancellation` **después** de guardar la cancelación y, si avisar falla, solo registra el error (`report`). Resuelve `WaitlistService` con `app()` al usarlo y no en el constructor, para que `new ReservationService` de las pruebas viejas siga funcionando.
+- **El cambio `esperando → avisada` es un `UPDATE` condicionado** (`WHERE estado = 'esperando'`): dos cancelaciones casi a la vez no avisan dos veces a la misma persona, y la segunda sigue con la siguiente de la fila.
+
+**Límites conocidos**
+- Una espera `avisada` no vuelve a avisar: si el cliente no alcanza la mesa, tiene que anotarse otra vez.
+- No hay tope de esperas por cliente (la restricción por fecha y turno ya limita el abuso).
+- El cliente que cancela su reserva **no entra solo** en la lista del mismo turno.
+- No hay pantalla de administración de la lista ni reporte de «demanda no atendida».
+
+Pruebas: `tests/Feature/Models/ListaEsperaTest.php` (tabla y modelo), `WaitlistServiceTest.php`, `WaitlistNotifyTest.php`, `WaitlistHttpTest.php`, y los casos de la lista de espera en `ReservePageTest.php`, `DashboardTest.php` y `Database/EsperaDemoSeederTest.php`.
+
 ## Revisión final del backend (Hito 8): lo que cambió
 
 Tres revisores Opus (código nuevo, seguridad y permisos, integridad y rendimiento) revisaron el backend el 2026-12-09. No hubo nada crítico. Lo que se aplicó:

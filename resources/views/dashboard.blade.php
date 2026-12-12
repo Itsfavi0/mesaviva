@@ -52,7 +52,7 @@
                                     </p>
                                 </div>
                                 <div class="flex flex-wrap items-center gap-3">
-                                    <a href="{{ route('reservar', ['fecha' => $espera->fecha_reserva->toDateString(), 'turno' => $espera->turno_id]) }}" class="btn btn-primary">Reservar ahora</a>
+                                    <a href="{{ route('reservar', ['fecha' => $espera->fecha_reserva->toDateString(), 'turno' => $espera->turno_id, 'personas' => $espera->personas]) }}" class="btn btn-primary">Reservar ahora</a>
                                     <form method="POST" action="{{ route('espera.destroy', $espera) }}">
                                         @csrf
                                         @method('DELETE')

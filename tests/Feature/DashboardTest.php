@@ -312,7 +312,9 @@ it('shows the freed-table notice with a link to reserve that date and shift', fu
         ->assertSee('4 personas')
         ->assertSee('Reservar ahora')
         ->assertSee('fecha=2027-01-11', false)
-        ->assertSee("turno={$turno->id}", false);
+        ->assertSee("turno={$turno->id}", false)
+        // También el tamaño del grupo: sin él /reservar abre con 2 personas y la mesa liberada (de 4) saldría «no cabe».
+        ->assertSee('personas=4', false);
 });
 
 it('lists waiting entries with a leave button', function () {

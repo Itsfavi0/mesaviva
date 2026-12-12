@@ -86,13 +86,14 @@ php artisan migrate:fresh --seeder=DemoSeeder     # base nueva, todo cargado
 php artisan db:seed --class=DemoSeeder            # sobre una base que ya existe
 ```
 
-`DemoSeeder` llama a tres seeders, en este orden:
+`DemoSeeder` llama a cuatro seeders, en este orden:
 
 | Seeder | Qué deja |
 | --- | --- |
 | `DatabaseSeeder` | Datos de referencia: roles, estados, métodos de pago, zonas, 3 turnos, 7 días abiertos, alérgenos y la carta de 30 platos con sus fotos |
 | `MesaSeeder` | Las **19 mesas** de los dos pisos (11 en el piso 1 y 8 en el 2: 5 de 2 personas, 10 de 4, 2 de 6 y 2 de 8), con zona, forma y posición. Solo **crea las que faltan** por número de mesa: no deshace lo que el administrador movió o cambió |
 | `UsuariosDemoSeeder` | Las 6 cuentas de demostración (abajo) con reservas con las fechas de **hoy** |
+| `EsperaDemoSeeder` | Un **turno lleno** para mostrar la lista de espera (ver «Lista de espera de demostración») |
 
 Se puede correr cuantas veces se quiera. **`MesaSeeder` y `DatabaseSeeder` no incluyen cuentas**: en producción se usan esos dos y no `DemoSeeder` (los datos del local sí hacen falta; las cuentas con clave conocida, no, y `UsuariosDemoSeeder` se niega a correr ahí). Ninguno de los dos está en `DatabaseSeeder` por una razón de pruebas: cada prueba parte de una base **sin mesas ni usuarios** y crea los suyos. Pruebas: `tests/Feature/Database/DemoSeederTest.php`.
 
@@ -133,6 +134,23 @@ La clave de **todas** es `mesaviva-demo`.
 - Los pedidos de Carla solo se crean con los pedidos prendidos (`PEDIDOS_ACTIVOS=true`); se hacen con `OrderService::place` y `advance`, como los haría ella, así que cumplen las mismas reglas.
 
 **Seguridad:** todas las cuentas comparten una clave conocida, así que el seeder **se niega a correr en producción** (`app()->isProduction()`), y `db:seed` además pregunta «¿seguro?» en ese entorno. No está en `DatabaseSeeder` a propósito: las pruebas usan ese seeder y no deben encontrar usuarios que no crearon ellas. Lo incluye `DemoSeeder` (T21).
+
+## Lista de espera de demostración
+
+```
+php artisan db:seed --class=EsperaDemoSeeder
+```
+
+Deja **lleno** el primer turno activo del primer día abierto desde mañana: reserva todas las mesas activas con clientes `lleno01@mesaviva.test`, `lleno02@…` (uno por mesa; clave `mesaviva-demo`, como las demás), cada uno con la capacidad completa de su mesa. `lleno01` se queda con una **mesa de 4**. Al terminar escribe en la consola la fecha y el turno. Se puede repetir (lo que lleva la nota `DEMO-ESPERA` se borra y se arma de nuevo con las fechas de hoy), no toca una mesa que ya tenga la reserva de otra persona y se niega a correr en producción. Lo incluye `DemoSeeder`.
+
+**Guion de 2 minutos** (con la fecha y el turno que imprime el seeder):
+
+1. Entra como `luis@mesaviva.test`, abre «Reservar una mesa», elige esa fecha, ese turno y **4 personas**: ninguna mesa está libre, así que aparece «No quedan mesas libres…». Pulsa **«Avisarme si se libera»** y la página dice «Estás en la lista de espera».
+2. Sal y entra como `lleno01@mesaviva.test`. En «Mis reservas» cancela su reserva.
+3. Vuelve a entrar como `luis@mesaviva.test`: el inicio abre con **«Se liberó una mesa»**. Pulsa «Reservar ahora» (llega a `/reservar` con la fecha y el turno ya elegidos), elige la mesa libre y reserva.
+4. Opcional: en el inicio de Luis ya no aparece la espera, porque reservar la cerró.
+
+Si no hay una mesa libre de 4 al correr el seeder (otra persona ya la tiene ese día y turno), `lleno01` toma la primera libre y el grupo de la demostración es el de esa mesa.
 
 ## Ventas de demostración (para el reporte)
 
