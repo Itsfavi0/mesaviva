@@ -28,6 +28,8 @@ x-app-env: &app-env
   CACHE_STORE: database
   QUEUE_CONNECTION: sync
   PEDIDOS_ACTIVOS: ${PEDIDOS_ACTIVOS:-false}
+  # El login lista las cuentas de prueba (solo si existen y nunca con APP_ENV=production). false lo apaga.
+  MOSTRAR_CUENTAS_DEMO: ${MOSTRAR_CUENTAS_DEMO:-true}
   # Correo (recuperar contraseña). Sin configurar queda en `log`: el enlace no llega a nadie y la pantalla lo avisa.
   MAIL_MAILER: ${MAIL_MAILER:-log}
   MAIL_HOST: ${MAIL_HOST:-127.0.0.1}

@@ -44,4 +44,41 @@
             </x-primary-button>
         </div>
     </form>
+
+    {{-- Para quien evalúa el sistema. El controlador solo manda las cuentas que EXISTEN y nada en producción. --}}
+    @if (! empty($cuentasDemo))
+        <section
+            class="mt-6 border-t border-line pt-4"
+            aria-labelledby="cuentas-demo"
+            data-clave="{{ $claveDemo }}"
+            x-data="{ rellenar(email, clave) {
+                document.getElementById('email').value = email;
+                document.getElementById('password').value = clave;
+                document.querySelector('main form button[type=submit]').focus();
+            } }"
+        >
+            <h2 id="cuentas-demo" class="titulo text-xl text-fg">Cuentas de prueba</h2>
+            <p class="mt-1 text-xs text-muted">
+                Toca una para rellenar el formulario. Clave de todas: <code class="rounded bg-surface2 px-1.5 py-0.5 text-fg">{{ $claveDemo }}</code>
+            </p>
+
+            <ul class="mt-3 space-y-2">
+                @foreach ($cuentasDemo as $cuenta)
+                    <li>
+                        <button
+                            type="button"
+                            class="w-full rounded-lg border border-line-strong px-3 py-2 text-left transition-colors hover:bg-surface2 focus:outline-none focus:ring-2 focus:ring-focus"
+                            @click="rellenar(@js($cuenta['email']), $root.dataset.clave)"
+                        >
+                            <span class="block text-sm text-fg">
+                                <span class="font-medium">{{ $cuenta['rol'] }}</span>
+                                <span class="text-muted">· {{ $cuenta['email'] }}</span>
+                            </span>
+                            <span class="block text-xs text-muted">{{ $cuenta['detalle'] }}</span>
+                        </button>
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
 </x-guest-layout>

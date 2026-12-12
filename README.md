@@ -88,6 +88,8 @@ La clave de **todas** es `mesaviva-demo`.
 | `bruno@mesaviva.test` | cliente | Reserva de hoy sin sentar (el personal puede sentarlo) |
 | `luis@mesaviva.test` | cliente | Sin reservas: la cuenta para mostrar cómo se reserva |
 
+**En el inicio de sesión** (`/login`) aparece el recuadro «Cuentas de prueba»: tocas una y rellena correo y clave. Solo lista las cuentas que existen en la base, nunca se muestra con `APP_ENV=production` y se apaga con `MOSTRAR_CUENTAS_DEMO=false`.
+
 **Guion para mostrar el sistema:** inicio y carta → `luis@` (sin reservas) reserva en `/reservar` (plano 2D y mapa 3D) → `ana@` ya tiene el máximo de 2 reservas: al intentar otra, el sistema se lo dice, y cancela una → `personal@` en «Mesas de hoy» sienta a Bruno, marca un «no se presentó» y pulsa «Terminó» en la mesa de Carla → `carla@` ve «Estás en la mesa N» → `admin@` administra el local y abre `/reportes`. Más detalle en [`docs/guia/06-herramientas-y-flujo.md`](docs/guia/06-herramientas-y-flujo.md).
 
 **Guion de la lista de espera** (el seeder deja un turno lleno y escribe su fecha y turno en la consola): `luis@` pide 4 personas en ese turno y pulsa «Avisarme si se libera» → `lleno01@` cancela su reserva en «Mis reservas» → `luis@` ve «Se liberó una mesa» en su inicio y reserva. Las cuentas `lleno01@` a `lleno19@mesaviva.test` (una por mesa) tienen la misma clave.

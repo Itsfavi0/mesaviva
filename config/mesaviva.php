@@ -31,4 +31,26 @@ return [
 
     'max_reservas_activas' => (int) env('MAX_RESERVAS_ACTIVAS', 2),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Cuentas de prueba en el inicio de sesión
+    |--------------------------------------------------------------------------
+    |
+    | Para quien evalúa el sistema: el login lista las cuentas de `UsuariosDemoSeeder` con un clic para rellenarlas.
+    | Solo se listan las que EXISTEN en la base (las crea ese seeder, que se niega a correr en producción) y nunca se
+    | muestra con `APP_ENV=production`. `MOSTRAR_CUENTAS_DEMO=false` lo apaga del todo. La clave común es
+    | `UsuariosDemoSeeder::CLAVE`.
+    */
+
+    'mostrar_cuentas_demo' => (bool) env('MOSTRAR_CUENTAS_DEMO', true),
+
+    'cuentas_demo' => [
+        ['email' => 'admin@mesaviva.test', 'rol' => 'Administrador', 'detalle' => 'Menú, local, mesas de hoy y reporte'],
+        ['email' => 'personal@mesaviva.test', 'rol' => 'Personal', 'detalle' => 'Mesas de hoy: sentar, «no se presentó» y «terminó»'],
+        ['email' => 'luis@mesaviva.test', 'rol' => 'Cliente', 'detalle' => 'Sin reservas: reservar y probar la lista de espera'],
+        ['email' => 'ana@mesaviva.test', 'rol' => 'Cliente', 'detalle' => '2 reservas (el máximo) y 1 visita'],
+        ['email' => 'carla@mesaviva.test', 'rol' => 'Cliente', 'detalle' => 'Sentada hoy: «Estás en la mesa N»'],
+        ['email' => 'bruno@mesaviva.test', 'rol' => 'Cliente', 'detalle' => 'Reserva de hoy sin sentar'],
+    ],
+
 ];
