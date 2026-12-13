@@ -1,6 +1,6 @@
 # MesaViva
 
-Plataforma web de reservas para un restaurante fino de dos pisos que **solo atiende con reserva**. El cliente elige fecha, turno y la mesa exacta en un plano 2D o en un mapa 3D; el personal sabe quién llegó, quién no se presentó y cuándo termina cada visita; el administrador gestiona el local y lee un reporte de asistencia y ocupación.
+Plataforma web de reservas para un restaurante fino de dos pisos que **solo atiende con reserva**. El cliente elige fecha, turno y la mesa exacta en un mapa 3D o en una lista de mesas por piso; el personal sabe quién llegó, quién no se presentó y cuándo termina cada visita; el administrador gestiona el local y lee un reporte de asistencia y ocupación.
 
 Proyecto final de **Programación Web 1**, hecho por Favio y Renzo (equipo de 2).
 
@@ -9,7 +9,7 @@ Proyecto final de **Programación Web 1**, hecho por Favio y Renzo (equipo de 2)
 | Rol | Qué puede hacer |
 | --- | --- |
 | **Visitante** | Ver el inicio y la **carta** (30 platos con foto, filtro por categoría y por alérgenos). |
-| **Cliente** | Reservar una mesa en un plano 2D o en un mapa 3D (los colores muestran si está libre, apartada, ocupada o si no cabe su grupo), ver y cancelar sus reservas (hasta 2 horas antes del turno) y ver su mesa cuando lo sientan. Si un turno está lleno para su grupo, se anota en la **lista de espera** y el inicio le avisa cuando alguien cancela y se libera una mesa. |
+| **Cliente** | Reservar una mesa en un mapa 3D o en una lista de mesas por piso (los colores muestran si está libre, apartada, ocupada o si no cabe su grupo), ver y cancelar sus reservas (hasta 2 horas antes del turno) y ver su mesa cuando lo sientan. Si un turno está lleno para su grupo, se anota en la **lista de espera** y el inicio le avisa cuando alguien cancela y se libera una mesa. |
 | **Personal** | «Mesas de hoy», por piso y turno: **sentar** a quien llega, marcar **«no se presentó»** y cerrar la visita con **«Terminó»**. |
 | **Administrador** | Todo lo del personal, más: administrar el menú (platos, categorías, alérgenos, fotos), el local (mesas, turnos, días de atención) y el **reporte de reservas** (reservas, llegaron, no se presentaron, asistencia y ocupación por día). |
 
@@ -90,7 +90,7 @@ La clave de **todas** es `mesaviva-demo`.
 
 **En el inicio de sesión** (`/login`) aparece el recuadro «Cuentas de prueba»: tocas una y rellena correo y clave. Solo lista las cuentas que existen en la base, nunca se muestra con `APP_ENV=production` y se apaga con `MOSTRAR_CUENTAS_DEMO=false`.
 
-**Guion para mostrar el sistema:** inicio y carta → `luis@` (sin reservas) reserva en `/reservar` (plano 2D y mapa 3D) → `ana@` ya tiene el máximo de 2 reservas: al intentar otra, el sistema se lo dice, y cancela una → `personal@` en «Mesas de hoy» sienta a Bruno, marca un «no se presentó» y pulsa «Terminó» en la mesa de Carla → `carla@` ve «Estás en la mesa N» → `admin@` administra el local y abre `/reportes`. Más detalle en [`docs/guia/06-herramientas-y-flujo.md`](docs/guia/06-herramientas-y-flujo.md).
+**Guion para mostrar el sistema:** inicio y carta → `luis@` (sin reservas) reserva en `/reservar` (mapa 3D y lista de mesas) → `ana@` ya tiene el máximo de 2 reservas: al intentar otra, el sistema se lo dice, y cancela una → `personal@` en «Mesas de hoy» sienta a Bruno, marca un «no se presentó» y pulsa «Terminó» en la mesa de Carla → `carla@` ve «Estás en la mesa N» → `admin@` administra el local y abre `/reportes`. Más detalle en [`docs/guia/06-herramientas-y-flujo.md`](docs/guia/06-herramientas-y-flujo.md).
 
 **Guion de la lista de espera** (el seeder deja un turno lleno y escribe su fecha y turno en la consola): `luis@` pide 4 personas en ese turno y pulsa «Avisarme si se libera» → `lleno01@` cancela su reserva en «Mis reservas» → `luis@` ve «Se liberó una mesa» en su inicio y reserva. Las cuentas `lleno01@` a `lleno19@mesaviva.test` (una por mesa) tienen la misma clave.
 
@@ -150,7 +150,7 @@ Además: `dias_atencion` (qué días abre el local). `pedidos`, `items_pedido` y
 - **Cuántas personas admite cada mesa:** de su capacidad menos 1 a su capacidad (una mesa de 4 admite 3 o 4), para no sentar a una pareja en una mesa de 8.
 - **Los cambios de estado son un `UPDATE` condicional** (`WHERE estado = confirmada`): una pantalla desactualizada no pisa un estado más nuevo.
 - **Turnos fijos de 90 minutos**, reservas hasta 30 días antes y cancelación hasta 2 horas antes del turno.
-- **Un solo repositorio** (monolito Laravel) y plano 2D primero, mapa 3D después: si el navegador no tiene WebGL 2, queda el plano 2D.
+- **Un solo repositorio** (monolito Laravel) y mapa 3D con una lista de mesas como respaldo: si el navegador no tiene WebGL 2, o se usa el teclado, queda la lista.
 - **Mapa con el estilo de «Casa Alba»** (3D y 2D): un local nocturno de dos pisos que se ven a la vez («Ambos pisos»), con calidad ligera automática en celulares. `?calidad=alta|ligera` fuerza una calidad y `?diagnostico=1` muestra cifras en la consola (`window.__mapa3d.estadisticas()`). Detalle en [`docs/guia/10-mapa-estilo-casa-alba.md`](docs/guia/10-mapa-estilo-casa-alba.md).
 - **Textos de personas siempre como texto** (nunca como HTML) y avisos de confirmación con `@js`, para que un nombre como `</script>` no rompa la página.
 - **Identidad visual «Casa Alba»**, con tema claro y oscuro (el del dispositivo por defecto); detalle en [`DESIGN.md`](DESIGN.md).
