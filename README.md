@@ -23,9 +23,9 @@ Versiones fijadas en `composer.lock` y `package-lock.json`.
 
 | | |
 | --- | --- |
-| Backend | PHP 8.4 · Laravel 13.45 · MySQL 8.0.46 · Breeze (Blade) |
+| Backend | PHP 8.4 · Laravel 13.46 · MySQL 8.0.46 · Breeze (Blade) |
 | Front-end | Blade · Tailwind 3 · Alpine.js 3 · Vite 7 · plano SVG propio · Three.js 0.187 (mapa 3D) · Chart.js 4.6 (gráficas) |
-| Pruebas | Pest 5.3 sobre MySQL (`mesaviva_testing`), **488 pruebas** |
+| Pruebas | Pest 5.3 sobre MySQL (`mesaviva_testing`), **636 pruebas** |
 | Herramientas | Git y GitHub · Trello · Node 24 |
 
 Sin `api.php`, sin Sanctum y sin tiempo real (Reverb): todo va en `routes/web.php` con sesión y CSRF, y el mapa consulta la disponibilidad cada 10 segundos.

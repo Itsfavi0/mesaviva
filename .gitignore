@@ -58,3 +58,6 @@ Thumbs.db
 
 # Registro de avance de la ejecución de planes (borrador local)
 /.superpowers
+
+# Archivos de la entrega (zip, script SQL): se generan, no se suben
+/entrega/
