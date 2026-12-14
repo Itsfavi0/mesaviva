@@ -110,8 +110,9 @@ it('can be run twice', function () {
     $this->seed(DemoSeeder::class);
 
     expect(Mesa::count())->toBe(19)
-        // Las 6 cuentas con nombre y las 19 «lleno» (una por mesa) del turno lleno de la lista de espera.
-        ->and(User::where('email', 'like', '%@mesaviva.test')->where('email', 'not like', 'lleno%')->count())->toBe(6)
+        // Las 6 cuentas con nombre, las 30 «cliente» de las reservas de relleno y las 19 «lleno» (una por mesa) del turno lleno de la lista de espera.
+        ->and(User::where('email', 'like', '%@mesaviva.test')->where('email', 'not like', 'lleno%')->where('email', 'not like', 'cliente%')->count())->toBe(6)
+        ->and(User::where('email', 'like', 'cliente%@mesaviva.test')->count())->toBe(30)
         ->and(User::where('email', 'like', 'lleno%@mesaviva.test')->count())->toBe(19)
         ->and(Reserva::count())->toBe($reservas);
 });

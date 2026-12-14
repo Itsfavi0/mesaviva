@@ -68,6 +68,7 @@ Para desarrollar con recarga automática, en otra terminal: `npm run dev`.
 | `MesaSeeder` | Las 19 mesas de los dos pisos (11 en el piso 1 y 8 en el 2; de 2, 4, 6 y 8 personas), con zona, forma y posición. |
 | `UsuariosDemoSeeder` | Las 6 cuentas de abajo, con reservas con las fechas de **hoy**. |
 | `EsperaDemoSeeder` | Un **turno lleno** (clientes `lleno01@…`, una reserva por mesa) para demostrar la lista de espera. |
+| `ReservasDemoSeeder` | Unas 130 reservas de relleno (clientes `cliente01@…` a `cliente30@…`) repartidas por hoy, los próximos días y los últimos, para que el mapa y el reporte no se vean vacíos. |
 
 Se puede repetir sin duplicar nada. Sin ningún seeder (`php artisan migrate` a secas), **registrarse falla**: el registro busca el rol `cliente`. En un local real se usan `DatabaseSeeder` y `MesaSeeder`; las cuentas de demostración tienen una clave conocida y se niegan a crearse en producción.
 

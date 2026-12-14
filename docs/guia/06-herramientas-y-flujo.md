@@ -125,6 +125,7 @@ php artisan db:seed --class=DemoSeeder            # sobre una base que ya existe
 | `MesaSeeder` | Las **19 mesas** de los dos pisos (11 en el piso 1 y 8 en el 2: 5 de 2 personas, 10 de 4, 2 de 6 y 2 de 8), con zona, forma y posición. Solo **crea las que faltan** por número de mesa: no deshace lo que el administrador movió o cambió |
 | `UsuariosDemoSeeder` | Las 6 cuentas de demostración (abajo) con reservas con las fechas de **hoy** |
 | `EsperaDemoSeeder` | Un **turno lleno** para mostrar la lista de espera (ver «Lista de espera de demostración») |
+| `ReservasDemoSeeder` | Unas **130 reservas de relleno** (hoy, los próximos días y los últimos) para que el mapa y el reporte no se vean vacíos (ver «Reservas de relleno de demostración») |
 
 Se puede correr cuantas veces se quiera. **`MesaSeeder` y `DatabaseSeeder` no incluyen cuentas**: en producción se usan esos dos y no `DemoSeeder` (los datos del local sí hacen falta; las cuentas con clave conocida, no, y `UsuariosDemoSeeder` se niega a correr ahí). Ninguno de los dos está en `DatabaseSeeder` por una razón de pruebas: cada prueba parte de una base **sin mesas ni usuarios** y crea los suyos. Pruebas: `tests/Feature/Database/DemoSeederTest.php`.
 
@@ -182,6 +183,16 @@ Deja **lleno** el primer turno activo del primer día abierto desde mañana: res
 4. Opcional: en el inicio de Luis ya no aparece la espera, porque reservar la cerró.
 
 Si no hay una mesa libre de 4 al correr el seeder (otra persona ya la tiene ese día y turno), `lleno01` toma la primera libre y el grupo de la demostración es el de esa mesa.
+
+## Reservas de relleno de demostración (2026-12-13)
+
+El demo solo traía 5 reservas con nombre y el turno lleno, así que el mapa se veía casi vacío. `ReservasDemoSeeder` (`php artisan db:seed --class=ReservasDemoSeeder`, y también dentro de `DemoSeeder`) agrega unas 130 reservas con la nota «DEMO-RESERVAS»:
+
+- **Hoy:** 2 mesas sentadas, 1 visita terminada y varias por llegar (para «Mesas de hoy»).
+- **Los próximos 4 días abiertos:** de 2 a 6 mesas por turno, distintas cada día y repartidas por los dos pisos.
+- **Los últimos 7 días abiertos:** reservas ya cerradas (5 de cada 7 completadas, y el resto «no se presentó» y canceladas), para el reporte de asistencia (cerca del 83 %).
+
+Los clientes son `cliente01@mesaviva.test` a `cliente30@…` (clave `mesaviva-demo`). Cada uno tiene como máximo 2 reservas pendientes, como manda la regla del sitio. No usa azar: dos corridas dan lo mismo, y se puede repetir (borra lo suyo y lo arma con las fechas de hoy). **Nunca toca el turno lleno** de la lista de espera, por eso en `DemoSeeder` va después de `EsperaDemoSeeder`. Se niega a correr en producción. Pruebas: `tests/Feature/Database/ReservasDemoSeederTest.php`.
 
 ## Ventas de demostración (para el reporte)
 
