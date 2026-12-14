@@ -7,14 +7,14 @@ Pedido del profesor (diciembre de 2026): un **video de 10 a 20 minutos, con cám
 | Entregable | Estado | Dónde |
 | --- | --- | --- |
 | Video (10 a 20 min, todo el equipo con cámara) | **Falta grabarlo** (lo graban Favio y Renzo) | Guion en la sección 4 |
-| Proyecto en `.zip` | Hecho el 2026-12-12 (41 MB) | `entrega/MesaViva-proyecto.zip` (carpeta ignorada por Git) |
-| Script de la base con inserts | Hecho el 2026-12-12 (66 KB, 210 `INSERT`) | `entrega/mesaviva.sql` (también dentro del `.zip`, en `base-de-datos/`) |
+| Proyecto en `.zip` | Rehecho el 2026-12-13 (29 MB; el anterior estaba dañado) | `entrega/MesaViva-proyecto.zip` (carpeta ignorada por Git) |
+| Script de la base con inserts | Rehecho el 2026-12-13 (74 KB, 370 `INSERT`) | `entrega/mesaviva.sql` (también dentro del `.zip`, en `base-de-datos/`) |
 | Documentación en el formato del profesor | Hecha el 2026-12-12 (Word, 17 secciones y 3 anexos, con la estructura del ejemplo del profesor: objetivo, alcance, RF y RC, metodología, cronograma, conclusión) | `docs/MesaViva - Documentacion del proyecto.docx` (copia en `entrega/`) |
 | Subir los tres archivos al Drive de cada uno | **Lo hace cada integrante** | Sección 6 |
 
 **El `.zip`** trae el código, las dependencias (`vendor`), el front-end compilado (`public/build`), un `.env` de demostración con clave nueva y **sin** claves de correo, el script SQL y un `LEEME.txt` con los pasos. No trae `node_modules` ni `.git`. Se probó extrayéndolo en otra carpeta y corriendo `php artisan serve` contra la base importada: `/login`, `/menu` y `/` responden 200, el panel «Pasos a seguir» y la carta con datos aparecen. **Necesita PHP 8.4.1 o más** (si el profesor tiene un XAMPP con PHP 8.2, que use la web en línea, `https://mesaviva.wasmer.app`).
 
-**El script SQL** crea la base `mesaviva` (`CREATE DATABASE` + `USE`), las 26 tablas y los datos de demostración (25 usuarios, 24 reservas, 30 platos, 19 mesas, 3 turnos, 5 zonas). Se probó dos veces seguidas en MySQL 8.4 (se puede repetir) y en MariaDB 10.4 (la de XAMPP), con las mismas cifras. No contiene sesiones, claves reales ni correos que no sean `@mesaviva.test`. Las fechas de las reservas de demostración son relativas al **2026-12-12**; para grabar otro día hay que volver a generarlo (sección 5).
+**El script SQL** crea la base `mesaviva` (`CREATE DATABASE` + `USE`), las 26 tablas y los datos de demostración (55 usuarios, 154 reservas, 30 platos, 19 mesas, 3 turnos, 5 zonas). Se probó dos veces seguidas en MySQL 8.4 (se puede repetir) y en MariaDB 10.4 (la de XAMPP), con las mismas cifras. No contiene sesiones, claves reales ni correos que no sean `@mesaviva.test`. Las fechas de las reservas de demostración son relativas al **2026-12-13**; para grabar otro día hay que volver a generarlo (sección 5).
 
 ## 2. De dónde sale la documentación
 
